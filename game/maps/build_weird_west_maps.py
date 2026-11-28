@@ -1,778 +1,893 @@
 #!/usr/bin/env python3
 """
-THE WEIRD WEST — Semi-Open Interconnected UDMF Hub World Generator
-==================================================================
-Generates 4 large, open, interconnected Cluster-10 Hub UDMF maps compiled
-via `zdbsp -X`:
-  - WW01: Dustwater Crossing (Safe Frontier Hub Settlement + 4 enterable
-          buildings + Workbench + Stash + 3 NPCs + Bluff Lift Shortcut + 3 Roads)
-  - WW02: Redbone Badlands & Outlaw Ridge (Open terracotta desert basin,
-          ruined homestead, canyon wash, terraced outlaw mesa, Vent Shaft shortcut)
-  - WW03: Blackvein Mine & Sunken Hollow (Wide timber-braced silver mine
-          galleries descending into vast eldritch cavern + Rift Guardian boss +
-          Rescue Lift shortcut back to Dustwater Bluff!)
-  - WW04: Weeping Cross Cemetery & Sunken Chapel (Open dusk/moonlit necropolis,
-          headstones, mausoleum crypt shortcut to Mine, Ruined Chapel + Cursed Preacher)
+THE WEIRD WEST — Architectural Multi-Palette UDMF World Builder (WW01..WW04)
+Generates 4 richly detailed, visually distinct, geometrically watertight UDMF maps:
+  - WW01: Dustwater Crossing (2-Story Saloon w/ Balcony, Sheriff Jail, Blacksmith Forge,
+          Whitewashed General Store, Horse Corral Stables, Chapel, Timber Grove, 4 Physical Roads)
+  - WW02: Redbone Canyon & Pine Ridge (Multi-Elevation Rust-Red Mesas, Pine/Oak/Juniper Forests,
+          Outlaw Stockade, Mine Mouth, 4 Physical Passes)
+  - WW03: Black Hollow Mine & Rift Cavern (Timber-Braced Shafts, Steel Mine Rails, Ore Carts,
+          Iron/Silver/Coal Veins, Electric-Blue Occult Rift Chamber, 2 Physical Tunnels)
+  - WW04: Weeping Cross Cemetery & Blighted Church (Moonlit Night Sky, Indigo Mist, Rows of
+          Tombstones & Crosses, Mausoleums, Gnarled Dead Trees, Gothic Church, 3 Physical Exits)
 
-Architecture:
-  Uses an exact planar cell-grid-to-UDMF compiler (128-unit architectural grid)
-  so every sector is 100% manifold, all step heights are walkable (<=24u),
-  all doorways are wide (>=128u), streets/courtyards/wilderness are genuinely
-  wide-open (512u-2400u+), and zdbsp builds zero-warning ZNODES.
+Uses an Exact Rectilinear Planar Subdivision (X/Y coordinate partition) engine so EVERY
+shared wall, porch, balcony, boardwalk, road, window alcove, mine beam, and cliff ledge
+has 100% watertight 2-sided linedefs with ZERO overlapping sectors and ZERO HOMs!
 """
 
-from __future__ import annotations
-
-import os
 import struct
-import subprocess
-import tempfile
-from collections import deque
-from dataclasses import dataclass, field
 from pathlib import Path
 
-# ---------------------------------------------------------------------------
-# DoomEdNums matching weird_west.pk3 MAPINFO
-# ---------------------------------------------------------------------------
-ED_PLAYER1 = 1
-ED_IRON = 18001
-ED_SILVER = 18002
-ED_BRIMSTONE = 18003
-ED_ELDRITCH = 18004
-ED_TIMBER = 18005
-ED_SAGE = 18006
-ED_WORKBENCH = 18010
-ED_STASH = 18011
-ED_TRAILSIGN = 18012
-ED_SHORTCUT = 18013
-ED_LORENOTE = 18014
+OUT_DIR = Path("/opt/cowboy-work/weird_west_maps")
 
-ED_SHERIFF = 18020
-ED_TRADER = 18021
-ED_PROSPECTOR = 18022
+# ---- Complete Weird West + DBP30 DoomEdNum Registry ----
+ED = {
+    # Standard Player Start
+    "PLAYER1": 1,
+    # Interactive Frontier Stations & Props (25000-series)
+    "WORKBENCH":      25001,
+    "ANVIL":          25002,
+    "STASH_CHEST":    25003,
+    "LOOT_SUPPLY":    25004,
+    "MINE_LOCKER":    25005,
+    "CRYPT_RELIQ":    25006,
+    "CAMPFIRE":       25007,
+    "BEDROLL":        25008,
+    "BARRICADE":      25009,
+    "SIGNPOST":       25010,
+    "HERB_BUSH":      25011,
+    # Named Town NPCs (25020-series)
+    "NPC_SHERIFF":    25020,
+    "NPC_ADA":        25021,
+    "NPC_DOC":        25022,
+    "NPC_PREACHER":   25023,
+    "NPC_JED":        25024,
+    # Real Standing Multi-Species Choppable Trees (25030-series)
+    "TREE_PINE":      25030,
+    "TREE_OAK":       25031,
+    "TREE_JUNIPER":   25032,
+    "TREE_DEAD":      25033,
+    # Real Pickaxe-Minable 3-Stage Ore Veins (25040-series)
+    "VEIN_IRON":      25040,
+    "VEIN_SILVER":    25041,
+    "VEIN_COAL":      25042,
+    # Retro 2D Cemetery/Mine/Wilderness Props (25050-series)
+    "TOMB1":          25050,
+    "TOMB2":          25051,
+    "TOMB3":          25052,
+    "LANTERN":        25053,
+    "MINECART":       25054,
+    "BONEPILE":       25055,
+    "BUSH1":          25056,
+    "SHRUB":          25057,
+    "WILDFLOWER":     25058,
+    "FERN":           25059,
+    "SWAMPTREE1":     25060,
+    "SWAMPTREE2":     25061,
+    "FALLENLOG":      25062,
+    "OLDSTUMP":       25063,
+    "BOULDER_RED":    25064,
+    "BOULDER_GREY":   25065,
+    "ROCK_SPIRE":     25066,
+    "NECROROCK1":     25067,
+    "NECROROCK2":     25068,
+    "ROOT_BOULDER":   25069,
+    "DECID_TREE":     25070,
+    # World Loose Pickups (for Quick Loot testing & loot scatter)
+    "DROP_TIMBER":    25080,
+    "DROP_IRON":      25081,
+    "DROP_SILVER":    25082,
+    "DROP_COAL":      25083,
+    "DROP_HERB":      25084,
+    "DROP_BONE":      25085,
+    "DROP_SNAKEOIL":  25086,
+    "DROP_GOLD":      25087,
+    # Weird West Horror Bestiary & Bosses (25100-series)
+    "REDBONE_BOSS":   25100,
+    "RIFT_GUARDIAN":  25101,
+    "CURSED_PREACHER":25102,
+    "GRAVE_SHADE":    25103,
+    "CULTIST":        25104,
+    "UNDEAD_HUNTER":  25105,
+    "DESERT_GHOUL":   25106,
+    "DEATH_INCARN":   25107,
+    "SHADOW_STALKER": 25108,
+    "HELL_HOUND":     25109,
+    # DBP30 Authentic Western Enemies & Props (26000-series!)
+    "MF_OUTLAW":      26004,
+    "MF_DEPUTY":      26009,
+    "MF_BANDITO":     26065,
+    "MF_DESPERADO":   26002,
+    "MF_DEMON":       26001,
+    "MF_HEXER":       26064,
+    "MF_TNT":         26100,
+    "MF_WAGON":       26101,
+    "MF_POKER1":      26102,
+    "MF_CACTUS1":     26103,
+    "MF_POKER2":      26104,
+    "MF_FLOUR":       26106,
+    "MF_PILLAR":      26107,
+    "MF_CACTUS_TALL": 26108,
+    "MF_CACTUS_FLW":  26109,
+    "MF_TELEGRAPH":   26112,
+    "MF_CROSS":       26113,
+    "MF_SHRINE":      26114,
+    "MF_BARREL":      26115,
+    "MF_HORSE_BAY":   26116,
+    "MF_HORSE_PINTO": 26117,
+    "MF_VULTURE":     26118,
+    "MF_DOG":         26119,
+    "MF_BUCKET":      26120,
+    "MF_SKULL":       26121,
+}
 
-ED_BANDITO = 18030
-ED_GUNMAN = 18031
-ED_RIFTBOSS = 18032
-ED_PREACHERBOSS = 18033
-ED_BUZZARD = 18034
 
-ED_UNDEAD_PRIEST = 18040
-ED_UNDEAD_HUNTER = 18041
-ED_THRALL = 18042
-ED_NIGHTSHADE = 18043
-ED_TORTURED_SOUL = 18044
-ED_SHADE = 18045
-
-# Standard Doom pickups (upgraded cleanly by High Noon Drifter)
-ED_CLIP = 2007
-ED_CLIPBOX = 2048
-ED_SHELL = 2008
-ED_SHELLBOX = 2049
-ED_STIMPACK = 2011
-ED_MEDIKIT = 2012
-ED_ARMOR = 2018
-ED_SHOTGUN = 2001
-
-
-@dataclass(frozen=True)
 class CellSpec:
-    floor_z: int
-    ceil_z: int
-    floor_tex: str
-    ceil_tex: str
-    wall_tex: str
-    light: int = 192
-    tag: int = 0
-    special: int = 0
+    __slots__ = ("floor", "ceil", "ftex", "ctex", "light", "wtex", "utex", "ltex",
+                 "solid", "color", "fade", "fog")
+    def __init__(self, floor=0, ceil=320, ftex="WW_DIRT1", ctex="F_SKY1", light=196,
+                 wtex="MFWEST05", utex=None, ltex=None, solid=False, color=None, fade=None, fog=None):
+        self.floor = floor
+        self.ceil = ceil
+        self.ftex = ftex
+        self.ctex = ctex
+        self.light = light
+        self.wtex = wtex
+        self.utex = utex or wtex
+        self.ltex = ltex or wtex
+        self.solid = solid
+        self.color = color
+        self.fade = fade
+        self.fog = fog
 
 
-@dataclass
-class ThingDef:
-    gx: float
-    gy: float
-    ednum: int
-    angle: int = 0
-    arg0: int = 0
-    arg1: int = 0
-    arg2: int = 0
-    arg3: int = 0
-    height: int = 0
+class PlanarUDMFBuilder:
+    """
+    Exact Rectilinear Planar Subdivision UDMF Builder.
+    Define rectangular architectural zones (buildings, porches, balconies, roofs, walls,
+    roads, boardwalks, mine tunnels, graves, canyon cliffs) + midtexture fences/balustrades/doors!
+    Automatically splits all overlapping coordinates into a clean, watertight mesh of
+    sectors and 1-sided/2-sided linedefs with custom wall/facade texture overrides!
+    """
+    def __init__(self, xmin, ymin, xmax, ymax, base_spec: CellSpec):
+        self.xmin, self.ymin, self.xmax, self.ymax = xmin, ymin, xmax, ymax
+        self.base_spec = base_spec
+        self.rects: list[tuple[int, int, int, int, CellSpec]] = []
+        self.edge_overrides: list[tuple[str, int, int, int, dict]] = []  # ('H'|'V', coord, a, b, props)
+        self.things: list[tuple[int, int, int, int, dict]] = []
 
+    def add_rect(self, x1, y1, x2, y2, spec: CellSpec):
+        x1, x2 = max(self.xmin, min(x1, x2)), min(self.xmax, max(x1, x2))
+        y1, y2 = max(self.ymin, min(y1, y2)), min(self.ymax, max(y1, y2))
+        if x2 > x1 and y2 > y1:
+            self.rects.append((int(x1), int(y1), int(x2), int(y2), spec))
 
-@dataclass
-class LineTrigger:
-    """Walkover special applied to edges transitioning from zone_a -> zone_b."""
-    ax: int
-    ay: int
-    bx: int
-    by: int
-    special: int
-    arg0: int = 0
-    arg1: int = 0
-    arg2: int = 0
+    def add_edge(self, orient: str, coord: int, span_a: int, span_b: int, **props):
+        """Override textures or add transparent midtex (balcony railing, fence, batwing doors,
+        saloon sign, wanted poster, jail bars) along a horizontal ('H', y=coord, x in [a,b])
+        or vertical ('V', x=coord, y in [a,b]) line segment!"""
+        self.edge_overrides.append((orient, int(coord), int(min(span_a, span_b)), int(max(span_a, span_b)), props))
 
+    def add_thing(self, x, y, angle, ednum, **extra):
+        self.things.append((int(x), int(y), int(angle), int(ednum), extra))
 
-class GridMap:
-    def __init__(self, map_name: str, cols: int, rows: int, cell_size: int = 128):
-        self.map_name = map_name
-        self.cols = cols
-        self.rows = rows
-        self.cell_size = cell_size
-        self.grid: list[list[CellSpec | None]] = [[None for _ in range(cols)] for _ in range(rows)]
-        self.things: list[ThingDef] = []
-        self.triggers: dict[tuple[int, int, int, int], LineTrigger] = {}
+    def build_udmf(self) -> str:
+        xs = {self.xmin, self.xmax}
+        ys = {self.ymin, self.ymax}
+        for x1, y1, x2, y2, _ in self.rects:
+            xs.add(x1); xs.add(x2)
+            ys.add(y1); ys.add(y2)
+        for orient, coord, a, b, _ in self.edge_overrides:
+            if orient == "H":
+                if self.ymin <= coord <= self.ymax: ys.add(coord)
+                xs.add(max(self.xmin, a)); xs.add(min(self.xmax, b))
+            else:
+                if self.xmin <= coord <= self.xmax: xs.add(coord)
+                ys.add(max(self.ymin, a)); ys.add(min(self.ymax, b))
 
-    def fill(self, x0: int, y0: int, x1: int, y1: int, spec: CellSpec | None) -> None:
-        for y in range(max(0, y0), min(self.rows, y1 + 1)):
-            for x in range(max(0, x0), min(self.cols, x1 + 1)):
-                self.grid[y][x] = spec
+        xs = sorted(xs)
+        ys = sorted(ys)
+        nx, ny = len(xs) - 1, len(ys) - 1
 
-    def hollow_box(self, x0: int, y0: int, x1: int, y1: int, wall: CellSpec | None, inside: CellSpec) -> None:
-        self.fill(x0, y0, x1, y1, wall)
-        if x1 - x0 >= 2 and y1 - y0 >= 2:
-            self.fill(x0 + 1, y0 + 1, x1 - 1, y1 - 1, inside)
+        # Paint cell grid (last added rect wins)
+        grid = [[self.base_spec for _ in range(nx)] for _ in range(ny)]
+        for x1, y1, x2, y2, spec in self.rects:
+            ix1 = xs.index(x1); ix2 = xs.index(x2)
+            iy1 = ys.index(y1); iy2 = ys.index(y2)
+            for iy in range(iy1, iy2):
+                row = grid[iy]
+                for ix in range(ix1, ix2):
+                    row[ix] = spec
 
-    def add_thing(self, gx: float, gy: float, ednum: int, angle: int = 0,
-                  arg0: int = 0, arg1: int = 0, arg2: int = 0, arg3: int = 0) -> None:
-        self.things.append(ThingDef(gx, gy, ednum, angle, arg0, arg1, arg2, arg3))
-
-    def add_walkover_edge(self, ax: int, ay: int, bx: int, by: int,
-                          special: int, arg0: int = 0, arg1: int = 0, arg2: int = 0) -> None:
-        key = (ax, ay, bx, by)
-        self.triggers[key] = LineTrigger(ax, ay, bx, by, special, arg0, arg1, arg2)
-        self.triggers[(bx, by, ax, ay)] = LineTrigger(bx, by, ax, ay, special, arg0, arg1, arg2)
-
-    def to_udmf(self) -> str:
-        """Compile grid into clean manifold UDMF TEXTMAP."""
-        cs = self.cell_size
-        # 1. Connected-component merge of identical CellSpecs into minimal sectors
-        sec_id_grid = [[-1 for _ in range(self.cols)] for _ in range(self.rows)]
+        # Assign sector IDs to every non-solid cell (merging identical adjacent cells per row keeps sector count super compact!)
+        sec_id = [[-1] * nx for _ in range(ny)]
         sectors: list[CellSpec] = []
 
-        for y in range(self.rows):
-            for x in range(self.cols):
-                spec = self.grid[y][x]
-                if spec is None or sec_id_grid[y][x] != -1:
+        def spec_key(s: CellSpec):
+            return (s.floor, s.ceil, s.ftex, s.ctex, s.light, s.color, s.fade, s.fog)
+
+        for iy in range(ny):
+            ix = 0
+            while ix < nx:
+                sp = grid[iy][ix]
+                if sp.solid:
+                    ix += 1
                     continue
                 sid = len(sectors)
-                sectors.append(spec)
-                q = deque([(x, y)])
-                sec_id_grid[y][x] = sid
-                while q:
-                    cx, cy = q.popleft()
-                    for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
-                        if 0 <= nx < self.cols and 0 <= ny < self.rows:
-                            if sec_id_grid[ny][nx] == -1 and self.grid[ny][nx] == spec:
-                                sec_id_grid[ny][nx] = sid
-                                q.append((nx, ny))
+                sectors.append(sp)
+                k = spec_key(sp)
+                while ix < nx and not grid[iy][ix].solid and spec_key(grid[iy][ix]) == k:
+                    sec_id[iy][ix] = sid
+                    ix += 1
 
-        # 2. Emit exact grid-edge linedefs with canonical vertex indices
-        verts: dict[tuple[int, int], int] = {}
+        # Vertex deduplication
+        vmap: dict[tuple[int, int], int] = {}
+        verts: list[tuple[int, int]] = []
+        def vid(x, y):
+            p = (x, y)
+            if p not in vmap:
+                vmap[p] = len(verts)
+                verts.append(p)
+            return vmap[p]
 
-        def get_vert(vx: int, vy: int) -> int:
-            key = (vx, vy)
-            if key not in verts:
-                verts[key] = len(verts)
-            return verts[key]
+        def find_override(orient, coord, a, b):
+            merged = {}
+            for eo, ec, ea, eb, props in self.edge_overrides:
+                if eo == orient and ec == coord and ea <= a and b <= eb:
+                    merged.update(props)
+            return merged
 
-        linedefs: list[str] = []
-        sidedefs: list[str] = []
+        linedefs = []
+        sidedefs = []
 
-        def emit_edge(x1: int, y1: int, x2: int, y2: int,
-                      front_sec: int, back_sec: int,
-                      front_spec: CellSpec, back_spec: CellSpec | None,
-                      trig: LineTrigger | None) -> None:
-            v1 = get_vert(x1 * cs, y1 * cs)
-            v2 = get_vert(x2 * cs, y2 * cs)
-            sf = len(sidedefs)
-            if back_sec == -1:
-                sidedefs.append(
-                    f'sidedef {{ sector = {front_sec}; texturemiddle = "{front_spec.wall_tex}"; }}'
-                )
-                ld_parts = [
-                    f"v1 = {v1};", f"v2 = {v2};",
-                    f"sidefront = {sf};",
-                    "blocking = true;",
-                ]
+        def emit_edge(x1, y1, x2, y2, left_cell, right_cell, left_sid, right_sid, ov):
+            # In Doom UDMF: going from v1 -> v2, RIGHT side is front (sidefront), LEFT side is back (sideback)
+            if left_sid == -1 and right_sid == -1:
+                return
+            # Skip internal split lines between identical sectors unless an edge override (fence/railing/door) exists!
+            if left_sid == right_sid and not ov:
+                return
+
+            # If only left is playable (right is solid), flip edge direction so playable side is ALWAYS front!
+            if right_sid == -1 and left_sid != -1:
+                x1, y1, x2, y2 = x2, y2, x1, y1
+                left_sid, right_sid = right_sid, left_sid
+                left_cell, right_cell = right_cell, left_cell
+
+            v1 = vid(x1, y1)
+            v2 = vid(x2, y2)
+            two_sided = (left_sid != -1)
+
+            # Determine wall textures cleanly
+            wall_src = left_cell if (left_cell and left_cell.solid) else right_cell
+            f_mid = ov.get("mid", "-")
+            f_top = ov.get("top", wall_src.utex if wall_src else "MFWEST05")
+            f_bot = ov.get("bot", wall_src.ltex if wall_src else "MFWEST05")
+            if not two_sided:
+                f_mid = ov.get("wall", wall_src.wtex if wall_src else "MFWEST05")
+                f_top = "-"
+                f_bot = "-"
             else:
-                assert back_spec is not None
-                sb = sf + 1
-                # Determine step/upper textures cleanly
-                f_bot = back_spec.wall_tex if back_spec.floor_z > front_spec.floor_z else "-"
-                f_top = back_spec.wall_tex if back_spec.ceil_z < front_spec.ceil_z else "-"
-                b_bot = front_spec.wall_tex if front_spec.floor_z > back_spec.floor_z else "-"
-                b_top = front_spec.wall_tex if front_spec.ceil_z < back_spec.ceil_z else "-"
-                sidedefs.append(
-                    f'sidedef {{ sector = {front_sec}; texturetop = "{f_top}"; texturebottom = "{f_bot}"; }}'
-                )
-                sidedefs.append(
-                    f'sidedef {{ sector = {back_sec}; texturetop = "{b_top}"; texturebottom = "{b_bot}"; }}'
-                )
-                ld_parts = [
-                    f"v1 = {v1};", f"v2 = {v2};",
-                    f"sidefront = {sf};", f"sideback = {sb};",
-                    "twosided = true;",
-                ]
-                if trig is not None:
-                    ld_parts.extend([
-                        f"special = {trig.special};",
-                        f"arg0 = {trig.arg0};",
-                        f"arg1 = {trig.arg1};",
-                        f"arg2 = {trig.arg2};",
-                        "playercross = true;",
-                        "repeatspecial = true;",
-                    ])
-            linedefs.append("linedef { " + " ".join(ld_parts) + " }")
+                # Choose the higher/lower neighbor's facade texture for stepped walls & roofs!
+                if left_cell and right_cell:
+                    if left_cell.ceil < right_cell.ceil:
+                        f_top = ov.get("top", left_cell.utex)
+                    if left_cell.floor > right_cell.floor:
+                        f_bot = ov.get("bot", left_cell.ltex)
 
-        # Horizontal edges (between row y-1 and row y)
-        # In Doom coords (+X right, +Y up): a linedef from (x, y) -> (x+1, y) has its FRONT on the RIGHT (-Y, i.e., row y-1)!
-        for y in range(self.rows + 1):
-            for x in range(self.cols):
-                s_south = sec_id_grid[y - 1][x] if y > 0 else -1
-                s_north = sec_id_grid[y][x] if y < self.rows else -1
-                if s_south == s_north:
-                    continue
-                trig = self.triggers.get((x, y - 1, x, y))
-                if s_south != -1:
-                    # Front = south (row y-1), so direct left->right: (x, y) -> (x+1, y)
-                    emit_edge(
-                        x, y, x + 1, y,
-                        s_south, s_north,
-                        sectors[s_south], sectors[s_north] if s_north != -1 else None,
-                        trig,
-                    )
-                else:
-                    # Front = north (row y), so direct right->left: (x+1, y) -> (x, y)
-                    emit_edge(
-                        x + 1, y, x, y,
-                        s_north, -1,
-                        sectors[s_north], None,
-                        None,
-                    )
+            sf_idx = len(sidedefs)
+            sidedefs.append((right_sid, f_top, f_bot, f_mid, ov.get("offx", 0), ov.get("offy", 0)))
 
-        # Vertical edges (between col x-1 and col x)
-        # In Doom coords: a linedef from (x, y) -> (x, y+1) has its FRONT on the RIGHT (+X, i.e., col x)!
-        for y in range(self.rows):
-            for x in range(self.cols + 1):
-                s_west = sec_id_grid[y][x - 1] if x > 0 else -1
-                s_east = sec_id_grid[y][x] if x < self.cols else -1
-                if s_west == s_east:
-                    continue
-                trig = self.triggers.get((x - 1, y, x, y))
-                if s_east != -1:
-                    # Front = east (col x), direct bottom->top: (x, y) -> (x, y+1)
-                    emit_edge(
-                        x, y, x, y + 1,
-                        s_east, s_west,
-                        sectors[s_east], sectors[s_west] if s_west != -1 else None,
-                        trig,
-                    )
-                else:
-                    # Front = west (col x-1), direct top->bottom: (x, y+1) -> (x, y)
-                    emit_edge(
-                        x, y + 1, x, y,
-                        s_west, -1,
-                        sectors[s_west], None,
-                        None,
-                    )
+            sb_idx = -1
+            if two_sided:
+                b_top = ov.get("btop", right_cell.utex if right_cell else "MFWEST05")
+                b_bot = ov.get("bbot", right_cell.ltex if right_cell else "MFWEST05")
+                b_mid = ov.get("bmid", f_mid if f_mid != "-" else "-")
+                sb_idx = len(sidedefs)
+                sidedefs.append((left_sid, b_top, b_bot, b_mid, ov.get("offx", 0), ov.get("offy", 0)))
 
-        # 3. Assemble UDMF TEXTMAP
-        out: list[str] = ['namespace = "zdoom";']
-        for (vx, vy), _vid in verts.items():
-            out.append(f"vertex {{ x = {float(vx):.1f}; y = {float(vy):.1f}; }}")
+            blocking = (not two_sided) or bool(ov.get("blocking", False))
+            linedefs.append((v1, v2, sf_idx, sb_idx, two_sided, blocking, ov.get("lowerunpegged", False)))
 
-        for sid, sp in enumerate(sectors):
+        # Emit all horizontal edges (y = ys[iy], between cell row iy-1 [south/right] and iy [north/left])
+        for iy in range(ny + 1):
+            y = ys[iy]
+            for ix in range(nx):
+                x1, x2 = xs[ix], xs[ix + 1]
+                # Going West->East (x1->x2): LEFT is North (iy), RIGHT is South (iy-1)
+                n_sid = sec_id[iy][ix] if iy < ny else -1
+                s_sid = sec_id[iy - 1][ix] if iy > 0 else -1
+                n_cell = grid[iy][ix] if iy < ny else None
+                s_cell = grid[iy - 1][ix] if iy > 0 else None
+                ov = find_override("H", y, x1, x2)
+                emit_edge(x1, y, x2, y, n_cell, s_cell, n_sid, s_sid, ov)
+
+        # Emit all vertical edges (x = xs[ix], between cell col ix-1 [west] and ix [east])
+        for ix in range(nx + 1):
+            x = xs[ix]
+            for iy in range(ny):
+                y1, y2 = ys[iy], ys[iy + 1]
+                # Going South->North (y1->y2): LEFT is West (ix-1), RIGHT is East (ix)
+                w_sid = sec_id[iy][ix - 1] if ix > 0 else -1
+                e_sid = sec_id[iy][ix] if ix < nx else -1
+                w_cell = grid[iy][ix - 1] if ix > 0 else None
+                e_cell = grid[iy][ix] if ix < nx else None
+                ov = find_override("V", x, y1, y2)
+                emit_edge(x, y1, x, y2, w_cell, e_cell, w_sid, e_sid, ov)
+
+        # Serialize UDMF TEXTMAP
+        lines = ['namespace = "zdoom";']
+        for vx, vy in verts:
+            lines.append(f"vertex {{ x = {vx}.0; y = {vy}.0; }}")
+
+        for s in sectors:
+            extra = ""
+            if s.color is not None:
+                extra += f" lightcolor = {s.color};"
+            if s.fade is not None:
+                extra += f" fadecolor = {s.fade};"
+            if s.fog is not None:
+                extra += f" fogdensity = {s.fog};"
+            lines.append(
+                f'sector {{ heightfloor = {s.floor}; heightceiling = {s.ceil}; '
+                f'texturefloor = "{s.ftex}"; textureceiling = "{s.ctex}"; '
+                f'lightlevel = {s.light};{extra} }}'
+            )
+
+        for sid, top, bot, mid, ox, oy in sidedefs:
+            parts = [f"sector = {sid};"]
+            if top and top != "-": parts.append(f'texturetop = "{top}";')
+            if bot and bot != "-": parts.append(f'texturebottom = "{bot}";')
+            if mid and mid != "-": parts.append(f'texturemiddle = "{mid}";')
+            if ox: parts.append(f"offsetx = {ox};")
+            if oy: parts.append(f"offsety = {oy};")
+            lines.append("sidedef { " + " ".join(parts) + " }")
+
+        for v1, v2, sf, sb, two, blk, lup in linedefs:
+            parts = [f"v1 = {v1};", f"v2 = {v2};", f"sidefront = {sf};"]
+            if sb >= 0: parts.append(f"sideback = {sb};")
+            if two: parts.append("twosided = true;")
+            if blk: parts.append("blocking = true;")
+            if lup: parts.append("dontpegbottom = true;")
+            lines.append("linedef { " + " ".join(parts) + " }")
+
+        for tx, ty, tang, ttype, extra in self.things:
             parts = [
-                f"heightfloor = {sp.floor_z};",
-                f"heightceiling = {sp.ceil_z};",
-                f'texturefloor = "{sp.floor_tex}";',
-                f'textureceiling = "{sp.ceil_tex}";',
-                f"lightlevel = {sp.light};",
+                f"x = {tx}.0;", f"y = {ty}.0;", f"angle = {tang};", f"type = {ttype};",
+                "skill1 = true;", "skill2 = true;", "skill3 = true;", "skill4 = true;", "skill5 = true;",
+                "single = true;", "coop = true;", "dm = true;",
             ]
-            if sp.tag:
-                parts.append(f"id = {sp.tag};")
-            if sp.special:
-                parts.append(f"special = {sp.special};")
-            out.append("sector { " + " ".join(parts) + " }")
-
-        out.extend(sidedefs)
-        out.extend(linedefs)
-
-        for t in self.things:
-            tx = (t.gx + 0.5) * cs
-            ty = (t.gy + 0.5) * cs
-            parts = [
-                f"x = {tx:.1f};",
-                f"y = {ty:.1f};",
-                f"type = {t.ednum};",
-                f"angle = {t.angle};",
-                "skill1 = true; skill2 = true; skill3 = true; skill4 = true; skill5 = true;",
-                "single = true; coop = true; dm = true;",
-            ]
-            if t.arg0: parts.append(f"arg0 = {t.arg0};")
-            if t.arg1: parts.append(f"arg1 = {t.arg1};")
-            if t.arg2: parts.append(f"arg2 = {t.arg2};")
-            if t.arg3: parts.append(f"arg3 = {t.arg3};")
-            out.append("thing { " + " ".join(parts) + " }")
-
-        return "\n".join(out) + "\n"
-
-
-def write_pwad(path: Path, lumps: list[tuple[str, bytes]]) -> None:
-    """Write a clean Doom PWAD binary."""
-    header_size = 12
-    data_chunks = []
-    directory = []
-    offset = header_size
-    for name, data in lumps:
-        data_chunks.append(data)
-        directory.append((offset, len(data), name.encode("ascii")[:8].ljust(8, b"\x00")))
-        offset += len(data)
-    with open(path, "wb") as f:
-        f.write(b"PWAD" + struct.pack("<II", len(lumps), offset))
-        for chunk in data_chunks:
-            f.write(chunk)
-        for loff, lsize, lname in directory:
-            f.write(struct.pack("<II8s", loff, lsize, lname))
-
-
-def compile_udmf_map(gmap: GridMap, out_wad: Path) -> None:
-    """Write raw UDMF PWAD and compile ZNODES via zdbsp -X."""
-    textmap = gmap.to_udmf().encode("utf-8")
-    raw_wad = out_wad.with_suffix(".raw.wad")
-    write_pwad(raw_wad, [
-        (gmap.map_name, b""),
-        ("TEXTMAP", textmap),
-        ("ENDMAP", b""),
-    ])
-    res = subprocess.run(
-        ["zdbsp", "-X", "-o", str(out_wad), str(raw_wad)],
-        capture_output=True, text=True, check=True,
-    )
-    raw_wad.unlink(missing_ok=True)
-    print(f"  Compiled {gmap.map_name}: {out_wad.name} ({out_wad.stat().st_size // 1024} KB) | {res.stdout.strip()}")
-
-
-# ===========================================================================
-# MAP 1: WW01 — DUSTWATER CROSSING (Safe Frontier Hub Settlement)
-# 28 x 26 grid * 128u = 3584 x 3328 open Western town valley!
-# ===========================================================================
-def build_ww01() -> GridMap:
-    m = GridMap("WW01", 28, 26, 128)
-
-    # Palette-harmonized Western textures (verified in fistful_world.pk3!)
-    # True open-sky Western rooftops (`floor_z = 188, ceil = F_SKY1`) so buildings
-    # read as real 3D frontier saloons/stores with wide open desert sky overhead!
-    SAND      = CellSpec(0,   512, "WSAND01",  "F_SKY1", "WROCK2",  200)
-    ROAD      = CellSpec(0,   512, "STSAND1",  "F_SKY1", "WROCK2",  204)
-    PLAZA     = CellSpec(0,   512, "DESERT2",  "F_SKY1", "WROCK2",  208)
-    RIM_CLIFF = CellSpec(192, 512, "WROCK2",   "F_SKY1", "WROCK2",  192)
-    PORCH     = CellSpec(12,  160, "WPLANK01", "WWOOD7", "WWOOD32", 188, tag=1)
-    SAL_WALL  = CellSpec(196, 512, "WWOOD7",   "F_SKY1", "WWOOD7",  196)
-    SHRF_WALL = CellSpec(188, 512, "WWOOD7",   "F_SKY1", "BANKWALL",196)
-    STOR_WALL = CellSpec(180, 512, "WWOOD7",   "F_SKY1", "WWOOD32", 196)
-    ASSY_WALL = CellSpec(184, 512, "WWOOD7",   "F_SKY1", "WBRICK14",196)
-    SALOON_IN = CellSpec(12,  160, "WPLANK02", "WWOOD7", "HWOOD01", 176, tag=1)
-    SHERIFF_IN= CellSpec(12,  156, "PLANKS1",  "WWOOD7", "BANKWALL",180, tag=1)
-    STORE_IN  = CellSpec(12,  156, "WPLANK01", "WWOOD7", "WWOOD7",  184, tag=1)
-    ASSAY_IN  = CellSpec(12,  156, "WPLANK02", "WWOOD7", "WBRICK14",180, tag=1)
-    WORKSHOP  = CellSpec(12,  156, "PLANKS1",  "WWOOD7", "HWOOD01", 192, tag=1)
-    TROUGH    = CellSpec(20,  512, "STONEW1",  "F_SKY1", "STONEW1", 200)
-    # Terraced sandstone Dustwater Bluff in NW corner (walkable 24u steps!)
-    BLUFF_1   = CellSpec(24,  512, "STSAND1",  "F_SKY1", "WROCK2",  196)
-    BLUFF_2   = CellSpec(48,  512, "DESERT2",  "F_SKY1", "WROCK2",  200)
-    BLUFF_TOP = CellSpec(72,  512, "WSAND01",  "F_SKY1", "WROCK2",  204)
-    # Road exit threshold markers
-    EXIT_W    = CellSpec(0,   512, "STSAND1",  "F_SKY1", "WROCK2",  196)
-    EXIT_N    = CellSpec(0,   512, "FLOOR7_1", "F_SKY1", "WROCK2",  188)
-    EXIT_E    = CellSpec(0,   512, "FLOOR7_1", "F_SKY1", "STONEW1", 184)
-
-    # 1. Panoramic open-sky canyon rim surrounding the entire valley!
-    m.fill(0, 0, 27, 25, RIM_CLIFF)
-    m.fill(2, 2, 25, 23, SAND)
-    # Natural rocky canyon outcrops in outer corners
-    m.fill(2, 2, 3, 3, RIM_CLIFF)
-    m.fill(24, 2, 25, 3, RIM_CLIFF)
-    m.fill(24, 22, 25, 23, RIM_CLIFF)
-
-    # 2. Wide Crossroad Thoroughfares (512u wide Main Street!) + Central Plaza
-    m.fill(1, 11, 26, 14, ROAD)       # West <-> East Frontier Highway
-    m.fill(12, 3, 15, 24, ROAD)       # South Plaza <-> North Mine Road
-    m.fill(10, 9, 17, 16, PLAZA)      # Central Dustwater Town Square (1024x1024!)
-    m.fill(13, 12, 14, 13, TROUGH)    # Central stone well / horse trough landmark
-
-    # 3. Four True 3D-Rooftop Enterable Western Buildings (Open Sky Overhead!)
-    # (A) NW: "The Last Chance" Saloon
-    m.fill(5, 16, 10, 17, PORCH)
-    m.hollow_box(4, 17, 10, 22, SAL_WALL, SALOON_IN)
-    m.fill(7, 17, 8, 17, PORCH)       # Wide 256u double saloon entrance!
-
-    # (B) NE: Sheriff's Office & Frontier Bounty Post
-    m.fill(17, 16, 22, 17, PORCH)
-    m.hollow_box(17, 17, 23, 21, SHRF_WALL, SHERIFF_IN)
-    m.fill(19, 17, 20, 17, PORCH)     # Wide front entrance
-
-    # (C) SW: General Store + Covered Open-Air Workbench & Stash Awning
-    m.fill(5, 8, 10, 9, PORCH)
-    m.hollow_box(4, 4, 9, 8, STOR_WALL, STORE_IN)
-    m.fill(6, 8, 7, 8, PORCH)
-    m.fill(10, 5, 11, 8, WORKSHOP)    # Open-air blacksmith awning right on plaza!
-
-    # (D) SE: Prospector Boone's Assay Office & Ore Yard
-    m.fill(17, 8, 22, 9, PORCH)
-    m.hollow_box(18, 4, 23, 8, ASSY_WALL, ASSAY_IN)
-    m.fill(20, 8, 21, 8, PORCH)
-
-    # 4. North-West Dustwater Bluff Overlook (Shortcut #2 Arrival from Blackvein Mine!)
-    m.fill(2, 19, 3, 21, BLUFF_1)
-    m.fill(2, 22, 4, 23, BLUFF_2)
-    m.fill(5, 23, 9, 24, BLUFF_TOP)
-    # Connect easy walking terrace from north road up onto Bluff Top
-    m.fill(10, 23, 10, 24, BLUFF_2)
-    m.fill(11, 23, 11, 24, BLUFF_1)
-
-    # 5. Three Wide-Open Frontier Road Exits (Walkover Teleport_NewMap + Trail Signs!)
-    # WEST ROAD -> WW02 Redbone Badlands (pos=1)
-    m.fill(0, 11, 1, 14, EXIT_W)
-    for gy in range(11, 15):
-        m.add_walkover_edge(1, gy, 2, gy, 74, arg0=2, arg1=1)  # Teleport_NewMap(WW02, pos=1)
-
-    # NORTH ROAD -> WW03 Blackvein Mine (pos=1)
-    m.fill(12, 24, 15, 25, EXIT_N)
-    for gx in range(12, 16):
-        m.add_walkover_edge(gx, 23, gx, 24, 74, arg0=3, arg1=1)  # Teleport_NewMap(WW03, pos=1)
-
-    # EAST ROAD -> WW04 Weeping Cross Cemetery (pos=1)
-    m.fill(26, 11, 27, 14, EXIT_E)
-    for gy in range(11, 15):
-        m.add_walkover_edge(25, gy, 26, gy, 74, arg0=4, arg1=1)  # Teleport_NewMap(WW04, pos=1)
-
-    # 6. Multi-Entry Player1Start Points (Hub Cluster 10!)
-    m.add_thing(13.5, 10.2, ED_PLAYER1, angle=90,  arg0=0)  # Default game start: town plaza facing north
-    m.add_thing(3.5,  12.5, ED_PLAYER1, angle=0,   arg0=1)  # Returning from WW02 West Road
-    m.add_thing(13.5, 21.8, ED_PLAYER1, angle=270, arg0=2)  # Returning from WW03 North Road
-    m.add_thing(24.0, 12.5, ED_PLAYER1, angle=180, arg0=3)  # Returning from WW04 East Road
-    m.add_thing(7.5,  23.5, ED_PLAYER1, angle=0,   arg0=4)  # Arriving via Dustwater Bluff Rescue Lift!
-
-    # 7. Friendly 2D-Sprite Hub NPCs
-    m.add_thing(18.5, 16.2, ED_SHERIFF,    angle=225)       # Sheriff Harlan on porch
-    m.add_thing(8.5,  9.3,  ED_TRADER,     angle=45)        # Trader Silas on General Store porch
-    m.add_thing(19.0, 9.3,  ED_PROSPECTOR, angle=135)       # Old Prospector Boone on Assay porch
-
-    # 8. Core Survival Hub Stations (Right in view of spawn!)
-    m.add_thing(10.5, 7.5,  ED_WORKBENCH,  angle=0)         # Frontier Workbench
-    m.add_thing(10.5, 6.0,  ED_STASH,      angle=0)         # Persistent Stash Chest
-    m.add_thing(16.0, 15.8, ED_LORENOTE,   angle=270, arg0=4)
-
-    # 9. Trail Signposts at all 3 Open Roads + Bluff Lift Shortcut (Hub side = locked until mine side opened!)
-    m.add_thing(2.4,  14.2, ED_TRAILSIGN,  angle=0,   arg0=2, arg1=1)  # -> WW02 Badlands
-    m.add_thing(15.2, 22.8, ED_TRAILSIGN,  angle=270, arg0=3, arg1=1)  # -> WW03 Mine
-    m.add_thing(24.8, 14.2, ED_TRAILSIGN,  angle=180, arg0=4, arg1=1)  # -> WW04 Cemetery
-    m.add_thing(6.0,  23.5, ED_SHORTCUT,   angle=0,   arg0=2, arg1=0, arg2=3, arg3=4)  # Bluff Lift (locked from below!)
-
-    # 10. Starter Gathering & Mining Nodes on town outskirts (immediate hands-on survival!)
-    m.add_thing(15.8, 6.2,  ED_TIMBER)
-    m.add_thing(16.8, 5.2,  ED_IRON)
-    m.add_thing(21.5, 10.0, ED_SAGE)
-    m.add_thing(22.5, 10.2, ED_SAGE)
-    m.add_thing(5.5,  14.5, ED_TIMBER)
-    m.add_thing(17.5, 22.0, ED_BRIMSTONE)
-
-    # 11. Supplies in buildings (reward exploring interiors!)
-    m.add_thing(6.5, 19.5, ED_SHOTGUN)
-    m.add_thing(7.8, 19.8, ED_SHELL)
-    m.add_thing(5.8, 19.0, ED_STIMPACK)
-    m.add_thing(20.0, 19.0, ED_CLIPBOX)
-    m.add_thing(21.2, 19.0, ED_ARMOR)
-    m.add_thing(6.5,  6.0, ED_CLIP)
-    m.add_thing(20.5, 6.0, ED_STIMPACK)
-    m.add_thing(11.0, 18.0, ED_BUZZARD)
-    return m
-
-
-# ===========================================================================
-# MAP 2: WW02 — REDBONE BADLANDS & OUTLAW RIDGE
-# 28 x 26 grid * 128u = 3584 x 3328 open red-rock desert wilderness!
-# ===========================================================================
-def build_ww02() -> GridMap:
-    m = GridMap("WW02", 28, 26, 128)
-
-    DESERT    = CellSpec(0,   640, "DESERT2",  "F_SKY1", "WROCK2",  204)
-    SAND_RD   = CellSpec(0,   640, "WSAND01",  "F_SKY1", "WROCK2",  208)
-    WASH      = CellSpec(-24, 640, "STSAND1",  "F_SKY1", "WROCK2",  184)
-    MESA_STEP1= CellSpec(24,  640, "STSAND1",  "F_SKY1", "WROCK2",  204)
-    MESA_STEP2= CellSpec(48,  640, "DESERT2",  "F_SKY1", "WROCK2",  208)
-    MESA_TOP  = CellSpec(72,  640, "WSAND01",  "F_SKY1", "WROCK2",  212)
-    BUTTE_HI  = CellSpec(216, 640, "WROCK2",   "F_SKY1", "WROCK2",  196)
-    SHACK_WL  = CellSpec(224, 640, "WWOOD7",   "F_SKY1", "HWOOD01", 196)
-    SHACK_IN  = CellSpec(72,  216, "WPLANK01", "WWOOD7", "HWOOD01", 176, tag=1)
-    RUIN_WL   = CellSpec(96,  640, "WWOOD32",  "F_SKY1", "WWOOD32", 196)
-    RUIN_FLR  = CellSpec(0,   640, "WPLANK02", "F_SKY1", "WWOOD32", 196)
-    EXIT_E    = CellSpec(0,   640, "STSAND1",  "F_SKY1", "WROCK2",  196)
-
-    # 1. Vast open red-rock desert basin with open-sky canyon rim & free-standing buttes!
-    m.fill(0, 0, 27, 25, BUTTE_HI)
-    m.fill(2, 2, 25, 23, DESERT)
-    m.fill(10, 10, 12, 12, BUTTE_HI)
-    m.fill(18, 6,  20, 8,  BUTTE_HI)
-    m.fill(16, 16, 17, 17, BUTTE_HI)
-
-    # 2. East Frontier Road back to Dustwater Crossing
-    m.fill(16, 11, 25, 14, SAND_RD)
-    m.fill(26, 11, 27, 14, EXIT_E)
-    for gy in range(11, 15):
-        m.add_walkover_edge(25, gy, 26, gy, 74, arg0=1, arg1=1)  # -> WW01 (pos=1)
-
-    # 3. Central Canyon Dry Wash (Alternate Low Flanking Route!)
-    m.fill(6, 12, 15, 14, WASH)
-    m.fill(13, 8, 15, 12, WASH)
-
-    # 4. South Ruined Homestead (half-collapsed wooden walls under open sky!)
-    m.fill(5, 4, 10, 7, RUIN_FLR)
-    m.fill(5, 4, 10, 4, RUIN_WL)
-    m.fill(5, 4, 5,  7, RUIN_WL)
-
-    # 5. North-West Redbone Outlaw Ridge (Walkable 3-tier Mesa Plateau!)
-    m.fill(3, 15, 14, 23, MESA_STEP1)
-    m.fill(3, 17, 13, 23, MESA_STEP2)
-    m.fill(3, 19, 12, 23, MESA_TOP)
-    # Outlaw Lookout Shack on the Mesa Top (open front + wooden roof!)
-    m.hollow_box(4, 20, 8, 23, SHACK_WL, SHACK_IN)
-    m.fill(6, 20, 7, 20, MESA_TOP)
-
-    # 6. North-East Canyon Ventilation Shaft Alcove (Shortcut #1 -> WW03 Mine!)
-    m.fill(18, 19, 23, 23, MESA_STEP1)
-    m.fill(20, 21, 22, 23, MESA_STEP2)
-
-    # 7. Multi-Entry Spawns
-    m.add_thing(23.8, 12.5, ED_PLAYER1, angle=180, arg0=1)  # Arriving from WW01 West Road
-    m.add_thing(23.8, 12.5, ED_PLAYER1, angle=180, arg0=0)  # Direct warp fallback
-    m.add_thing(21.0, 20.5, ED_PLAYER1, angle=225, arg0=2)  # Emerging from Canyon Vent Shaft (WW03)
-
-    # 8. Trail Sign & Shortcut #1 (UNLOCK SIDE -> opens permanent flank into WW03 Blackvein Mine!)
-    m.add_thing(24.5, 14.2, ED_TRAILSIGN, angle=180, arg0=1, arg1=1)            # -> WW01 Dustwater
-    m.add_thing(21.5, 22.2, ED_SHORTCUT,  angle=270, arg0=1, arg1=1, arg2=3, arg3=2)  # Canyon Vent Shaft!
-    m.add_thing(8.0,  6.0,  ED_LORENOTE,  angle=45,  arg0=1)
-
-    # 9. Rich Wilderness Gathering & Mining Nodes
-    m.add_thing(7.0,  5.5,  ED_TIMBER)
-    m.add_thing(9.5,  5.0,  ED_TIMBER)
-    m.add_thing(12.0, 4.5,  ED_TIMBER)
-    m.add_thing(6.0,  9.0,  ED_SAGE)
-    m.add_thing(7.5,  9.5,  ED_SAGE)
-    m.add_thing(16.0, 4.5,  ED_SAGE)
-    m.add_thing(14.0, 10.5, ED_IRON)
-    m.add_thing(8.0,  13.0, ED_IRON)
-    m.add_thing(11.0, 13.2, ED_BRIMSTONE)
-    m.add_thing(19.5, 17.0, ED_BRIMSTONE)
-    m.add_thing(22.0, 6.0,  ED_IRON)
-
-    # 10. Frontier Outlaws & Weird West Scout (100% 2D directional sprites!)
-    m.add_thing(9.0,  16.5, ED_BANDITO, angle=315)
-    m.add_thing(12.5, 18.0, ED_BANDITO, angle=270)
-    m.add_thing(5.5,  18.5, ED_BANDITO, angle=315)
-    m.add_thing(10.5, 21.0, ED_GUNMAN,  angle=270)
-    m.add_thing(6.5,  21.5, ED_GUNMAN,  angle=270)
-    m.add_thing(19.5, 20.5, ED_UNDEAD_HUNTER, angle=225)  # Supernatural scout guarding mine vent!
-
-    # Supplies & wildlife
-    m.add_thing(6.2,  21.8, ED_SHELLBOX)
-    m.add_thing(7.0,  21.8, ED_MEDIKIT)
-    m.add_thing(8.5,  6.2,  ED_CLIP)
-    m.add_thing(14.5, 13.0, ED_STIMPACK)
-    m.add_thing(11.0, 7.0,  ED_BUZZARD)
-    m.add_thing(17.0, 19.0, ED_BUZZARD)
-    return m
-
-
-# ===========================================================================
-# MAP 3: WW03 — BLACKVEIN MINE & SUNKEN HOLLOW
-# 28 x 26 grid * 128u = 3584 x 3328 timber-shored mine -> cosmic abyss!
-# ===========================================================================
-def build_ww03() -> GridMap:
-    m = GridMap("WW03", 28, 26, 128)
-
-    MINE_MOUTH= CellSpec(0,   384, "WROCK01",  "F_SKY1",  "WROCK2",  176)
-    GALLERY   = CellSpec(0,   208, "FLOOR7_1", "CEIL5_1", "STWALL2", 148, tag=1)
-    TIMBER_H  = CellSpec(0,   200, "WPLANK02", "BRWOOD1", "WWOOD32", 156, tag=1)
-    STEP_DN1  = CellSpec(-24, 224, "STWALL1",  "CEIL5_1", "STWALL3", 136, tag=1)
-    STEP_DN2  = CellSpec(-48, 288, "STONEW1",  "CEIL5_1", "STWALL5", 128, tag=1)
-    HOLLOW    = CellSpec(-72, 384, "FLAT5_4",  "CEIL5_1", "STWALL7", 124, tag=1)
-    ALTAR_RIFT= CellSpec(-56, 384, "FLAT5_3",  "CEIL5_1", "STWALL6", 148, tag=1)
-    LIFT_PAD  = CellSpec(-48, 256, "WPLANK01", "WWOOD7",  "WWOOD32", 168, tag=1)
-    EXIT_S    = CellSpec(0,   384, "WSAND01",  "F_SKY1",  "WROCK01", 184)
-
-    # 1. Open South Canyon Mine Portal (back to WW01 Dustwater)
-    m.fill(11, 2, 16, 6, MINE_MOUTH)
-    m.fill(12, 0, 15, 1, EXIT_S)
-    for gx in range(12, 16):
-        m.add_walkover_edge(gx, 1, gx, 2, 74, arg0=1, arg1=2)  # -> WW01 North Road (pos=2)
-
-    # 2. Wide Upper Silver Mine Hall (640u-1280u wide chambers with rock pillars!)
-    m.fill(6,  6, 21, 12, GALLERY)
-    m.fill(11, 7, 16, 11, TIMBER_H)  # Timber-floored central mine staging yard
-    # Natural support pillars (wide spacing, never cramped!)
-    m.fill(8,  8, 8,  9,  None)
-    m.fill(19, 8, 19, 9,  None)
-
-    # 3. West Wing -> Shortcut #1 (Canyon Vent Shaft from WW02 Badlands)
-    m.fill(2,  8, 5,  11, GALLERY)
-
-    # 4. East Wing -> Shortcut #3 (Sunken Crypt Tunnel from WW04 Cemetery)
-    m.fill(22, 9, 25, 12, STEP_DN1)
-
-    # 5. Broad Descending Steps into the Deep Sunken Hollow (1664u x 1152u Abyss!)
-    m.fill(9,  13, 18, 13, STEP_DN1)
-    m.fill(9,  14, 18, 14, STEP_DN2)
-    m.fill(5,  15, 22, 23, HOLLOW)
-    # Raised Eldritch Rift Dais in the center of the cavern
-    m.fill(12, 18, 15, 20, ALTAR_RIFT)
-    # Dramatic abyss pillars
-    m.fill(8,  17, 8,  17, None)
-    m.fill(19, 17, 19, 17, None)
-    m.fill(8,  21, 8,  21, None)
-    m.fill(19, 21, 19, 21, None)
-
-    # 6. North-West Rescue Lift Chamber (Shortcut #2 UNLOCK SIDE -> WW01 Dustwater Bluff!)
-    m.fill(2,  19, 4,  22, STEP_DN2)
-    m.fill(2,  20, 3,  21, LIFT_PAD)
-
-    # 7. Multi-Entry Spawns
-    m.add_thing(13.5, 3.5,  ED_PLAYER1, angle=90,  arg0=1)  # Arriving from WW01 North Road
-    m.add_thing(13.5, 3.5,  ED_PLAYER1, angle=90,  arg0=0)  # Direct warp fallback
-    m.add_thing(4.2,  9.5,  ED_PLAYER1, angle=0,   arg0=2)  # Arriving via Canyon Vent Shaft (WW02)
-    m.add_thing(23.0, 10.5, ED_PLAYER1, angle=180, arg0=3)  # Arriving via Sunken Crypt (WW04)
-    m.add_thing(4.2,  20.5, ED_PLAYER1, angle=0,   arg0=4)  # Arriving via Dustwater Bluff Lift (WW01)
-
-    # 8. Trail Sign & All 3 Interconnected Shortcut Anchors!
-    m.add_thing(15.2, 2.8,  ED_TRAILSIGN, angle=90,  arg0=1, arg1=2)            # -> WW01 Dustwater
-    m.add_thing(2.6,  9.5,  ED_SHORTCUT,  angle=0,   arg0=1, arg1=0, arg2=2, arg3=2)  # Vent Shaft (unlock in WW02)
-    m.add_thing(24.4, 10.5, ED_SHORTCUT,  angle=180, arg0=3, arg1=0, arg2=4, arg3=2)  # Crypt Tunnel (unlock in WW04)
-    m.add_thing(2.5,  20.5, ED_SHORTCUT,  angle=0,   arg0=2, arg1=1, arg2=1, arg3=4)  # Bluff Lift UNLOCK SIDE!
-    m.add_thing(12.0, 7.2,  ED_LORENOTE,  angle=270, arg0=2)
-
-    # 9. Rich Underground Mining Veins (Silver, Brimstone, Iron, Eldritch Shards!)
-    m.add_thing(7.0,  10.8, ED_SILVER)
-    m.add_thing(17.5, 11.0, ED_SILVER)
-    m.add_thing(20.5, 7.0,  ED_SILVER)
-    m.add_thing(7.0,  6.8,  ED_IRON)
-    m.add_thing(18.0, 6.8,  ED_BRIMSTONE)
-    m.add_thing(10.0, 11.5, ED_BRIMSTONE)
-    m.add_thing(11.0, 19.0, ED_ELDRITCH)
-    m.add_thing(16.0, 19.0, ED_ELDRITCH)
-    m.add_thing(13.5, 22.0, ED_ELDRITCH)
-    m.add_thing(6.5,  22.0, ED_SILVER)
-
-    # 10. Escalating Weird West Supernatural Enemies & Rift Boss (100% 2D Realm667 sprites!)
-    m.add_thing(9.5,  10.0, ED_UNDEAD_HUNTER, angle=270)
-    m.add_thing(17.0, 9.5,  ED_THRALL,        angle=270)
-    m.add_thing(13.5, 12.2, ED_THRALL,        angle=270)
-    m.add_thing(9.5,  16.5, ED_NIGHTSHADE,    angle=270)
-    m.add_thing(17.5, 16.5, ED_NIGHTSHADE,    angle=270)
-    m.add_thing(7.0,  19.5, ED_SHADE,         angle=0)
-    m.add_thing(20.0, 19.5, ED_SHADE,         angle=180)
-    m.add_thing(13.5, 19.2, ED_RIFTBOSS,      angle=270)  # Sunken Rift Guardian Boss!
-
-    # Supplies
-    m.add_thing(14.5, 7.5,  ED_SHELLBOX)
-    m.add_thing(14.5, 8.5,  ED_CLIPBOX)
-    m.add_thing(10.5, 15.5, ED_MEDIKIT)
-    m.add_thing(16.5, 15.5, ED_ARMOR)
-    return m
-
-
-# ===========================================================================
-# MAP 4: WW04 — WEEPING CROSS CEMETERY & SUNKEN CHAPEL
-# 28 x 26 grid * 128u = 3584 x 3328 moonlit burial grounds + ruined church!
-# ===========================================================================
-def build_ww04() -> GridMap:
-    m = GridMap("WW04", 28, 26, 128)
-
-    GRAVEYARD = CellSpec(0,   576, "FLOOR7_1", "F_SKY1", "STONEW1", 144)
-    DIRT_PATH = CellSpec(0,   576, "WSAND01",  "F_SKY1", "STONEW1", 152)
-    YARD_WALL = CellSpec(144, 576, "STONEW1",  "F_SKY1", "STONEW1", 136)
-    HEADSTONE = CellSpec(44,  576, "STONEW1",  "F_SKY1", "STWALL2", 144)
-    CHAPEL_WL = CellSpec(248, 576, "WWOOD7",   "F_SKY1", "STONEW1", 148)
-    CHAPEL_ST = CellSpec(16,  576, "STONEW1",  "F_SKY1", "STONEW1", 156)
-    CHAPEL_IN = CellSpec(16,  240, "FLAT5_1",  "BRWOOD1","WWOOD7",  156, tag=1)
-    ALTAR     = CellSpec(32,  256, "FLAT5_2",  "BRWOOD1","WBRICK14",172, tag=1)
-    CRYPT_IN  = CellSpec(-24, 176, "FLAT5_4",  "CEIL5_1","STWALL5", 132, tag=1)
-    CRYPT_ST  = CellSpec(-12, 192, "STONEW1",  "CEIL5_1","STONEW1", 140, tag=1)
-    EXIT_W    = CellSpec(0,   576, "WSAND01",  "F_SKY1", "STONEW1", 152)
-
-    # 1. Open Moonlit Cemetery Yard enclosed by low stone churchyard walls under open sky!
-    m.fill(0, 0, 27, 25, YARD_WALL)
-    m.fill(2, 2, 25, 23, GRAVEYARD)
-    # Dirt pilgrimage road from West Trail to East Ruined Chapel
-    m.fill(2, 11, 17, 14, DIRT_PATH)
-    m.fill(0, 11, 1,  14, EXIT_W)
-    for gy in range(11, 15):
-        m.add_walkover_edge(1, gy, 2, gy, 74, arg0=1, arg1=3)  # -> WW01 East Road (pos=3)
-
-    # 2. Scattered Stone Monuments / Headstone Clusters (tactical cover in wide open yard!)
-    for (hx, hy) in [(6, 7), (9, 7), (12, 7), (6, 17), (9, 17), (12, 17), (10, 4), (15, 18)]:
-        m.fill(hx, hy, hx, hy, HEADSTONE)
-
-    # 3. East Ruined Frontier Chapel (True 3D roofed church silhouette under open sky!)
-    m.fill(17, 10, 17, 15, CHAPEL_ST)
-    m.hollow_box(18, 7, 25, 18, CHAPEL_WL, CHAPEL_IN)
-    m.fill(18, 12, 18, 13, CHAPEL_IN)  # Wide 256u chapel doorway!
-    m.fill(22, 11, 24, 14, ALTAR)
-
-    # 4. North-West Sunken Mausoleum Crypt (Shortcut #3 UNLOCK SIDE -> WW03 Blackvein Mine!)
-    m.fill(5,  20, 9,  23, CRYPT_IN)
-    m.fill(6,  19, 8,  19, CRYPT_ST)
-
-    # 5. Multi-Entry Spawns
-    m.add_thing(3.5,  12.5, ED_PLAYER1, angle=0,   arg0=1)  # Arriving from WW01 East Road
-    m.add_thing(3.5,  12.5, ED_PLAYER1, angle=0,   arg0=0)  # Direct warp fallback
-    m.add_thing(7.0,  20.5, ED_PLAYER1, angle=270, arg0=2)  # Arriving via Sunken Crypt (WW03)
-
-    # 6. Trail Sign & Shortcut #3 (UNLOCK SIDE -> opens tunnel directly into WW03 Mine!)
-    m.add_thing(2.4,  14.2, ED_TRAILSIGN, angle=0,   arg0=1, arg1=3)            # -> WW01 Dustwater
-    m.add_thing(7.0,  22.2, ED_SHORTCUT,  angle=270, arg0=3, arg1=1, arg2=3, arg3=3)  # Sunken Crypt Tunnel!
-    m.add_thing(19.5, 9.5,  ED_LORENOTE,  angle=45,  arg0=3)
-
-    # 7. Cemetery Resources
-    m.add_thing(5.0,  5.0,  ED_SAGE)
-    m.add_thing(14.5, 5.5,  ED_SAGE)
-    m.add_thing(15.0, 20.5, ED_TIMBER)
-    m.add_thing(11.0, 21.5, ED_TIMBER)
-    m.add_thing(15.5, 8.0,  ED_SILVER)
-    m.add_thing(23.0, 8.8,  ED_ELDRITCH)
-
-    # 8. Occult Cultists, Horrors & Cursed Preacher Boss (100% 2D Realm667 sprites!)
-    m.add_thing(8.0,  9.5,  ED_THRALL,         angle=180)
-    m.add_thing(11.0, 15.5, ED_THRALL,         angle=180)
-    m.add_thing(14.0, 12.5, ED_UNDEAD_HUNTER,  angle=180)
-    m.add_thing(13.5, 19.5, ED_NIGHTSHADE,     angle=225)
-    m.add_thing(8.0,  19.5, ED_SHADE,          angle=270)
-    m.add_thing(20.5, 14.5, ED_UNDEAD_PRIEST,  angle=180)
-    m.add_thing(23.0, 12.5, ED_PREACHERBOSS,   angle=180)  # Brother Malachi Boss!
-
-    # Supplies & wildlife
-    m.add_thing(16.0, 12.5, ED_SHELLBOX)
-    m.add_thing(16.0, 13.5, ED_MEDIKIT)
-    m.add_thing(19.5, 16.0, ED_CLIPBOX)
-    m.add_thing(10.0, 12.0, ED_BUZZARD)
-    return m
-
-
-def build_all_maps(out_dir: Path) -> list[Path]:
-    out_dir.mkdir(parents=True, exist_ok=True)
-    builders = [build_ww01, build_ww02, build_ww03, build_ww04]
-    paths: list[Path] = []
-    for fn in builders:
-        gmap = fn()
-        wad_path = out_dir / f"{gmap.map_name.lower()}.wad"
-        compile_udmf_map(gmap, wad_path)
-        paths.append(wad_path)
-    return paths
+            for k, v in extra.items():
+                parts.append(f"{k} = {v};")
+            lines.append("thing { " + " ".join(parts) + " }")
+
+        return "\n".join(lines) + "\n"
+
+
+def write_udmf_wad(mapname: str, textmap: str, dst: Path):
+    lumps = [(mapname, b""), ("TEXTMAP", textmap.encode("utf-8")), ("ENDMAP", b"")]
+    body = bytearray()
+    directory = bytearray()
+    offset = 12
+    for name, raw in lumps:
+        bname = name.upper().encode("ascii")[:8].ljust(8, b"\x00")
+        body.extend(raw)
+        directory.extend(struct.pack("<II8s", offset if raw else 0, len(raw), bname))
+        offset += len(raw)
+    header = struct.pack("<4sII", b"PWAD", len(lumps), offset)
+    dst.write_bytes(bytes(header + body + directory))
+
+
+# ============================================================================
+# MAP 1: WW01 — DUSTWATER CROSSING (Authentic Multi-Story Western Frontier Town)
+# Palette: Terracotta Dirt Road, Dark Walnut Boardwalks, Cobble Plaza, Scrub Grass,
+#          Two-Story Balcony Saloon, Whitewashed General Store, Stone Jail, Forge,
+#          Horse Corral Stables, Timber Grove, Monument Valley Blue Sky (MFSKY1)
+# ============================================================================
+def build_ww01() -> str:
+    # Base town perimeter: sage-olive grass scrub surrounded by Western mesa border
+    grass = CellSpec(0, 384, "WW_GRASS", "F_SKY1", 204, "MFROCK1")
+    b = PlanarUDMFBuilder(-1200, -1200, 1200, 1200, grass)
+
+    # Outer canyon rim wall with 4 OPEN PHYSICAL ROADS (N/S/E/W)!
+    rim = CellSpec(0, 0, "WW_DIRT1", "F_SKY1", 192, "MFROCK1", solid=True)
+    # North rim (gap x in [-160, 160] for North Road -> WW02 Redbone Canyon!)
+    b.add_rect(-1200, 1120, -160, 1200, rim); b.add_rect(160, 1120, 1200, 1200, rim)
+    # South rim (gap x in [-160, 160] for South Trail -> WW04 Weeping Cross Cemetery!)
+    b.add_rect(-1200, -1200, -160, -1120, rim); b.add_rect(160, -1200, 1200, -1120, rim)
+    # West rim (gap y in [-160, 160] for West Road -> MF01 Sunrise!)
+    b.add_rect(-1200, -1120, -1120, -160, rim); b.add_rect(-1200, 160, -1120, 1120, rim)
+    # East rim (gap y in [-160, 160] for East Pass -> MF04 Rio Lobo!)
+    b.add_rect(1120, -1120, 1200, -160, rim); b.add_rect(1120, 160, 1200, 1120, rim)
+
+    # ---- Packed Reddish-Brown Frontier Crossroads & Town Plaza (ZERO yellow flat!) ----
+    road = CellSpec(0, 384, "WW_DIRT1", "F_SKY1", 208, "MFROCK1")
+    b.add_rect(-160, -1200, 160, 1200, road)   # North-South Main Street!
+    b.add_rect(-1200, -160, 1200, 160, road)   # West-East Frontier Wagon Road!
+    # Central Stone Cobble Plaza around Crossroads & Campfire
+    plaza = CellSpec(2, 384, "WW_COBBL", "F_SKY1", 212, "MFBANKWA")
+    b.add_rect(-224, -224, 224, 224, plaza)
+    # Keep crossroads strips through plaza cleanly accented
+    b.add_rect(-96, -224, 96, 224, road)
+    b.add_rect(-224, -96, 224, 96, road)
+
+    # Raised Wooden Boardwalks (+8) lining Main Street!
+    walk = CellSpec(8, 384, "WW_PLANK", "F_SKY1", 204, "MFPLANKT")
+    b.add_rect(-256, 224, -160, 864, walk)     # West North sidewalk
+    b.add_rect(160, 224, 256, 864, walk)       # East North sidewalk
+    b.add_rect(-256, -864, -160, -224, walk)   # West South sidewalk
+    b.add_rect(160, -864, 256, -224, walk)     # East South sidewalk
+
+    # ---- BUILDING 1: ROY'S TWO-STORY SALOON WITH PORCH, BALCONY & FURNISHED INTERIOR (NW Main St) ----
+    # Covered Porch overhang (floor +8, ceil 128, dark wood ceiling) with Balcony Railing MFWESTBA above!
+    sal_porch = CellSpec(8, 128, "WW_PLANK", "WW_PLANK", 184, "MFWEST05", utex="MFWESTSA", ltex="MFPLANKT")
+    b.add_rect(-320, 256, -224, 704, sal_porch)
+    # Balcony railing & ROY'S SALOON false-front pediment facing Main Street (x = -224)!
+    b.add_edge("V", -224, 256, 704, top="MFWESTSA", mid="MFWESTBA")
+    # Porch timber support pillars at corners
+    post = CellSpec(0, 0, "WW_PLANK", "WW_PLANK", 160, "MFSUPPOR", solid=True)
+    # Clean unobstructed Saloon porch overhang!
+
+    # Saloon Interior (warm amber lantern glow 172, hardwood planks, bar counter & whiskey bottles!)
+    sal_in = CellSpec(10, 144, "WW_PLANK", "WW_ROOF1", 172, "MFWEST05", utex="MFWEST05")
+    b.add_rect(-768, 256, -320, 704, sal_in)
+    # Saloon Exterior solid timber walls with Batwing Doorway opening (y in [416, 544]) & Framed Windows!
+    sal_wall = CellSpec(0, 0, "WW_PLANK", "WW_ROOF1", 170, "MFWEST05", solid=True)
+    b.add_rect(-352, 256, -320, 416, sal_wall)  # Front right wall
+    b.add_rect(-352, 544, -320, 704, sal_wall)  # Front left wall
+    b.add_rect(-768, 256, -352, 288, sal_wall)  # South wall
+    b.add_rect(-768, 672, -352, 704, sal_wall)  # North wall
+    b.add_rect(-768, 288, -736, 672, sal_wall)  # Back West wall
+    # Swinging Batwing Doors midtex across entrance + SALOON window sign & framed windows!
+    b.add_edge("V", -320, 416, 544, mid="MFHOTELD", top="MFWESTWI")
+    b.add_edge("V", -320, 288, 416, wall="MFWEST06")
+    b.add_edge("V", -320, 544, 672, wall="MFWESTWI")
+    # Saloon Interior Mahogany Bar Counter (floor +42) & Bottle Shelf back wall (MFBOTTLE)!
+    bar_cnt = CellSpec(42, 144, "WW_PLANK", "WW_ROOF1", 176, "MFWEST05", ltex="MFWEST05")
+    b.add_rect(-672, 352, -624, 608, bar_cnt)
+    b.add_edge("V", -736, 352, 608, wall="MFBOTTLE")
+
+    # ---- BUILDING 2: SHERIFF'S OFFICE & IRON-BARRED JAIL (East Main Street, Opposite Saloon!) ----
+    sh_porch = CellSpec(8, 128, "WW_PLANK", "WW_PLANK", 190, "MFPLASJA", utex="MFWEST03", ltex="MFPLANKT")
+    b.add_rect(224, 256, 320, 672, sh_porch)
+    b.add_edge("V", 224, 256, 672, top="MFWEST03", mid="MFWEST04")
+    # Clean unobstructed Sheriff porch overhang!
+
+    # Sheriff Interior (wood + stone jail room!)
+    sh_in = CellSpec(10, 140, "WW_PLANK", "WW_ROOF1", 174, "MFPLASJA")
+    b.add_rect(320, 256, 736, 672, sh_in)
+    sh_wall = CellSpec(0, 0, "WW_PLANK", "WW_ROOF1", 168, "MFBANKWA", solid=True)
+    b.add_rect(320, 256, 352, 416, sh_wall)
+    b.add_rect(320, 512, 352, 672, sh_wall)
+    b.add_rect(352, 256, 736, 288, sh_wall)
+    b.add_rect(352, 640, 736, 672, sh_wall)
+    b.add_rect(704, 288, 736, 640, sh_wall)
+    b.add_edge("V", 320, 288, 416, wall="MFWANTED")
+    b.add_edge("V", 320, 512, 640, wall="MFWEST06")
+    b.add_edge("V", 704, 384, 544, wall="MFGUNS")
+    # Interior Jail Cell separated by Iron Jail Bars (MFJAILBA blocking midtex)!
+    jail_cell = CellSpec(10, 136, "WW_COBBL", "WW_ROOF1", 142, "MFPLASJA")
+    b.add_rect(544, 288, 704, 448, jail_cell)
+    b.add_edge("V", 544, 288, 448, mid="MFJAILDO", blocking=True)
+    b.add_edge("H", 448, 544, 704, mid="MFJAILBA", blocking=True)
+
+    # ---- BUILDING 3: ADA HOLLOWAY'S BLACKSMITH FORGE & WORKBENCH PAVILION (SE Main Plaza) ----
+    # Open-air roofed timber forge shed so player immediately sees Workbench, Anvil, Stash Chest & Campfire!
+    forge_fl = CellSpec(8, 148, "WW_COBBL", "WW_ROOF1", 196, "MFBANKWA")
+    b.add_rect(256, -640, 672, -256, forge_fl)
+    # Stone back wall + hearth chimney (warm orange forge light 216!)
+    b.add_rect(640, -640, 672, -256, sh_wall)
+    b.add_rect(256, -640, 640, -608, sh_wall)
+    hearth = CellSpec(12, 148, "WW_COBBL", "WW_ROOF1", 220, "MFBANKWA", color=0xFFCC88)
+    b.add_rect(544, -512, 640, -384, hearth)
+    # Timber corner posts supporting the forge roof
+    b.add_rect(256, -288, 288, -256, post); b.add_rect(256, -608, 288, -576, post)
+
+    # ---- BUILDING 4: WHITEWASHED GENERAL STORE & ASSAY BANK (SW Main Street) ----
+    gen_porch = CellSpec(8, 128, "WW_PLANK", "WW_PLANK", 198, "MFWYTWOO", utex="MFWYTGEN")
+    b.add_rect(-320, -672, -224, -256, gen_porch)
+    b.add_edge("V", -224, -672, -256, top="MFWYTGEN", mid="MFWEST01")
+    # Clean unobstructed General Store porch overhang!
+
+    gen_in = CellSpec(10, 140, "WW_PLANK", "WW_ROOF1", 180, "MFWYTWOO")
+    b.add_rect(-704, -672, -320, -256, gen_in)
+    gen_wall = CellSpec(0, 0, "WW_PLANK", "WW_ROOF1", 186, "MFWYTWOO", solid=True)
+    b.add_rect(-352, -672, -320, -512, gen_wall)
+    b.add_rect(-352, -416, -320, -256, gen_wall)
+    b.add_rect(-704, -672, -352, -640, gen_wall)
+    b.add_rect(-704, -288, -352, -256, gen_wall)
+    b.add_rect(-704, -640, -672, -288, gen_wall)
+    b.add_edge("V", -320, -640, -512, wall="MFWEST06")
+    b.add_edge("V", -320, -416, -288, wall="MFWEST06")
+    b.add_edge("V", -672, -528, -400, wall="MFSAFE")
+
+    # ---- BUILDING 5: HORSE CORRAL & STABLES (Far Southeast Yard, transparent MFCORRAL fence!) ----
+    corral = CellSpec(0, 384, "WW_DIRT1", "F_SKY1", 204, "MFCORRAL")
+    b.add_rect(320, -1024, 960, -704, corral)
+    b.add_edge("H", -704, 320, 576, mid="MFCORRAL", blocking=True)
+    b.add_edge("H", -704, 704, 960, mid="MFCORRAL", blocking=True)
+    b.add_edge("H", -1024, 320, 960, mid="MFCORRAL", blocking=True)
+    b.add_edge("V", 960, -1024, -704, mid="MFCORRAL", blocking=True)
+    b.add_edge("V", 320, -1024, -704, mid="MFCORRAL", blocking=True)
+
+    # ---- BUILDING 6: TIMBER ARCHES OVER THE 4 PHYSICAL FRONTIER ROADS ----
+    arch = CellSpec(0, 148, "WW_DIRT1", "WW_ROOF1", 188, "MFSUPPOR", utex="MFWEST05")
+    b.add_rect(-160, 1024, 160, 1088, arch)    # North Road Arch -> WW02 Redbone Canyon
+    b.add_rect(-160, -1088, 160, -1024, arch)  # South Road Arch -> WW04 Weeping Cross
+    b.add_rect(-1088, -160, -1024, 160, arch)  # West Road Arch -> MF01 Sunrise
+    b.add_rect(1024, -160, 1088, 160, arch)    # East Road Arch -> MF04 Rio Lobo
+
+    # ---- POPULATE LIVING FRONTIER TOWN WITH ACTORS, NPCS, FURNITURE, HORSES, WAGONS & TREES! ----
+    # Player 1 Start on Main Street looking NORTH toward Crossroads, Roy's Saloon (left), Sheriff Jail (right), & North Canyon Gate!
+    b.add_thing(0, -140, 90, ED["PLAYER1"])
+
+    # Town Plaza Centerpiece: Crossroads Directional Signpost (READ ONLY!) + Glowing Town Campfire + Lanterns
+    b.add_thing(124, 96, 225, ED["SIGNPOST"], arg0=0)
+    b.add_thing(-136, -136, 0, ED["CAMPFIRE"])
+    b.add_thing(-168, -104, 315, ED["NPC_JED"])
+    b.add_thing(-176, 176, 0, ED["LANTERN"])
+    b.add_thing(176, 176, 0, ED["LANTERN"])
+    b.add_thing(-176, -176, 0, ED["LANTERN"])
+    b.add_thing(176, -176, 0, ED["LANTERN"])
+
+    # Sheriff Silas Vance outside Sheriff's Jail Porch + Safe-Zone Stash Chest inside
+    b.add_thing(200, 464, 180, ED["NPC_SHERIFF"])
+    b.add_thing(448, 560, 270, ED["STASH_CHEST"])
+    b.add_thing(400, 340, 0, ED["MF_POKER1"])
+    b.add_thing(272, 320, 0, ED["MF_BARREL"])
+
+    # Ada Holloway's Blacksmith Forge & Open Crafting Pavilion (immediately visible SE of Spawn!)
+    b.add_thing(340, -340, 135, ED["NPC_ADA"])
+    b.add_thing(416, -448, 180, ED["WORKBENCH"])
+    b.add_thing(512, -448, 180, ED["ANVIL"])
+    b.add_thing(352, -528, 90, ED["STASH_CHEST"])
+    b.add_thing(560, -448, 0, ED["CAMPFIRE"])
+    b.add_thing(448, -560, 0, ED["BEDROLL"])
+    b.add_thing(304, -304, 0, ED["LANTERN"])
+    b.add_thing(608, -320, 0, ED["MF_BARREL"])
+
+    # Roy's Saloon Furnished Interior + Doc Harlan Reed!
+    b.add_thing(-480, 480, 0, ED["NPC_DOC"])
+    b.add_thing(-432, 368, 0, ED["MF_POKER2"])
+    b.add_thing(-432, 592, 0, ED["MF_POKER1"])
+    b.add_thing(-544, 368, 0, ED["MF_POKER1"])
+    b.add_thing(-544, 592, 0, ED["MF_POKER2"])
+    b.add_thing(-640, 320, 0, ED["MF_BARREL"])
+    b.add_thing(-640, 640, 0, ED["MF_BARREL"])
+    b.add_thing(-480, 480, 0, ED["LANTERN"])
+    b.add_thing(-268, 340, 0, ED["MF_BARREL"])
+
+    # General Store Interior & Preacher Caleb on SW Promenade
+    b.add_thing(-200, -360, 0, ED["NPC_PREACHER"])
+    b.add_thing(-480, -464, 0, ED["LOOT_SUPPLY"])
+    b.add_thing(-576, -368, 0, ED["MF_FLOUR"])
+    b.add_thing(-576, -560, 0, ED["MF_BARREL"])
+    b.add_thing(-416, -592, 0, ED["MF_FLOUR"])
+
+    # Covered Wagons, Horses, Telegraph Poles & Town Clutter!
+    b.add_thing(-440, 48, 0, ED["MF_WAGON"])
+    b.add_thing(480, -840, 90, ED["MF_HORSE_BAY"])
+    b.add_thing(640, -860, 120, ED["MF_HORSE_PINTO"])
+    b.add_thing(800, -820, 180, ED["MF_WAGON"])
+    b.add_thing(380, -760, 45, ED["MF_DOG"])
+    b.add_thing(-780, -180, 0, ED["MF_TELEGRAPH"])
+    b.add_thing(-360, -180, 0, ED["MF_TELEGRAPH"])
+    b.add_thing(360, 180, 0, ED["MF_TELEGRAPH"])
+    b.add_thing(780, 180, 0, ED["MF_TELEGRAPH"])
+
+    # REAL STANDING MULTI-SPECIES CHOPPABLE TIMBER GROVE (NE & NW outskirts — choppable with [8] Axe!)
+    for tx, ty, sp in [
+        (460, 820, "TREE_PINE"), (620, 880, "TREE_OAK"), (780, 760, "TREE_PINE"),
+        (880, 560, "TREE_JUNIPER"), (920, 360, "TREE_OAK"), (840, 940, "TREE_DEAD"),
+        (-520, 860, "TREE_OAK"), (-720, 900, "TREE_PINE"), (-900, 740, "TREE_JUNIPER"),
+        (-920, -480, "TREE_JUNIPER"), (-840, -860, "TREE_OAK"), (-580, -920, "TREE_PINE"),
+    ]:
+        b.add_thing(tx, ty, 0, ED[sp])
+
+    # Starter Pickaxe-Minable Iron & Coal Veins along NE rocky outcrop + loose herbs/pickups!
+    b.add_thing(780, 300, 0, ED["VEIN_IRON"])
+    b.add_thing(880, 260, 0, ED["VEIN_COAL"])
+    b.add_thing(-840, 320, 0, ED["VEIN_IRON"])
+    b.add_thing(-840, -260, 0, ED["HERB_BUSH"])
+    b.add_thing(820, -260, 0, ED["HERB_BUSH"])
+    b.add_thing(760, 820, 0, ED["BUSH1"])
+    b.add_thing(-660, 820, 0, ED["BUSH1"])
+    b.add_thing(-960, -800, 0, ED["MF_CACTUS1"])
+    b.add_thing(960, -560, 0, ED["MF_CACTUS_TALL"])
+    b.add_thing(860, 420, 0, ED["BOULDER_RED"])
+    b.add_thing(-920, 480, 0, ED["BOULDER_RED"])
+    # Loose test/flavor pickups near Forge for Quick Loot [F] demonstration
+    b.add_thing(296, -420, 0, ED["DROP_TIMBER"])
+    b.add_thing(312, -468, 0, ED["DROP_IRON"])
+
+    # Readable Directional Signposts at ALL 4 Physical Frontier Gates (ZERO teleportation!)
+    b.add_thing(-112, 920, 270, ED["SIGNPOST"], arg0=1)   # North -> Redbone Canyon
+    b.add_thing(112, -920, 90, ED["SIGNPOST"], arg0=2)    # South -> Weeping Cross
+    b.add_thing(-920, 112, 0, ED["SIGNPOST"], arg0=3)     # West -> DBP30 Sunrise (MF01)
+    b.add_thing(920, -112, 180, ED["SIGNPOST"], arg0=4)   # East -> DBP30 Rio Lobo (MF04)
+
+    return b.build_udmf()
+
+
+# ============================================================================
+# MAP 2: WW02 — REDBONE CANYON & PINE RIDGE
+# Palette: Burnt Rust-Red Sandstone Earth (WW_REDDT), Sage-Green Pine Glades (WW_GRASS),
+#          Cobbled Dry Creek (WW_COBBL), Fiery Canyon Storm Sky (MFSKY2)
+# ============================================================================
+def build_ww02() -> str:
+    red = CellSpec(0, 416, "WW_REDDT", "F_SKY1", 190, "MFROCK1")
+    b = PlanarUDMFBuilder(-1200, -1200, 1200, 1200, red)
+
+    cliff = CellSpec(0, 0, "WW_REDDT", "F_SKY1", 160, "MFROCK1", solid=True)
+    # Perimeter Canyon Walls with 4 Physical Passes!
+    b.add_rect(-1200, -1200, -180, -1120, cliff); b.add_rect(180, -1200, 1200, -1120, cliff)  # South -> WW01
+    b.add_rect(-1200, 1120, -180, 1200, cliff);   b.add_rect(180, 1120, 1200, 1200, cliff)    # North -> MF05 Corbucci
+    b.add_rect(-1200, -1120, -1120, -180, cliff); b.add_rect(-1200, 180, -1120, 1120, cliff)  # West -> MF03 Chaco
+    b.add_rect(1120, -1120, 1200, -180, cliff);   b.add_rect(1120, 180, 1200, 1120, cliff)    # East -> WW03 Mine
+
+    # Raised Mesa Cliffs shaping natural canyon corridors (non-box organic layout!)
+    b.add_rect(-960, -896, -512, -448, cliff)
+    b.add_rect(512, -896, 960, -448, cliff)
+    b.add_rect(-960, 448, -576, 896, cliff)
+    b.add_rect(576, 448, 960, 896, cliff)
+
+    # Winding Dusty Trail + Dry Cobbled Creekbed + Elevated Green Pine Glades!
+    trail = CellSpec(0, 416, "WW_DIRT1", "F_SKY1", 198, "MFROCK1")
+    b.add_rect(-144, -1200, 144, 1200, trail)
+    b.add_rect(-1200, -144, 1200, 144, trail)
+
+    creek = CellSpec(-12, 416, "WW_COBBL", "F_SKY1", 176, "MFROCK1")
+    b.add_rect(-448, -320, -256, 384, creek)
+
+    # Elevated Lush Pine & Oak Timber Ridges (+16 step!)
+    glade = CellSpec(16, 416, "WW_GRASS", "F_SKY1", 184, "MFROCK1")
+    b.add_rect(-480, -960, -160, -352, glade)  # SW Pine Timber Grove!
+    b.add_rect(160, -960, 480, -352, glade)    # SE Oak & Juniper Ridge!
+    b.add_rect(-512, 384, -192, 928, glade)    # NW Timber Ridge
+
+    # Redbone Outlaw Stockade Fort (North-Central Mesa, raised +16 with MFCORRAL palisade!)
+    fort = CellSpec(16, 416, "WW_DIRT1", "F_SKY1", 188, "MFWEST05")
+    b.add_rect(-288, 256, 352, 768, fort)
+    b.add_edge("H", 256, -288, -64, mid="MFCORRAL", blocking=True)
+    b.add_edge("H", 256, 96, 352, mid="MFCORRAL", blocking=True)
+    b.add_edge("V", -288, 256, 768, mid="MFCORRAL", blocking=True)
+    b.add_edge("V", 352, 256, 768, mid="MFCORRAL", blocking=True)
+
+    # East Timbered Mine Mouth Portal leading straight into Black Hollow Mine (WW03)!
+    mine_mouth = CellSpec(0, 144, "WW_RAIL", "WW_SLATE", 140, "MFSUPPOR", utex="MFROCK1")
+    b.add_rect(768, -144, 1200, 144, mine_mouth)
+
+    # Player starts on South Canyon Trail looking North at Towering Pines, Red Cliffs & Outlaw Stockade!
+    b.add_thing(0, -900, 90, ED["PLAYER1"])
+    b.add_thing(-120, -760, 0, ED["SIGNPOST"], arg0=5)
+
+    # ---- RICH MULTI-SPECIES CHOPPABLE FOREST (18 Standing Trees across 4 Species!) ----
+    for tx, ty, sp in [
+        (-280, -780, "TREE_PINE"), (-400, -680, "TREE_OAK"), (-240, -560, "TREE_PINE"),
+        (-380, -440, "TREE_JUNIPER"), (260, -780, "TREE_OAK"), (380, -640, "TREE_PINE"),
+        (240, -500, "TREE_JUNIPER"), (400, -420, "TREE_PINE"), (-360, 520, "TREE_PINE"),
+        (-440, 680, "TREE_OAK"), (-280, 820, "TREE_DEAD"), (460, 320, "TREE_JUNIPER"),
+        (-760, -240, "TREE_DEAD"), (-880, 220, "TREE_JUNIPER"), (680, -260, "TREE_PINE"),
+        (760, 260, "TREE_OAK"), (-440, -860, "TREE_PINE"), (420, -840, "TREE_OAK"),
+    ]:
+        b.add_thing(tx, ty, 0, ED[sp])
+
+    # Wilderness Flora, Cacti, Boulders, Skulls, Fallen Trees & Berry Herbs!
+    for x, y, k in [
+        (-192, -640, "BUSH1"), (192, -640, "SHRUB"), (-320, -220, "WILDFLOWER"),
+        (280, -260, "HERB_BUSH"), (-640, -280, "MF_CACTUS_TALL"), (-720, 260, "MF_CACTUS1"),
+        (480, -240, "MF_CACTUS_FLW"), (-520, -180, "BOULDER_RED"), (520, 220, "ROCK_SPIRE"),
+        (-380, 180, "FALLENLOG"), (380, -340, "OLDSTUMP"), (-200, 180, "MF_SKULL"),
+        (200, 180, "BONEPILE"), (-840, -60, "BOULDER_RED"), (640, 340, "HERB_BUSH"),
+        (840, -100, "MINECART"), (840, 100, "LANTERN"), (960, -100, "LANTERN"),
+    ]:
+        b.add_thing(x, y, 0, ED[k])
+
+    # Surface Iron & Coal Ore Veins near East Mine Approach!
+    for x, y, k in [(620, -180, "VEIN_IRON"), (700, -220, "VEIN_COAL"), (620, 200, "VEIN_IRON"), (-640, 180, "VEIN_IRON")]:
+        b.add_thing(x, y, 0, ED[k])
+
+    # Redbone Outlaw Stockade Garrison + Bounty Boss Redbone Jack!
+    b.add_thing(32, 520, 270, ED["CAMPFIRE"])
+    b.add_thing(-180, 620, 315, ED["MF_WAGON"])
+    b.add_thing(220, 640, 225, ED["LOOT_SUPPLY"])
+    b.add_thing(-120, 320, 0, ED["MF_TNT"])
+    b.add_thing(180, 320, 0, ED["MF_TNT"])
+    b.add_thing(32, 660, 270, ED["REDBONE_BOSS"])     # BOUNTY BOSS!
+    b.add_thing(-120, 440, 270, ED["MF_OUTLAW"])
+    b.add_thing(160, 440, 270, ED["MF_DEPUTY"])
+    b.add_thing(0, 200, 270, ED["MF_DESPERADO"])
+    b.add_thing(-560, 0, 0, ED["WW_DESERT_GHOUL"] if "WW_DESERT_GHOUL" in ED else ED["DESERT_GHOUL"])
+    b.add_thing(440, 0, 180, ED["MF_OUTLAW"])
+    b.add_thing(-280, -200, 270, ED["HELL_HOUND"])
+    b.add_thing(560, -120, 180, ED["DESERT_GHOUL"])
+
+    return b.build_udmf()
+
+
+# ============================================================================
+# MAP 3: WW03 — BLACK HOLLOW MINE & RIFT CAVERN
+# Palette: Charcoal Basalt Slate (WW_SLATE), Steel Mine Rails (WW_RAIL), Warm Lanterns,
+#          Electric-Blue Occult Rift Chamber (WW_RIFT + cyan sector light #3c98ff)
+# ============================================================================
+def build_ww03() -> str:
+    rock = CellSpec(0, 0, "WW_SLATE", "WW_SLATE", 104, "MFROCK1", solid=True)
+    b = PlanarUDMFBuilder(-1120, -896, 1200, 896, rock)
+
+    # Main East-West Rail Tunnel (Mine Entrance West -> Central Junction -> Blue Rift Cavern East -> Tunnel to WW04!)
+    tunnel = CellSpec(0, 152, "WW_SLATE", "WW_SLATE", 128, "MFROCK1")
+    b.add_rect(-1040, -160, 1140, 160, tunnel)
+    # Twin Steel Mine Rails running down the entire center of the main haulage drift!
+    rails = CellSpec(0, 152, "WW_RAIL", "WW_SLATE", 136, "MFROCK1")
+    b.add_rect(-1040, -48, 520, 48, rails)
+
+    # Timber Mine Support Arches (lower ceiling joists 124 + MFSUPPOR timber ribs every 224 units!)
+    beam = CellSpec(0, 124, "WW_SLATE", "WW_PLANK", 146, "MFSUPPOR", utex="MFSUPPOR")
+    for bx in (-768, -512, -256, 0, 256):
+        b.add_rect(bx, -160, bx + 32, 160, beam)
+
+    # North Iron & Coal Mining Drift (rich ore chamber!)
+    drift_n = CellSpec(0, 160, "WW_SLATE", "WW_SLATE", 132, "MFROCK1")
+    b.add_rect(-384, 160, 256, 704, drift_n)
+    b.add_rect(-160, 160, 32, 640, rails)
+
+    # South Silver & Prospector Camp Drift!
+    drift_s = CellSpec(0, 160, "WW_SLATE", "WW_SLATE", 144, "MFROCK1")
+    b.add_rect(-384, -704, 256, -160, drift_s)
+
+    # East Electric-Blue Occult Rift Cavern (dramatic cyan light + obsidian rift floor!)
+    rift = CellSpec(-8, 240, "WW_RIFT", "WW_SLATE", 168, "MFROCK1", color=0x44AAFF, fade=0x0E2244, fog=24)
+    b.add_rect(448, -448, 960, 448, rift)
+    # Raised Rift Altar Pedestal in center
+    altar = CellSpec(16, 240, "WW_RIFT", "WW_SLATE", 196, "MFBANKWA", color=0x66CCFF)
+    b.add_rect(640, -128, 800, 128, altar)
+    # Subterranean East Drainage Tunnel -> Weeping Cross Cemetery (WW04)!
+    east_tun = CellSpec(0, 136, "WW_MOSS", "WW_SLATE", 122, "MFROCK1")
+    b.add_rect(960, -112, 1160, 112, east_tun)
+
+    # Player Start inside West Mine Entrance looking East down Steel Rails & Timber Arches!
+    b.add_thing(-840, 0, 0, ED["PLAYER1"])
+    b.add_thing(-780, 96, 270, ED["SIGNPOST"], arg0=6)
+
+    # Lanterns, Mine Carts, TNT Barrels, Prospector Camp & Workstations!
+    for x, y, k in [
+        (-700, -104, "LANTERN"), (-448, 104, "LANTERN"), (-192, -104, "LANTERN"),
+        (96, 104, "LANTERN"), (352, -104, "LANTERN"), (-64, 480, "LANTERN"), (-64, -480, "LANTERN"),
+        (-580, 0, "MINECART"), (-64, 340, "MINECART"), (192, 0, "MINECART"),
+        (-320, -104, "MF_TNT"), (160, -104, "MF_TNT"), (512, -260, "MF_TNT"),
+        (-288, -448, "CAMPFIRE"), (-224, -560, "WORKBENCH"), (-320, -560, "MINE_LOCKER"),
+        (-160, -520, "BEDROLL"), (544, 288, "ROCK_SPIRE"), (864, -288, "ROCK_SPIRE"),
+        (864, 288, "ROCK_SPIRE"), (544, -288, "NECROROCK1"), (640, 224, "BONEPILE"),
+    ]:
+        b.add_thing(x, y, 0, ED[k])
+
+    # ---- RICH PICKAXE-MINABLE MINERAL VEINS (12 Veins: Iron, Silver & Coal!) ----
+    for x, y, k in [
+        (-560, 116, "VEIN_IRON"), (-420, -116, "VEIN_COAL"),
+        (-320, 320, "VEIN_IRON"), (-320, 560, "VEIN_IRON"), (160, 560, "VEIN_COAL"), (160, 340, "VEIN_SILVER"),
+        (-320, -280, "VEIN_COAL"), (160, -320, "VEIN_SILVER"), (160, -540, "VEIN_SILVER"), (-64, -620, "VEIN_IRON"),
+        (520, 360, "VEIN_SILVER"), (520, -360, "VEIN_SILVER"),
+    ]:
+        b.add_thing(x, y, 0, ED[k])
+
+    # Subterranean Horrors & Black Hollow Rift Guardian Boss!
+    b.add_thing(-220, 480, 270, ED["DEATH_INCARN"])
+    b.add_thing(96, 480, 270, ED["CULTIST"])
+    b.add_thing(96, -420, 90, ED["GRAVE_SHADE"])
+    b.add_thing(320, 0, 180, ED["MF_DEMON"])
+    b.add_thing(600, 192, 180, ED["DEATH_INCARN"])
+    b.add_thing(600, -192, 180, ED["CULTIST"])
+    b.add_thing(720, 0, 180, ED["RIFT_GUARDIAN"])     # BOUNTY BOSS!
+
+    return b.build_udmf()
+
+
+# ============================================================================
+# MAP 4: WW04 — WEEPING CROSS CEMETERY & BLIGHTED CHURCH
+# Palette: Cold Indigo Moonlight (#99b8ff light, #182038 fog), Night Starry Sky (MFSKY3),
+#          Damp Mossy Graveyard Turf (WW_MOSS), Fresh Grave Soil (WW_MUD), Stone Mausoleums
+# ============================================================================
+def build_ww04() -> str:
+    moss = CellSpec(0, 384, "WW_MOSS", "F_SKY1", 132, "MFBANKWA", color=0xAABBEE, fade=0x161E34, fog=26)
+    b = PlanarUDMFBuilder(-1120, -1120, 1120, 1120, moss)
+
+    wall = CellSpec(0, 0, "WW_MOSS", "F_SKY1", 112, "MFBANKWA", solid=True)
+    # Stone Graveyard Perimeter Wall with 3 Physical Gates!
+    b.add_rect(-1120, 1040, -160, 1120, wall); b.add_rect(160, 1040, 1120, 1120, wall)   # North -> WW01
+    b.add_rect(-1120, -1120, -160, -1040, wall); b.add_rect(160, -1120, 1120, -1040, wall) # South -> MF02 Tempio Del Diablo!
+    b.add_rect(-1120, -1040, -1040, -160, wall); b.add_rect(-1120, 160, -1040, 1040, wall) # West -> WW03 Mine Tunnel
+    b.add_rect(1040, -1040, 1120, 1040, wall)
+
+    # Mossy Flagstone Path leading from North Iron Gate to Blighted Gothic Church & South Crypt!
+    path = CellSpec(2, 384, "WW_COBBL", "F_SKY1", 142, "MFBANKWA", color=0xBBCCEE, fade=0x161E34, fog=24)
+    b.add_rect(-112, -1120, 112, 1120, path)
+    b.add_rect(-1120, -96, 1040, 96, path)
+
+    # Freshly Dug Grave Soil Plots (WW_MUD) on West & East Cemetery Lawns!
+    mud = CellSpec(-4, 384, "WW_MUD", "F_SKY1", 122, "MFBANKWA", color=0x99AADD, fade=0x161E34, fog=26)
+    for gx in (-704, -512, -320, 224, 416, 608):
+        b.add_rect(gx, 224, gx + 128, 384, mud)
+        b.add_rect(gx, 512, gx + 128, 672, mud)
+        b.add_rect(gx, -512, gx + 128, -320, mud)
+
+    # Wrought-Iron Inner Cemetery Fences (MFJAILBA transparent iron bars!)
+    b.add_edge("H", 768, -896, -144, mid="MFJAILBA", blocking=True)
+    b.add_edge("H", 768, 144, 896, mid="MFJAILBA", blocking=True)
+
+    # Two Stone Mausoleums (West & East)
+    maus = CellSpec(8, 144, "WW_COBBL", "WW_ROOF1", 148, "MFBANKWA", color=0xFFDDAA)
+    b.add_rect(-896, -288, -640, -96, maus)
+    b.add_rect(-896, -288, -864, -96, wall); b.add_rect(-864, -288, -640, -256, wall)
+    b.add_rect(640, -288, 896, -96, maus)
+    b.add_rect(864, -288, 896, -96, wall); b.add_rect(640, -288, 864, -256, wall)
+
+    # ---- BLIGHTED GOTHIC FRONTIER CHURCH (South-Central Sanctuary!) ----
+    church_in = CellSpec(12, 224, "WW_PLANK", "WW_ROOF1", 158, "MFSTUCCO", color=0xFFD0A8, fade=0x1C1422, fog=18)
+    b.add_rect(-384, -896, 384, -320, church_in)
+    b.add_rect(-384, -896, -352, -320, wall)
+    b.add_rect(352, -896, 384, -320, wall)
+    b.add_rect(-352, -352, -112, -320, wall)
+    b.add_rect(112, -352, 352, -320, wall)
+    b.add_rect(-352, -896, -112, -864, wall)
+    b.add_rect(112, -896, 352, -864, wall)
+    # Gothic Church Altar Dais (+24)
+    altar = CellSpec(24, 224, "WW_COBBL", "WW_ROOF1", 176, "MFBANKWA", color=0xFFAA88)
+    b.add_rect(-128, -832, 128, -704, altar)
+
+    # Player Start inside North Iron Cemetery Gate looking South across Moonlit Tombstones & Gothic Church!
+    b.add_thing(0, 880, 270, ED["PLAYER1"])
+    b.add_thing(128, 820, 180, ED["SIGNPOST"], arg0=7)
+
+    # ---- DENSE ROWS OF WEATHERED TOMBSTONES, CROSSES, DEAD TREES, BONES & CANDLE LANTERNS! ----
+    tomb_types = ["TOMB1", "TOMB2", "TOMB3", "MF_CROSS"]
+    idx = 0
+    for gx in (-640, -448, -256, 288, 480, 672):
+        for gy in (304, 592, -416):
+            b.add_thing(gx, gy, 90, ED[tomb_types[idx % 4]])
+            idx += 1
+            b.add_thing(gx + 54, gy - 28, 90, ED[tomb_types[(idx + 1) % 4]])
+
+    # Gnarled Choppable Dead Trees + Twisted Swamp Trees + Skulls & Bones!
+    for x, y, k in [
+        (-860, 680, "TREE_DEAD"), (-820, 320, "SWAMPTREE1"), (840, 680, "TREE_DEAD"),
+        (820, 320, "SWAMPTREE2"), (-540, 840, "SWAMPTREE1"), (540, 840, "TREE_DEAD"),
+        (-520, -680, "SWAMPTREE2"), (520, -680, "TREE_DEAD"), (-860, -760, "SWAMPTREE1"),
+        (860, -760, "SWAMPTREE2"), (0, 200, "MF_SHRINE"), (-160, 160, "MF_SKULL"),
+        (160, 160, "MF_SKULL"), (-220, -240, "BONEPILE"), (220, -240, "BONEPILE"),
+        (-760, -192, "CRYPT_RELIQ"), (760, -192, "LOOT_SUPPLY"),
+        (-112, 740, "LANTERN"), (112, 740, "LANTERN"), (-112, 128, "LANTERN"), (112, 128, "LANTERN"),
+        (-128, -304, "LANTERN"), (128, -304, "LANTERN"), (-192, -640, "LANTERN"), (192, -640, "LANTERN"),
+        (0, -768, "MF_SKULL"), (-288, 448, "BONEPILE"), (320, 448, "BONEPILE"),
+        (-780, 0, "LANTERN"), (-860, 96, "HERB_BUSH"), (860, 96, "HERB_BUSH"),
+    ]:
+        b.add_thing(x, y, 0, ED[k])
+
+    # Moonlit Cemetery Horrors & Cursed Preacher Boss inside Blighted Church!
+    b.add_thing(-360, 400, 90, ED["GRAVE_SHADE"])
+    b.add_thing(360, 400, 90, ED["SHADOW_STALKER"])
+    b.add_thing(-480, -160, 0, ED["HELL_HOUND"])
+    b.add_thing(480, -160, 180, ED["DESERT_GHOUL"])
+    b.add_thing(0, -160, 90, ED["MF_HEXER"])
+    b.add_thing(-220, -560, 90, ED["CULTIST"])
+    b.add_thing(220, -560, 90, ED["DEATH_INCARN"])
+    b.add_thing(0, -760, 90, ED["CURSED_PREACHER"])   # BOUNTY BOSS!
+
+    return b.build_udmf()
+
+
+def main():
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    builders = [("WW01", build_ww01), ("WW02", build_ww02), ("WW03", build_ww03), ("WW04", build_ww04)]
+    for mname, fn in builders:
+        tm = fn()
+        dst = OUT_DIR / f"{mname}.wad"
+        write_udmf_wad(mname, tm, dst)
+        n_sec = tm.count("sector {")
+        n_lin = tm.count("linedef {")
+        n_thg = tm.count("thing {")
+        print(f"Built {mname}.wad: {dst.stat().st_size//1024} KB | sectors={n_sec} linedefs={n_lin} things={n_thg}")
 
 
 if __name__ == "__main__":
-    out = Path("/opt/cowboy-work/weird_west_maps")
-    print(f"Building Weird West 4-Region Persistent Hub UDMF maps -> {out}")
-    build_all_maps(out)
-    print("All 4 UDMF maps built cleanly!")
+    main()

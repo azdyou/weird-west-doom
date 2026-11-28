@@ -1,13 +1,23 @@
-# DEVELOPMENT/KNOWN_ISSUES.md — Tracked Issues & Technical Limitations
+# THE WEIRD WEST — Known Issues & Platform Notes (`DEVELOPMENT/KNOWN_ISSUES.md`)
 
-1. **ModDB Cloudflare Protection:** Direct headless downloads from `moddb.com` return Cloudflare JS challenge (`Just a moment...`). Workaround: use GitHub (`asantoni/survivalism`), `/idgames` (`dbp30.zip`), and Realm667 direct archive endpoints (`/get/beastiary/...`), which download cleanly.
-2. **GitHub Remote & LFS Credentials:** Local Git repo and `.gitattributes` LFS rules are configured, but no GitHub PAT/SSH key or GitHub connector is currently attached in this sandbox. Remote push can be completed immediately once a user remote URL & credentials are provided.
-3. **WASM Audio Codecs:** `gzdoom.wasm` lacks `libsndfile` / `libmpg123`; all SFX must remain Creative `.voc` (16-bit PCM) or Doom DMX `.lmp`, and music must remain General MIDI (`.mid`) played through Nuked OPL3 / ADLMIDI.
-4. **Software WebGL (SwiftShader) Frame Rate on Giant Outdoor Maps:** Headless Playwright SwiftShader runs ~8–18 FPS on medium-large outdoor scenes (`real browser GPU` runs 60–120 FPS). Keep each Hub region cleanly bounded (`~3200×3200` to `~4200×4200` units with mesas/canyon walls breaking distant draw overdraw) so both headless QA and real browser play remain smooth.
-5. **Arena.ai Persisted Snapshot Cap (128 MB on `/home/user`):** Persisted `/home/user` footprint stays cleanly under `100 MB / 128 MB` after staging `weird_west.pk3` (1.4 MB). All original archives, research clones, and build intermediates stay in `/opt/cowboy-work/`.
-6. **Resolved Engineering Issues During Live Browser QA (`test_weird_west_world.py`):**
-   - `PlayerEntered` runs before `WorldLoaded` in GZDoom 4.11.3 — fixed by computing `isWeirdWestMap` inside `PlayerEntered` so starter Frontier supplies and discovery tokens initialize reliably.
-   - `p.oldbuttons` is updated by `PlayerThink` prior to `WorldTick()` — fixed by tracking `prevUseDown` on `WeirdWestHandler` for deterministic single-press `[E]` interaction.
-   - ZScript scope boundaries (`ui` vs `play`/`data`) — marked HUD helpers `clearscope static`, helper classes `play`, and defined `WW_CursedPreacher : UndeadPriest` inside `DECORATE` alongside Realm667 DECORATE actors.
-   - Top HUD clearance & texture polish — docked compact survival pouch at `(12, 42)` below `#topbar`, swapped repeating `SALOON6` walls & striped `DRYGRAS4` floors to `WWOOD7` & `WSAND01`/`FLOOR7_1`, and converted town structures to open-sky 3D rooftops.
-7. **Minor Visual Note:** `cowboy_expansion.pk3`'s 2-second map-entry title card (`THE COWBOY GAME`) remains active on map transitions so `COW01`/`FOD01` regression parity stays 100% untouched.
+**Status:** **0 Blocking / 0 Fatal / 0 Regression Issues.** All 5 live Playwright suites (24 Weird West rebuild shots + 4 preserved baseline suites) pass cleanly with 0 page errors and 0 engine script/sprite/audio errors.
+
+---
+
+## Resolved Issues (Fixed & Verified During Rebuild QA)
+
+1. **FIXED — Missing-Flat Checkerboards (`WW_COBBLE`, `WW_REDDRT`):** Renamed to 8-character lumps `WW_COBBL` and `WW_REDDT` so GZDoom PK3 flat lookup resolves cleanly across all maps (`AFTER_SHOTS/01`, `02`, `03`, `04`).
+2. **FIXED — DBP30 Partial Sprite Rotation Crash (`MFFT frame J`):** Seeded base IWAD rotation frames from `freedoom2_slim.wad` under mapped `MF**` prefixes in `tools/extract_dbp30.py` prior to DBP30 overlay.
+3. **FIXED — `WW_SNDINFO` Lump Mapping:** Verified all 31 DBP30 DMX sound lump names against `dbp30_converted/sounds/` in `tools/build_weird_west.py`.
+4. **FIXED — Revolver HUD Overlap & Missing `$` Font Glyph:** Repositioned the Guns of Eschaton 6-chamber cylinder HUD to Mid-Right `(992, 162)` (zero overlap with High Noon Drifter bottom-right HUD or top-right Bounty/Deadeye HUD) and formatted currency cleanly as `USD` for Doom SmallFont.
+5. **FIXED — Modal Close Key vs. GZDoom `Esc` Menu:** Added `[Backspace]` (alongside toggle keys `[I]` / `[J]`) to close any open Weird West modal cleanly without triggering GZDoom's Pause Menu, and hid background HUD boxes while modals are active.
+6. **FIXED — Pickaxe First-Person Proportions (`PKXG`):** Re-forged `make_pickaxe_frames()` in `tools/generate_retro_assets.py` to produce a compact, 3-tone shaded forged-iron pickhead matching the Woodcutter's Axe scale (`AFTER_SHOTS/05`, `05b`).
+
+---
+
+## Minor Platform / Non-Blocking Notes
+
+- **SwiftShader Headless Frame Rate:** Headless Chromium software WebGL2 (`--use-angle=swiftshader`) renders 1280×720 at ~6–12 FPS during automated testing; real user browsers with hardware GPU WebGL2 run at full 60+ FPS.
+- **Browser `Esc` Behavior:** In GZDoom, `Esc` is handled by `M_Responder` before `EventHandler.InputProcess` to open the engine Pause/Save Menu. Players should use `[Backspace]`, `[I]` (Satchel), or `[J]` (Journal) to close Weird West modal windows cleanly.
+- **Brief Title Card on Map Entry:** `cowboy_expansion.pk3`'s preserved map title card appears briefly (~4.5s) upon first entering a new map and fades smoothly on its own.
+- **Persisted Workspace Budget:** `/home/user` persisted footprint is ~120 MB / 128 MB cap (including `web/cowboy/weird_west.pk3` at 5.53 MB and all `DEVELOPMENT/` reports & screenshots).

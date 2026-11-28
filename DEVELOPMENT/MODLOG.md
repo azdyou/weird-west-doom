@@ -1,24 +1,25 @@
-# DEVELOPMENT/MODLOG.md — Development Changelog
+# THE WEIRD WEST — Development Mod Log (`DEVELOPMENT/MODLOG.md`)
 
-## Phase 2: PROJECT: THE WEIRD WEST (2026-11-28)
-- Created pre-Weird-West backup at `/opt/cowboy-work/backups/doom-demo-pre-weirdwest.tar.gz` (75 MB).
-- Initialized Git repo (`main`), `.gitignore`, and LFS-ready `.gitattributes` (`.git` = 540 KB).
-- Audited `Survivalism` source (`/opt/cowboy-work/research/survivalism/`), *Doom Free Roam Pack* design, *LiTDoom* crafting, *Doom of the Dead*, and *The Magnificent Five* (`DBP30.WAD`).
-- Authored `ART_DIRECTION.md`, `RESEARCH/*.md`, `ASSETS/*.md`, and generated visual sprite contact sheets (`ASSETS/CONTACT_SHEETS/`).
-- Curated 6 Doom/Blood/Daggerfall-compatible Realm667 2D supernatural actors (rejecting palette-clashing `Chiller` & `Phantom`).
-- **Completed & Verified Live in Chromium (2026-11-28):**
-  - Built all 7 modular ZScript gameplay files under `game/zscript/`: `ww_worldstate.zs`, `ww_resources.zs`, `ww_crafting.zs`, `ww_construction.zs`, `ww_npcs.zs`, `ww_horror.zs`, and `ww_hud.zs`.
-  - Built planar grid-to-UDMF Hub world generator `game/maps/build_weird_west_maps.py` compiling 4 interconnected Cluster-10 Hub UDMF maps via `zdbsp -X`:
-    * `WW01` Dustwater Crossing (safe hub with 4 open-sky 3D-roofed enterable Western buildings, Workbench, Stash Chest, 3 2D-sprite NPCs, 3 wide-open exit roads, and Dustwater Bluff Lift shortcut).
-    * `WW02` Redbone Badlands & Outlaw Ridge (open desert basin, ruined homestead, dry canyon wash, terraced outlaw mesa, 2D Banditos/Gunslingers, and Canyon Ventilation Shaft shortcut).
-    * `WW03` Blackvein Mine & Sunken Hollow (wide timber-shored silver mine galleries descending into eldritch cavern, Silver/Brimstone/Eldritch veins, 2D Realm667 horrors, Sunken Rift Guardian boss, and Rescue Lift unlock).
-    * `WW04` Weeping Cross Cemetery & Sunken Chapel (foggy dusk graveyard, stone headstones, 2D Cultists/Nightshades/Shades, Ruined Chapel + Cursed Preacher boss, and Sunken Crypt Tunnel unlock).
-  - Built reproducible PK3 packager `tools/build_weird_west.py` -> `web/cowboy/weird_west.pk3` (1.4 MB) bundling 375 curated Realm667 2D horror sprites/brightmaps with 35 SFX transcoded to 22050 Hz TPDF-dithered DMX `.lmp`, 4 DBP30 Western Standard MIDIs (`WW_TOWN`, `WW_BADL`, `WW_MINE`, `WW_CHAP`), and 22 custom retro 2D pixel-art sprites with Doom `grAb` ground-alignment offsets.
-  - Wired `weird_west.pk3`, featured `WW01` launcher card, and Weird West survival keybinds (`K/J/B/N/H/M/O`) cleanly into `web/index.html` while preserving all existing Cowboy/Fistful missions and `/classic.html`.
-  - Verified live in headless Chromium (`tests/test_weird_west_world.py`: **14/14 checks PASSED** — gathering/depletion, Trader Silas, Stash deposit/withdraw, crafting, persistent Barricade/Campfire construction, physical open-road walkover `WW01 -> WW02`, all 4 regions `WW01..WW04`, Hub Cluster 10 persistence on return, Dark-Souls Bluff Lift shortcut lock/unlock, `.zds` Save/Load persistence, DBP30 Western MIDIs + Realm667 DMX SFX).
-  - Visually inspected all live Chromium screenshots (`01_ww01_dustwater_town.png` through `05_ww04_weeping_cross_cemetery.png`) and resolved HUD top-bar clearance, repeating Saloon sign walls, and Cemetery floor texture tiling.
-  - Re-ran ALL 4 pre-existing browser regression suites (`test_smoke_and_visuals.py`, `test_cowboy_game.py`, `test_controls_playtest.py`, `test_audio_playtest.py`): **100% PASSED, 0 regressions**.
+## 2026-11-26 — Major Project Correction & Complete Rebuild (v2)
 
-## Phase 1: THE COWBOY GAME Baseline (Completed & Preserved)
-- GZDoom 4.11.3 WASM browser runtime + *A Fistful of GZDoom* + *High Noon Drifter v1.2c* + `cowboy_expansion.pk3` (`COW01`, `PHOB01`) + preserved Chocolate Doom `/classic.html`.
-- Fixed all 7 interactive gunslinger controls (`R`, `RMB`, `F`, `Q`, `W+C`, `Z`, `3+RMB`) and transcoded 100% of audio to native WASM `.voc`/DMX `.lmp`/OPL3 `.mid`.
+### Summary
+Executed a complete end-to-end visual, architectural, gameplay, UI, and content rebuild of **THE WEIRD WEST** (`web/cowboy/weird_west.pk3`, **5.53 MB**), replacing all v1 placeholder grid-box maps, loose-log gathering, signpost teleporters, text-cycled crafting, and missing inventory/DBP30 content with a deeply integrated, visually audited Weird West Frontier RPG running live in GZDoom 4.11.3 WebGL2 WASM.
+
+### Major Changes
+- **Visual Asset Audit & Guide:** Inspected 10 contact sheets in `ASSETS/CONTACT_SHEETS/`, authored `DEVELOPMENT/IMPLEMENTATION_AUDIT.md` and `ASSETS/PALETTE_AND_MATERIAL_GUIDE.md`, and permanently excluded placeholder stubs (`STN1`, `NOOS`, `WTBL`, `PIAN`, `COFI`, `CRFT`, `FURN`, `SALOON6`, `DRYGRAS1..4`).
+- **DBP30 (*The Magnificent Five*) Pipeline (`tools/extract_dbp30.py`, `game/zscript/ww_dbp30_actors.zs`):** Extracted all 5 maps (`MF01..MF05`), 99 Western textures, 3 skies (`MFSKY1..3`), 13 flats, 778 `.lmp` sprites (with `PISG->MFP1`/`PISF->MFPF` and IWAD rotation seeding), 31 DMX sounds, and 5 MIDIs; wired into DoomEdNums `26001..26900` and physical 9-map Hub roads.
+- **Retro 2D Assets (`tools/generate_retro_assets.py`):** Generated 361 retro/Survivalism sprites (swinging Woodcutter's Axe `AXEG`, 3-tone forged-iron Miner's Pickaxe `PKXG`, falling trees `WWTP`/`WWTO`/`WWTJ`/`NTRE`, 3-stage ore veins, campfire `LOG2`, custom Western props, 239 horror frames), 24 `WWI_*` 32×32 pixel-art icons, 11 8-char biome flats (`WW_DIRT1`, `WW_REDDT`, `WW_COBBL`, `WW_GRASS`, `WW_PLANK`, `WW_ROOF1`, `WW_SLATE`, `WW_RAIL`, `WW_RIFT`, `WW_MOSS`, `WW_MUD`), and 14 11025 Hz DMX SFX.
+- **Exact Planar Subdivision UDMF Maps (`game/maps/build_weird_west_maps.py`):** Rebuilt `WW01` Dustwater Crossing (270 sectors / 1468 linedefs), `WW02` Redbone Canyon (88 / 522), `WW03` Black Hollow Mine & Rift (112 / 312), and `WW04` Weeping Cross Cemetery (111 / 734) with real two-story saloons, balconies, whiskey bottle shelves, poker tables, iron-barred jail, open blacksmith forge pavilion, pine ridges, rail mine tunnels, electric-blue occult rift, and moonlit gothic cemetery.
+- **Rebuilt ZScript Gameplay Suite (`game/zscript/`):** Deleted all 7 obsolete v1 modules and wrote 7 GZDoom-validated modules: `ww_items.zs`, `ww_harvest_tools.zs`, `ww_structures_props.zs`, `ww_dbp30_actors.zs`, `ww_horrors.zs`, `ww_npcs_dialogue.zs`, `ww_ui_handler.zs`.
+  - Real 6×6 Deus Ex Visual Grid Inventory (`[I]`) + 2-Pane Blood West Shared Stash + iAssist `[F]` Quick Loot / `[Q]` Store All Materials / Auto-Stash Crafting.
+  - Real Interactive Graphical Workbench Crafting UI (12 recipes) + Survivalism placeable camp structures (`[V]`).
+  - Real standing tree chopping (`[8]` Axe) + 3-stage ore vein mining (`[9]` Pickaxe).
+  - Guns of Eschaton Mechanical Single-Action Peacekeeper .45 (`[2]`) with mid-right 6-chamber revolving cylinder HUD, manual hammer cock (`RMB`), per-chamber eject/load (`R`), and Lead/Silver/Salt switching (`G`).
+  - Fallout New Vegas Dialogue Trees, Skill Checks (`[Barter 36/35]`, `[Lore]`, `[Guns]`), 12-row Barter Shop, Kenshi World States, and `[J]` Frontier Journal persisted via `WW_PlayerState : Inventory` across Hub travel and `.zds` Save/Load.
+- **Launcher & Testing (`web/index.html`, `tests/test_weird_west_rebuild.py`):** Updated `WW01` featured card, added dedicated `MF01` *The Magnificent Five* card, updated `.key-legend`, verified **24 live Chromium screenshots** (`DEVELOPMENT/AFTER_SHOTS/`) + **468 audio buffers (peak 1.000)** + **4/4 preserved baseline Playwright suites passing with zero regressions**.
+
+---
+
+## Earlier History (Preserved Baseline — Commit `e4b50e3`)
+- Chocolate Doom 3.1.1 WASM (`/classic.html`) + THE COWBOY GAME (`fistful_world.pk3`, `hnd_gunslinger.pk3`, `cowboy_expansion.pk3`), backed up to `/opt/cowboy-work/backups/doom-demo-pre-weirdwest.tar.gz`.
+- Initial v1 Weird West prototype archived in `DEVELOPMENT/BEFORE_SHOTS/` (6 before-shots).

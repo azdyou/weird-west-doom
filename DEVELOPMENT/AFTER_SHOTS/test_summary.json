@@ -1,0 +1,32 @@
+{
+  "results": {
+    "01_WW01_Town_Render": "PASS",
+    "01b_Signpost_No_Teleport": "PASS",
+    "02_WW01_Forge_And_Props": "PASS",
+    "02b_WW01_Roys_Saloon_Interior": "PASS",
+    "08_Grid_Inventory_And_QuickLoot": "PASS",
+    "09_TwoPane_Shared_Stash": "PASS",
+    "10_Graphical_Workbench_Crafting": "PASS",
+    "11_Survivalism_Camp_Construction": "PASS",
+    "12_NewVegas_Dialogue_Barter": "PASS",
+    "13_Guns_Of_Eschaton_Revolver": "PASS",
+    "03_Physical_Road_Travel_WW01_WW02": "PASS",
+    "04_Real_Standing_Tree_Chopping": "PASS",
+    "05_06_WW03_Mine_Pickaxe_Rift": "PASS",
+    "07_WW04_Weeping_Cross_Cemetery": "PASS",
+    "15_DBP30_MF01": "PASS (Sunrise)",
+    "15_DBP30_MF02": "PASS (Tempio Del Diablo)",
+    "15_DBP30_MF03": "PASS (Chaco Canyon)",
+    "15_DBP30_MF04": "PASS (Assault On Rio Lobo)",
+    "15_DBP30_MF05": "PASS (Corbucci \u2014 Black Hand Burt)",
+    "14_Kenshi_Journal_SaveLoad": "PASS",
+    "16_Live_WebAudio_Music_SFX": "PASS (buffers=468, peak=1.000)"
+  },
+  "page_errors": [],
+  "fatal_logs": [],
+  "audio": {
+    "count": 468,
+    "maxPeak": 1
+  },
+  "total_shots": 24
+}
