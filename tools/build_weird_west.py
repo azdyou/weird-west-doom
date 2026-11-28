@@ -558,8 +558,8 @@ def main():
             for fp in sorted((DBP30_DIR / sub).glob("*")):
                 zf.writestr(f"{sub}/dbp30/{fp.name}" if sub != "music" else f"music/{fp.name}", fp.read_bytes())
 
-        # Survivalism + Custom Retro 2D Assets (Trees, Ore Veins, Axe, Pickaxe, Horrors, Props, Icons, Flats, SFX)
-        for sub in ("sprites", "flats", "graphics", "sounds"):
+        # Survivalism + Custom Retro 2D Assets (Trees, Ore Veins, Axe, Pickaxe, Horrors, Props, Icons, Flats, Textures, SFX)
+        for sub in ("sprites", "flats", "textures", "graphics", "sounds"):
             for fp in sorted((WW_ASSETS_DIR / sub).glob("*")):
                 zf.writestr(f"{sub}/ww/{fp.name}" if sub != "graphics" else f"graphics/{fp.name}", fp.read_bytes())
 

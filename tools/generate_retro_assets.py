@@ -749,14 +749,71 @@ def make_varied_flats(fl_dir: Path):
     ))
 
 
+def make_natural_wall_textures(tex_dir: Path):
+    """Generate seamless 128x128 natural canyon sandstone (WW_MESA1), basalt cavern rock (WW_CAVE1),
+    and rough-hewn frontier log palisade (WW_TIMBR) — NEVER using windowed building walls on cliffs!"""
+    def save_tex(name: str, fn):
+        im = Image.new("RGB", (128, 128))
+        px = im.load()
+        rng = random.Random(hash(name) & 0xFFFFFFFF)
+        for y in range(128):
+            for x in range(128):
+                px[x, y] = fn(x, y, rng)
+        im.save(tex_dir / f"{name}.png")
+
+    # 1. WW_MESA1: Monument Valley Stratified Terracotta / Red-Ochre Sandstone Cliff!
+    def mesa(x, y, r):
+        wave = int(4 * math.sin(x * 0.098) + 2 * math.cos(x * 0.245))
+        sy = (y + wave) % 128
+        # Horizontal sedimentary rock strata bands (terracotta, burnt sienna, warm ochre)
+        band = int(26 * math.sin(sy * 0.18) + 12 * math.sin(sy * 0.49))
+        # Natural vertical cliff fissures & ledge shadows
+        crack = ((x + int(3 * math.sin(y * 0.14))) % 32 == 0) or (sy % 26 == 0)
+        n = r.randint(-10, 10)
+        if crack:
+            return (max(24, 78 + band // 3 + n), max(16, 40 + band // 4 + n), max(12, 26 + n // 2))
+        rr = max(48, min(230, 158 + band + n))
+        gg = max(28, min(170, 86 + int(band * 0.58) + n // 2))
+        bb = max(18, min(115, 52 + int(band * 0.34) + n // 3))
+        return (rr, gg, bb)
+    save_tex("WW_MESA1", mesa)
+
+    # 2. WW_CAVE1: Rough Charcoal-Granite Subterranean Mine Rock Face with subtle ore flecks!
+    def cave(x, y, r):
+        wave = int(5 * math.sin(x * 0.14 + y * 0.05) + 3 * math.cos(y * 0.22))
+        ridge = int(18 * math.sin((y + wave) * 0.22) + 10 * math.cos((x - wave) * 0.17))
+        fissure = abs(((x + wave) % 24) - 12) == 0 and (y % 5 != 0)
+        n = r.randint(-9, 9)
+        if fissure:
+            return (max(12, 30 + n), max(14, 32 + n), max(18, 38 + n))
+        # Subtle mineral iron/silver sparkle
+        if r.random() < 0.012:
+            return (156, 178, 198)
+        v = max(28, min(132, 66 + ridge + n))
+        return (v, v + 2, v + 7)
+    save_tex("WW_CAVE1", cave)
+
+    # 3. WW_TIMBR: Weathered vertical frontier log stockade / mine timber shoring
+    def timber(x, y, r):
+        lx = x % 16
+        seam = (lx == 0 or lx == 15)
+        bark = int(14 * math.sin((lx / 15.0) * math.pi)) + int(6 * math.sin(y * 0.35 + (x // 16) * 2.1))
+        n = r.randint(-8, 8)
+        if seam:
+            return (36, 24, 14)
+        return (max(32, min(160, 88 + bark + n)), max(22, min(118, 58 + int(bark * 0.65) + n // 2)), max(12, min(78, 34 + int(bark * 0.4) + n // 3)))
+    save_tex("WW_TIMBR", timber)
+
+
 def main():
     if OUT.exists():
         shutil.rmtree(OUT)
     sp_dir = OUT / "sprites"
     fl_dir = OUT / "flats"
+    tex_dir = OUT / "textures"
     gfx_dir = OUT / "graphics"
     snd_dir = OUT / "sounds"
-    for d in (sp_dir, fl_dir, gfx_dir, snd_dir):
+    for d in (sp_dir, fl_dir, tex_dir, gfx_dir, snd_dir):
         d.mkdir(parents=True, exist_ok=True)
 
     # 1. Copy Survivalism Axe (AXEG A..K + AXEP) & generate matching Pickaxe (PKXG A..K + PKXP)
@@ -829,10 +886,11 @@ def main():
                 shutil.copy2(p, sp_dir / p.name)
                 mon_sprites += 1
 
-    # 7. Retro 2D Frontier Props + Inventory Icons + Varied Ground Flats
+    # 7. Retro 2D Frontier Props + Inventory Icons + Varied Ground Flats + Natural Wall Textures
     make_retro_props(sp_dir)
     icon_cnt = make_inventory_icons(gfx_dir)
     make_varied_flats(fl_dir)
+    make_natural_wall_textures(tex_dir)
 
     # 8. Convert Survivalism SFX to native 11025 Hz DMX .lmp (100% WASM WebAudio compatible!)
     sfx_map = [

@@ -39,6 +39,34 @@ class WW_MasterHandler : EventHandler
     string nearPrompt;
     int travelCooldown;
     bool deputiesSpawned;
+    int lastSeamlessZone;
+
+    // ---- Seamless Biome Detection inside Contiguous WW01 Open World ----
+    static clearscope int GetSeamlessZone(double x, double y)
+    {
+        // Zone 2: Black Hollow Mine, Electric-Blue Rift Cavern & Underground Drainage Tunnel
+        if ((x >= 1024 && y >= 256) || (x >= 1184 && y > -1472 && y < 256)) return 2;
+        // Zone 1: Redbone Canyon, Pine Ridge & Outlaw Stockade (North Frontier)
+        if (y > 880 && x < 1024) return 1;
+        // Zone 3: Weeping Cross Cemetery & Gothic Church (South Frontier)
+        if (y < -880 && x > -1152 && x < 1184) return 3;
+        // Zone 0: Dustwater Crossing Hub & Western/Eastern Prairie Trails
+        return 0;
+    }
+
+    static clearscope string GetSeamlessRegionTitle(string m, double x, double y)
+    {
+        string u = m.MakeUpper();
+        if (u != "WW01") return GetRegionTitle(m);
+        if (x >= 1664 && y >= 640 && y <= 1360) return "Black Hollow - Occult Rift Cavern";
+        int z = GetSeamlessZone(x, y);
+        if (z == 1) return "Redbone Canyon & Pine Ridge";
+        if (z == 2) return "Black Hollow Mine & Rift";
+        if (z == 3) return "Weeping Cross Cemetery & Church";
+        if (x < -900 && abs(y) < 420) return "Sunrise Wagon Trail (West -> MF01)";
+        if (x >  900 && y < -360 && y > -880) return "Rio Lobo Border Trail (East -> MF04)";
+        return "Dustwater Crossing (Seamless Frontier)";
+    }
 
     // ---- Map Helpers ----
     static clearscope bool IsWWMapName(string m)
@@ -1016,26 +1044,33 @@ class WW_MasterHandler : EventHandler
 
         if (u == "WW01")
         {
-            // North Road Gate -> Redbone Canyon (WW02)
-            if (y > 1060 && abs(x) < 220)
+            // SEAMLESS CONTIGUOUS FRONTIER: Dustwater Crossing, Redbone Pine Ridge & Canyon,
+            // Black Hollow Mountain Mine & Blue Rift, and Weeping Cross Cemetery & Gothic Church
+            // are ALL physically connected in ONE seamless open world with ZERO loading screens!
+            int z = GetSeamlessZone(x, y);
+            if (z != lastSeamlessZone)
             {
-                travelCooldown = 70;
-                Level.ChangeLevel("WW02", 0, CHANGELEVEL_NOINTERMISSION, -1);
+                lastSeamlessZone = z;
+                if (z >= 0 && z < 4 && (st.discoveredMapsMask & (1 << z)) == 0)
+                {
+                    st.discoveredMapsMask |= (1 << z);
+                    st.GrantXP(25);
+                    mo.A_StartSound("ww/quest/update", CHAN_UI);
+                    st.Toast(String.Format("DISCOVERED SEAMLESS REGION: %s (+25 XP)", GetSeamlessRegionTitle(u, x, y)), 140);
+                }
+                else
+                {
+                    st.Toast(String.Format("Entered %s", GetSeamlessRegionTitle(u, x, y)), 85);
+                }
             }
-            // South Cemetery Road Gate -> Weeping Cross Cemetery (WW04)
-            else if (y < -1060 && abs(x) < 220)
-            {
-                travelCooldown = 70;
-                Level.ChangeLevel("WW04", 0, CHANGELEVEL_NOINTERMISSION, -1);
-            }
-            // West Frontier Wagon Road -> DBP30 Sunrise (MF01)
-            else if (x < -1060 && abs(y) < 220)
+            // Far West Frontier Desert Trailhead -> Optional standalone DBP30 Campaign (MF01 Sunrise)
+            if (x < -2500 && abs(y) < 260)
             {
                 travelCooldown = 70;
                 Level.ChangeLevel("MF01", 0, CHANGELEVEL_NOINTERMISSION, -1);
             }
-            // East Border Pass Road -> DBP30 Assault On Rio Lobo (MF04)
-            else if (x > 1060 && abs(y) < 220)
+            // Far East Frontier Border Pass -> Optional standalone DBP30 Assault On Rio Lobo (MF04)
+            else if (x > 2500 && y > -820 && y < -380)
             {
                 travelCooldown = 70;
                 Level.ChangeLevel("MF04", 0, CHANGELEVEL_NOINTERMISSION, -1);
@@ -1136,7 +1171,7 @@ class WW_MasterHandler : EventHandler
 
         // 1. Compact non-overlapping Top-Left Frontier Bar (below #topbar y=40)
         DrawBox(12, 42, 442, 62, sx, sy, 0x16110D, 0.80, 0xA87A3E);
-        DrawTxt(22, 49, GetRegionTitle(Level.MapName), sx, sy, Font.CR_GOLD);
+        DrawTxt(22, 49, GetSeamlessRegionTitle(Level.MapName, mo.Pos.X, mo.Pos.Y), sx, sy, Font.CR_GOLD);
         DrawTxt(22, 68, String.Format("USD %d  -  LV.%d  -  TOWN: %s", st.dollars, st.playerLevel, st.GetTownStateName()), sx, sy, Font.CR_CREAM);
         DrawTxt(22, 85, "[I] Satchel  [F] QuickLoot  [J] Journal  [8] Axe  [9] Pick  [2] Revolver", sx, sy, Font.CR_TAN);
 

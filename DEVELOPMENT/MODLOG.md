@@ -1,5 +1,19 @@
 # THE WEIRD WEST — Development Mod Log (`DEVELOPMENT/MODLOG.md`)
 
+## 2026-11-26 — Seamless Open-World & 360° Visual Horizon Overhaul (v3)
+
+### Summary
+Eliminated the disconnected boxed maps and the giant `MFROCK1` perimeter/arch "big box building", replacing them with **one massive `5,600 × 5,600` contiguous open-world frontier (`WW01`, `web/cowboy/weird_west.pk3`, 5.63 MB)** with 360° unobstructed Monument Valley sky horizons, native GZDoom `Sector_Set3dFloor` freestanding roofs/verandahs/mine caverns, and zero loading screens between core biomes.
+
+### Major Changes
+- **Diagnosed & Eliminated "Big Box Building":** Audited 116 textures (`/tmp/rock_tex_audit.png`), confirmed `MFROCK1` is a flat adobe/plaster wall with beam slots (not canyon rock), and replaced solid full-height box borders with true 360° `F_SKY1`-to-`F_SKY1` open sky horizon skirts + ground-anchored split-rail fences (`MFFENCE`, `dontpegbottom = true`).
+- **Natural Frontier Textures (`tools/generate_retro_assets.py`, `tools/build_weird_west.py`):** Added 3 seamless `128×128` 8-char textures packed in `textures/ww/`: `WW_MESA1` (stratified Monument Valley terracotta sandstone), `WW_CAVE1` (charcoal-granite cavern rock with ore flecks), and `WW_TIMBR` (weathered frontier log palisade).
+- **Unified Seamless `WW01` Open World (`game/maps/build_weird_west_maps.py`):** Implemented `SeamlessUDMFBuilder` with automatic maximal-rectangle sector merging (`317` sectors across `5,600 × 5,600`) and 11 native GZDoom `Sector_Set3dFloor` (special `160`) roof/cavern control sectors (`tags 10..20`), uniting **Dustwater Crossing**, **Redbone Canyon & Pine Ridge**, **Black Hollow Mountain Mine & Electric-Blue Occult Rift**, **Subterranean Mine Drainage Tunnel**, and **Weeping Cross Cemetery & Gothic Bell-Tower Church** in one continuously visible, seamlessly walkable world.
+- **Real-Time Seamless Region Detection & Safe Town Hub (`game/zscript/ww_ui_handler.zs`, `ww_structures_props.zs`):** Added live `(x, y)` seamless biome detection updating the top-left HUD, auto-marking `[DISCOVERED]` journal flags (`+25 XP`), popping seamless region banners with zero loading screens, fixing `WW_HerbBush` sprite (`DFFA X`), and adding invisible `blockmonsters` + `blocksound` Dustwater Town perimeter protection.
+- **Full Live Browser & Regression QA (`tests/test_weird_west_rebuild.py`):** Verified **26/26 live Chromium WebGL2 screenshots** (`DEVELOPMENT/AFTER_SHOTS/`, `100 HP`, zero box walls, zero floating fences, zero `!` sprites, `513` live audio buffers peak `1.000`, `0` page errors, `0` fatal logs) and **4/4 preserved baseline Playwright suites** passing with zero regressions.
+
+---
+
 ## 2026-11-26 — Major Project Correction & Complete Rebuild (v2)
 
 ### Summary

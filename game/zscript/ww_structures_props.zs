@@ -260,14 +260,14 @@ class WW_Signpost : WW_Interactable
     {
         switch (signId)
         {
-            case 0: return "DUSTWATER CROSSROADS: NORTH -> Redbone Canyon & Pine Ridge | SOUTH -> Weeping Cross Cemetery | WEST -> Sunrise Road (MF01) | EAST -> Rio Lobo Border Pass (MF04)";
-            case 1: return "NORTH CANYON GATE: Follow the red dirt road ahead to enter Redbone Canyon & Pine Ridge (WW02). Watch for outlaw camps & timber groves!";
-            case 2: return "SOUTH CEMETERY ROAD: Follow the iron-fenced trail ahead to reach Weeping Cross Cemetery (WW04). Bring Silver Bullets!";
-            case 3: return "WEST FRONTIER ROAD: Follow the wagon road ahead to ride into Sunrise Territory (DBP30 MF01 — The Magnificent Five)!";
-            case 4: return "EAST BORDER PASS: Follow the canyon road ahead toward Assault on Rio Lobo (MF04) & Black Hand Burt's stronghold in Corbucci (MF05)!";
-            case 5: return "REDBONE CANYON FORK: EAST -> Black Hollow Mine Entrance (WW03) | SOUTHWEST -> Chaco Canyon Pass (MF03) | SOUTH -> Dustwater Crossing (WW01)";
-            case 6: return "BLACK HOLLOW MINE SIGN: DANGER — Deep Shafts! Equip Pickaxe [Slot 9] for Iron/Silver veins. Deep East Tunnel connects toward Weeping Cross!";
-            case 7: return "WEEPING CROSS CEMETERY: NORTH GATE -> Dustwater Road (WW01) | CRYPT STAIRS -> Subterranean Trail to Tempio Del Diablo (MF02)";
+            case 0: return "SEAMLESS FRONTIER: NORTH -> Redbone Pines & Canyon | NE -> Black Hollow Mine & Rift | SOUTH -> Weeping Cross Cemetery | FAR WEST -> Sunrise (MF01)";
+            case 1: return "NORTH TRAIL: Walk straight ahead into Redbone Pine Ridge, Canyon Buttes & Outlaw Stockade — ZERO loading screens!";
+            case 2: return "SOUTH TRAIL: Walk straight through the wrought-iron gates into Weeping Cross Cemetery & Gothic Church — bring Silver Bullets!";
+            case 3: return "WEST STAGECOACH TRAILHEAD: Continue west across the open desert rim to ride into DBP30 Sunrise (MF01 — The Magnificent Five)!";
+            case 4: return "EAST BORDER PASS: Continue east across the desert pass to ride into DBP30 Assault On Rio Lobo (MF04)!";
+            case 5: return "REDBONE CANYON FORK: NORTH -> Redbone Outlaw Stockade | EAST -> Walk straight into Black Hollow Mountain Mine | SOUTH -> Dustwater Crossing";
+            case 6: return "BLACK HOLLOW MOUNTAIN MINE: Walk straight under the timbered mine mouth! Equip Pickaxe [9] for ore. South Drainage Tunnel loops straight to Cemetery!";
+            case 7: return "WEEPING CROSS CEMETERY: NORTH -> Dustwater Main Street | EAST TUNNEL -> Underground shortcut straight back up into Black Hollow Mine!";
         }
         return "FRONTIER TRAIL SIGN: Follow the physical road and landmarks to neighboring territories.";
     }
@@ -314,7 +314,7 @@ class WW_HerbBush : WW_Interactable
         }
         Destroy();
     }
-    States { Spawn: BPLN A -1; Stop; }
+    States { Spawn: DFFA X -1; Stop; }
 }
 
 // ---- Pure 2D Retro Atmospheric Props (Cemetery, Mine, Town & Wilderness Clutter!) ----
