@@ -1,0 +1,923 @@
+// Hand-Rolled WebGL2 GLSL 300 es Renderer for THE WEIRD WEST Continuous Open World
+// Inspired by daggerfall-js-source/src/render/renderer.js, worldClock.js, weather.js & frustum.js:
+//   - Procedural Sky Dome + 24-hour Hermite Daylight Curve + Weather/Fog system
+//   - Continuous Multi-Biome Terrain Shader with subtle retro grain & distance haze
+//   - Nearest-Neighbor Retro Textured Architecture Shader (night-emissive warm windows)
+//   - Animated Translucent River/Lake Water Shader
+//   - Batched Y-Cylindrical Alpha-Cutout Billboard Sprite Pass
+//   - Gribb/Hartmann Frustum Culling + Explicit GPU Buffer Disposal Telemetry
+
+import {
+  clamp, lerp, mat4Identity, mat4Perspective, mat4LookDir, mat4Multiply,
+  mat4Translation, frustumPlanes, aabbOutside,
+} from './math.js';
+
+export const WEATHER_MODES = Object.freeze([
+  { id: 'sunny',     name: 'Clear Frontier',  sunScale: 1.00, fogDensity: 0.0028, skyDim: 1.00, hazeCol: [0.85, 0.67, 0.49], wind: 0.15 },
+  { id: 'overcast',  name: 'Highland Clouds', sunScale: 0.65, fogDensity: 0.0042, skyDim: 0.72, hazeCol: [0.64, 0.61, 0.57], wind: 0.35 },
+  { id: 'duststorm', name: 'Red Dust Storm',  sunScale: 0.52, fogDensity: 0.0115, skyDim: 0.78, hazeCol: [0.76, 0.43, 0.25], wind: 0.92 },
+  { id: 'rain',      name: 'Frontier Rain',   sunScale: 0.48, fogDensity: 0.0068, skyDim: 0.58, hazeCol: [0.42, 0.46, 0.50], wind: 0.65 },
+  { id: 'eclipse',   name: 'Occult Eclipse',  sunScale: 0.30, fogDensity: 0.0085, skyDim: 0.40, hazeCol: [0.42, 0.16, 0.22], wind: 0.55 },
+]);
+
+// Daggerfall Unity SunlightRig LightCurve approximation (Dawn 6:00 -> Noon 12:00 -> Dusk 18:00)
+export function evaluateDaylight(minuteOfDay) {
+  const m = ((minuteOfDay % 1440) + 1440) % 1440;
+  const hour = m / 60;
+  const isNight = hour < 6 || hour >= 18;
+  const isCityLightsOn = hour >= 17 || hour < 8;
+  const t = clamp((m - 360) / 720, 0, 1);
+  // Smooth arch peaking at noon (t=0.5), glowing dawn/dusk at t=0.08 / t=0.92
+  const sunElev = Math.sin(t * Math.PI);
+  const daylight = isNight ? 0.0 : clamp(Math.pow(sunElev, 0.65), 0, 1);
+  const sunAngle = t * Math.PI;
+  const sunDir = [Math.cos(sunAngle), Math.max(0.08, Math.sin(sunAngle)), -0.28];
+  const inv = 1 / Math.hypot(sunDir[0], sunDir[1], sunDir[2]);
+  sunDir[0] *= inv; sunDir[1] *= inv; sunDir[2] *= inv;
+  // Golden warm tint near dawn/dusk, crisp pale sunlight at noon
+  const warmth = isNight ? 0 : Math.pow(1 - sunElev, 1.8);
+  const sunColor = [
+    lerp(1.0, 1.0, warmth),
+    lerp(0.95, 0.62, warmth),
+    lerp(0.84, 0.34, warmth),
+  ];
+  return { hour, isNight, isCityLightsOn, t, daylight, sunDir, sunColor, warmth };
+}
+
+// ---- GLSL 300 ES Shaders ----
+const SKY_VS = `#version 300 es
+layout(location=0) in vec2 aQuad;
+out vec2 vNdc;
+void main() {
+  vNdc = aQuad;
+  gl_Position = vec4(aQuad, 0.999, 1.0);
+}`;
+
+const SKY_FS = `#version 300 es
+precision highp float;
+in vec2 vNdc;
+uniform mat4 uInvVP;
+uniform vec3 uZenith;
+uniform vec3 uHorizon;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform float uNightFactor;
+uniform float uTime;
+out vec4 fragColor;
+
+float hash2(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+void main() {
+  vec4 farP = uInvVP * vec4(vNdc, 1.0, 1.0);
+  vec3 dir = normalize(farP.xyz / farP.w);
+  float h = clamp(dir.y, -0.1, 1.0);
+  float grad = pow(clamp(h, 0.0, 1.0), 0.55);
+  vec3 col = mix(uHorizon, uZenith, grad);
+
+  // Warm Western desert horizon band
+  float band = exp(-abs(h - 0.03) * 14.0);
+  col += uSunColor * band * (0.28 * (1.0 - uNightFactor));
+
+  // Sun disc & glow
+  float sd = max(dot(dir, normalize(uSunDir)), 0.0);
+  if (uNightFactor < 0.95) {
+    col += uSunColor * pow(sd, 24.0) * 0.45 * (1.0 - uNightFactor);
+    col += vec3(1.0, 0.96, 0.82) * smoothstep(0.9985, 0.9994, sd) * (1.0 - uNightFactor);
+  }
+
+  // Soft stylized frontier clouds
+  if (dir.y > 0.03) {
+    vec2 uv = dir.xz / (dir.y + 0.16) * 0.42 + vec2(uTime * 0.004, 0.0);
+    float c1 = sin(uv.x * 3.1 + sin(uv.y * 2.3)) * 0.5 + 0.5;
+    float c2 = sin(uv.y * 4.7 - cos(uv.x * 2.9)) * 0.5 + 0.5;
+    float cloud = smoothstep(0.56, 0.86, c1 * c2) * smoothstep(0.03, 0.24, dir.y);
+    vec3 cloudCol = mix(uHorizon * 1.12, uSunColor * 0.95, 0.35 * (1.0 - uNightFactor));
+    col = mix(col, cloudCol, cloud * 0.34);
+  }
+
+  // Starfield at night
+  if (uNightFactor > 0.15 && dir.y > 0.06) {
+    vec2 sc = floor(dir.xz / (dir.y + 0.25) * 140.0);
+    float st = hash2(sc);
+    if (st > 0.994) {
+      col += vec3(0.88, 0.92, 1.0) * uNightFactor * smoothstep(0.06, 0.3, dir.y) * 0.85;
+    }
+  }
+  fragColor = vec4(col, 1.0);
+}`;
+
+const TERRAIN_VS = `#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNormal;
+layout(location=2) in vec3 aColor;
+uniform mat4 uProjView;
+uniform vec3 uOffset;
+out vec3 vNormal;
+out vec3 vColor;
+out vec3 vScenePos;
+out float vDist;
+void main() {
+  vec3 sp = aPos + uOffset;
+  vScenePos = sp;
+  vNormal = aNormal;
+  vColor = aColor;
+  vec4 clip = uProjView * vec4(sp, 1.0);
+  vDist = clip.w;
+  gl_Position = clip;
+}`;
+
+const TERRAIN_FS = `#version 300 es
+precision highp float;
+in vec3 vNormal;
+in vec3 vColor;
+in vec3 vScenePos;
+in float vDist;
+uniform vec3 uWorldOrigin;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform float uSunScale;
+uniform vec3 uAmbientSky;
+uniform vec3 uAmbientGround;
+uniform vec3 uFogColor;
+uniform float uFogDensity;
+uniform int uPointCount;
+uniform vec4 uPointLights[12];
+uniform vec3 uPointColors[12];
+out vec4 fragColor;
+
+float hash2(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+void main() {
+  vec3 n = normalize(vNormal);
+  // Crisp multi-scale retro terrain detail in continuous world coordinates (zero swimming on floating-origin recenter!)
+  vec2 wpos = vScenePos.xz + uWorldOrigin.xz;
+  float fineTex = (hash2(floor(wpos * 7.5)) - 0.5) * 0.065;
+  float medTex  = (hash2(floor(wpos * 2.2)) - 0.5) * 0.045;
+  float pebble  = smoothstep(0.92, 0.99, hash2(floor(wpos * 4.0))) * 0.06;
+  float strata  = sin(vScenePos.y * 2.6 + wpos.x * 0.04) * 0.025 * (1.0 - clamp(n.y, 0.0, 1.0));
+  vec3 base = clamp(vColor + fineTex + medTex + pebble + strata, 0.04, 1.0);
+
+  float ndl = max(dot(n, normalize(uSunDir)), 0.0);
+  vec3 amb = mix(uAmbientGround, uAmbientSky, clamp(n.y * 0.5 + 0.5, 0.0, 1.0));
+  vec3 lit = base * (amb + uSunColor * (ndl * uSunScale));
+
+  // Warm frontier point lights (campfires, porch lanterns, mine portals)
+  for (int i = 0; i < 12; i++) {
+    if (i >= uPointCount) break;
+    vec3 d = uPointLights[i].xyz - vScenePos;
+    float dist = length(d);
+    float r = uPointLights[i].w;
+    if (dist < r) {
+      float att = pow(1.0 - dist / r, 1.7);
+      float pndl = max(dot(n, d / max(dist, 0.01)), 0.25);
+      lit += base * uPointColors[i] * (att * pndl * 1.15);
+    }
+  }
+
+  float fog = 1.0 - exp(-pow(vDist * uFogDensity, 1.55));
+  vec3 finalCol = mix(lit, uFogColor, clamp(fog, 0.0, 1.0));
+  fragColor = vec4(finalCol, 1.0);
+}`;
+
+const BLDG_VS = `#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNormal;
+layout(location=2) in vec2 aUV;
+layout(location=3) in float aEmissive;
+uniform mat4 uProjView;
+uniform vec3 uOffset;
+out vec3 vNormal;
+out vec2 vUV;
+out float vEmissive;
+out vec3 vScenePos;
+out float vDist;
+void main() {
+  vec3 sp = aPos + uOffset;
+  vScenePos = sp;
+  vNormal = aNormal;
+  vUV = aUV;
+  vEmissive = aEmissive;
+  vec4 clip = uProjView * vec4(sp, 1.0);
+  vDist = clip.w;
+  gl_Position = clip;
+}`;
+
+const BLDG_FS = `#version 300 es
+precision highp float;
+in vec3 vNormal;
+in vec2 vUV;
+in float vEmissive;
+in vec3 vScenePos;
+in float vDist;
+uniform sampler2D uTex;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform float uSunScale;
+uniform vec3 uAmbientSky;
+uniform vec3 uAmbientGround;
+uniform vec3 uFogColor;
+uniform float uFogDensity;
+uniform float uNightGlow;
+uniform int uPointCount;
+uniform vec4 uPointLights[12];
+uniform vec3 uPointColors[12];
+out vec4 fragColor;
+
+void main() {
+  vec4 texel = texture(uTex, vUV);
+  if (texel.a < 0.2) discard;
+  vec3 n = normalize(vNormal);
+  float ndl = max(dot(n, normalize(uSunDir)), 0.0);
+  vec3 amb = mix(uAmbientGround, uAmbientSky, clamp(n.y * 0.5 + 0.5, 0.0, 1.0));
+  vec3 lit = texel.rgb * (amb + uSunColor * (ndl * uSunScale));
+
+  for (int i = 0; i < 12; i++) {
+    if (i >= uPointCount) break;
+    vec3 d = uPointLights[i].xyz - vScenePos;
+    float dist = length(d);
+    float r = uPointLights[i].w;
+    if (dist < r) {
+      float att = pow(1.0 - dist / r, 1.6);
+      lit += texel.rgb * uPointColors[i] * (att * 1.1);
+    }
+  }
+
+  // Warm frontier lantern window glow at dusk/night or occult rift shimmer
+  if (vEmissive > 0.1) {
+    float g = vEmissive > 0.92 ? uNightGlow : 0.85;
+    vec3 glowCol = vEmissive > 0.92 ? vec3(1.0, 0.74, 0.32) : vec3(0.45, 0.85, 1.0);
+    lit = mix(lit, glowCol, g * 0.85);
+  }
+
+  float fog = 1.0 - exp(-pow(vDist * uFogDensity, 1.55));
+  fragColor = vec4(mix(lit, uFogColor, clamp(fog, 0.0, 1.0)), 1.0);
+}`;
+
+const WATER_VS = `#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec2 aUV;
+uniform mat4 uProjView;
+uniform vec3 uOffset;
+out vec2 vUV;
+out vec3 vScenePos;
+out float vDist;
+void main() {
+  vec3 sp = aPos + uOffset;
+  vScenePos = sp;
+  vUV = aUV;
+  vec4 clip = uProjView * vec4(sp, 1.0);
+  vDist = clip.w;
+  gl_Position = clip;
+}`;
+
+const WATER_FS = `#version 300 es
+precision highp float;
+in vec2 vUV;
+in vec3 vScenePos;
+in float vDist;
+uniform float uTime;
+uniform vec3 uHorizon;
+uniform vec3 uFogColor;
+uniform float uFogDensity;
+out vec4 fragColor;
+
+void main() {
+  float w1 = sin(vUV.x * 12.0 + uTime * 2.1) * cos(vUV.y * 10.0 - uTime * 1.6);
+  float w2 = sin((vUV.x + vUV.y) * 18.0 - uTime * 2.8);
+  float rip = (w1 + w2) * 0.5;
+  vec3 deep = vec3(0.11, 0.25, 0.28);
+  vec3 surf = mix(deep, uHorizon * 0.82, 0.42 + rip * 0.12);
+  surf += vec3(0.20, 0.22, 0.18) * smoothstep(0.55, 0.95, rip);
+  float fog = 1.0 - exp(-pow(vDist * uFogDensity, 1.55));
+  fragColor = vec4(mix(surf, uFogColor, clamp(fog, 0.0, 1.0)), 0.82);
+}`;
+
+const SPRITE_VS = `#version 300 es
+layout(location=0) in vec3 aCenter;
+layout(location=1) in vec2 aCorner; // (-0.5..0.5, 0..1)
+layout(location=2) in vec2 aSize;   // (w, h)
+layout(location=3) in vec2 aUV;
+layout(location=4) in vec3 aTint;
+uniform mat4 uProjView;
+uniform vec3 uCamRight;
+out vec2 vUV;
+out vec3 vTint;
+out float vDist;
+void main() {
+  vec3 pos = aCenter + uCamRight * (aCorner.x * aSize.x) + vec3(0.0, aCorner.y * aSize.y, 0.0);
+  vUV = aUV;
+  vTint = aTint;
+  vec4 clip = uProjView * vec4(pos, 1.0);
+  vDist = clip.w;
+  gl_Position = clip;
+}`;
+
+const SPRITE_FS = `#version 300 es
+precision highp float;
+in vec2 vUV;
+in vec3 vTint;
+in float vDist;
+uniform sampler2D uTex;
+uniform vec3 uFogColor;
+uniform float uFogDensity;
+out vec4 fragColor;
+void main() {
+  vec4 t = texture(uTex, vUV);
+  if (t.a < 0.35) discard;
+  vec3 col = t.rgb * vTint;
+  float fog = 1.0 - exp(-pow(vDist * uFogDensity, 1.55));
+  fragColor = vec4(mix(col, uFogColor, clamp(fog, 0.0, 1.0)), 1.0);
+}`;
+
+export class FrontierRenderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: true, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('WebGL2 context unavailable.');
+    this.gl = gl;
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+
+    this.progSky     = this._link(SKY_VS, SKY_FS);
+    this.progTerrain = this._link(TERRAIN_VS, TERRAIN_FS);
+    this.progBldg    = this._link(BLDG_VS, BLDG_FS);
+    this.progWater   = this._link(WATER_VS, WATER_FS);
+    this.progSprite  = this._link(SPRITE_VS, SPRITE_FS);
+
+    // Full-screen sky quad
+    this.skyVao = gl.createVertexArray();
+    gl.bindVertexArray(this.skyVao);
+    this.skyVbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.skyVbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+
+    // Reusable dynamic billboard vertex & index buffers (zero per-frame GL buffer creation!)
+    this.maxBatchSprites = 512;
+    this.spriteVertBuf = new Float32Array(this.maxBatchSprites * 4 * 12); // 12 floats/vert
+    const sIdx = new Uint16Array(this.maxBatchSprites * 6);
+    for (let i = 0; i < this.maxBatchSprites; i++) {
+      const b = i * 4, o = i * 6;
+      sIdx[o] = b; sIdx[o+1] = b+1; sIdx[o+2] = b+2;
+      sIdx[o+3] = b; sIdx[o+4] = b+2; sIdx[o+5] = b+3;
+    }
+    this.spriteVao = gl.createVertexArray();
+    gl.bindVertexArray(this.spriteVao);
+    this.spriteVbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.spriteVbo);
+    gl.bufferData(gl.ARRAY_BUFFER, this.spriteVertBuf.byteLength, gl.DYNAMIC_DRAW);
+    const sStride = 12 * 4;
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, sStride, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, sStride, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, sStride, 20);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, sStride, 28);
+    gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, sStride, 36);
+    this.spriteIbo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.spriteIbo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, sIdx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+
+    // Texture cache (loaded once globally from web/openworld/assets/)
+    this.textures = new Map();
+    this.fallbackTex = this._makeSolidTex(180, 150, 120, 255);
+
+    // Pre-allocated matrices & frustum arrays (zero GC churn per frame!)
+    this.proj = new Float32Array(16);
+    this.view = new Float32Array(16);
+    this.projView = new Float32Array(16);
+    this.invVP = new Float32Array(16);
+    this.planes = new Float32Array(24);
+    this.pointPosBuf = new Float32Array(12 * 4);
+    this.pointColBuf = new Float32Array(12 * 3);
+
+    // Telemetry counters
+    this.stats = {
+      activeGpuMeshes: 0,
+      createdMeshes: 0,
+      disposedMeshes: 0,
+      drawCalls: 0,
+      culledChunks: 0,
+      drawnChunks: 0,
+      drawnSprites: 0,
+    };
+  }
+
+  _compile(type, src) {
+    const gl = this.gl;
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      throw new Error(`Shader compile failed: ${gl.getShaderInfoLog(sh)}`);
+    }
+    return sh;
+  }
+
+  _link(vsSrc, fsSrc) {
+    const gl = this.gl;
+    const p = gl.createProgram();
+    const vs = this._compile(gl.VERTEX_SHADER, vsSrc);
+    const fs = this._compile(gl.FRAGMENT_SHADER, fsSrc);
+    gl.attachShader(p, vs);
+    gl.attachShader(p, fs);
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      throw new Error(`Program link failed: ${gl.getProgramInfoLog(p)}`);
+    }
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    return p;
+  }
+
+  _makeSolidTex(r, g, b, a) {
+    const gl = this.gl;
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([r, g, b, a]));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    return t;
+  }
+
+  async loadAssets(basePath = '/openworld/assets') {
+    const texKeys = [
+      'wood_wall', 'saloon_wall', 'saloon_bar', 'chapel_wall', 'dark_timber',
+      'adobe_wall', 'bank_stone', 'roof_shingle', 'door_wood', 'mesa_rock',
+      'cave_rock', 'cobble', 'planks', 'rail_ties', 'rift_stone', 'fence',
+    ];
+    const sprKeys = [
+      'tree_pine', 'tree_dead', 'tree_gnarled', 'tree_swamp', 'tree_scrub', 'bush',
+      'rock_prop', 'ore_iron', 'ore_silver', 'ore_coal', 'crate', 'campfire',
+      'lantern', 'workbench', 'bedroll', 'cactus', 'gravestone', 'npc_sheriff',
+      'shrine_altar', 'foe_outlaw', 'foe_ghoul', 'foe_preacher', 'foe_wraith',
+      'foe_horror', 'foe_shadow',
+    ];
+
+    const loadOne = (key, url, repeat) => new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const gl = this.gl;
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+        this.textures.set(key, t);
+        resolve(true);
+      };
+      img.onerror = () => resolve(false);
+      img.src = url;
+    });
+
+    const jobs = [
+      ...texKeys.map((k) => loadOne(k, `${basePath}/tex/${k}.png`, true)),
+      ...sprKeys.map((k) => loadOne(k, `${basePath}/spr/${k}.png`, false)),
+    ];
+    await Promise.all(jobs);
+    return this.textures.size;
+  }
+
+  // ---- GPU Mesh Lifecycle (Explicit Create & Dispose -> Zero VRAM Leaks!) ----
+  createTerrainMesh(verts, indices) {
+    const gl = this.gl;
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+    const stride = 9 * 4;
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 24);
+    const ibo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    this.stats.activeGpuMeshes++;
+    this.stats.createdMeshes++;
+    return { vao, vbo, ibo, count: indices.length };
+  }
+
+  createBuildingMesh(verts, indices, texKey) {
+    const gl = this.gl;
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+    const stride = 9 * 4;
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, stride, 24);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 32);
+    const ibo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    this.stats.activeGpuMeshes++;
+    this.stats.createdMeshes++;
+    return { vao, vbo, ibo, count: indices.length, texKey };
+  }
+
+  createWaterMesh(verts, indices) {
+    const gl = this.gl;
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+    const stride = 5 * 4;
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, stride, 12);
+    const ibo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    this.stats.activeGpuMeshes++;
+    this.stats.createdMeshes++;
+    return { vao, vbo, ibo, count: indices.length };
+  }
+
+  disposeMesh(mesh) {
+    if (!mesh) return;
+    const gl = this.gl;
+    if (mesh.vbo) gl.deleteBuffer(mesh.vbo);
+    if (mesh.ibo) gl.deleteBuffer(mesh.ibo);
+    if (mesh.vao) gl.deleteVertexArray(mesh.vao);
+    mesh.vbo = mesh.ibo = mesh.vao = null;
+    this.stats.activeGpuMeshes = Math.max(0, this.stats.activeGpuMeshes - 1);
+    this.stats.disposedMeshes++;
+  }
+
+  // Invert 4x4 matrix for sky ray reconstruction
+  _invert4(out, m) {
+    const a00=m[0],a01=m[1],a02=m[2],a03=m[3],a10=m[4],a11=m[5],a12=m[6],a13=m[7],
+          a20=m[8],a21=m[9],a22=m[10],a23=m[11],a30=m[12],a31=m[13],a32=m[14],a33=m[15];
+    const b00=a00*a11-a01*a10,b01=a00*a12-a02*a10,b02=a00*a13-a03*a10,b03=a01*a12-a02*a11,
+          b04=a01*a13-a03*a11,b05=a02*a13-a03*a12,b06=a20*a31-a21*a30,b07=a20*a32-a22*a30,
+          b08=a20*a33-a23*a30,b09=a21*a32-a22*a31,b10=a21*a33-a23*a31,b11=a22*a33-a23*a32;
+    let det = b00*b11 - b01*b10 + b02*b09 + b03*b08 - b04*b07 + b05*b06;
+    if (Math.abs(det) < 1e-8) return mat4Identity(out);
+    det = 1 / det;
+    out[0]=(a11*b11-a12*b10+a13*b09)*det; out[1]=(a02*b10-a01*b11-a03*b09)*det;
+    out[2]=(a31*b05-a32*b04+a33*b03)*det; out[3]=(a22*b04-a21*b05-a23*b03)*det;
+    out[4]=(a12*b08-a10*b11-a13*b07)*det; out[5]=(a00*b11-a02*b08+a03*b07)*det;
+    out[6]=(a32*b02-a30*b05-a33*b01)*det; out[7]=(a20*b05-a22*b02+a23*b01)*det;
+    out[8]=(a10*b10-a11*b08+a13*b06)*det; out[9]=(a01*b08-a00*b10-a03*b06)*det;
+    out[10]=(a30*b04-a31*b02+a33*b00)*det; out[11]=(a21*b02-a20*b04-a23*b00)*det;
+    out[12]=(a11*b07-a10*b09-a12*b06)*det; out[13]=(a00*b09-a01*b07+a02*b06)*det;
+    out[14]=(a31*b01-a30*b03-a32*b00)*det; out[15]=(a20*b03-a21*b01+a22*b00)*det;
+    return out;
+  }
+
+  // ---- MAIN 3D FRAME RENDER ----
+  renderFrame(scene) {
+    const gl = this.gl;
+    const {
+      camPos, yaw, pitch, timeSec, minuteOfDay, weather, pressureTier,
+      inDungeon, dungeonMeshes, dungeonLights, dungeonSprites, dungeonFogTint,
+      streamer, enemies, corpses, worldToScene,
+    } = scene;
+
+    if (this.canvas.width !== this.canvas.clientWidth || this.canvas.height !== this.canvas.clientHeight) {
+      this.canvas.width = Math.max(320, this.canvas.clientWidth);
+      this.canvas.height = Math.max(200, this.canvas.clientHeight);
+    }
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+
+    const aspect = this.canvas.width / Math.max(1, this.canvas.height);
+    mat4Perspective(this.proj, 66 * Math.PI / 180, aspect, 0.25, inDungeon ? 120 : 340);
+    mat4LookDir(this.view, camPos[0], camPos[1], camPos[2], yaw, pitch);
+    mat4Multiply(this.projView, this.proj, this.view);
+    frustumPlanes(this.projView, this.planes);
+
+    // Compute Sky & Lighting Atmosphere (Daggerfall WorldClock + WeatherManager + Supernatural Pressure!)
+    const day = evaluateDaylight(minuteOfDay);
+    const nightFactor = day.isNight ? 1.0 : 1.0 - clamp(day.daylight * 1.4, 0, 1);
+    const pTint = pressureTier ? pressureTier.fogTint : [0, 0, 0];
+
+    let zenith, horizon, fogColor, fogDensity, sunScale, ambSky, ambGround;
+    if (inDungeon) {
+      zenith = [0.04, 0.03, 0.04];
+      horizon = [0.06, 0.04, 0.05];
+      fogColor = [
+        clamp(0.06 + (dungeonFogTint?.[0] || 0) * 0.5, 0, 1),
+        clamp(0.04 + (dungeonFogTint?.[1] || 0) * 0.5, 0, 1),
+        clamp(0.05 + (dungeonFogTint?.[2] || 0) * 0.5, 0, 1),
+      ];
+      fogDensity = 0.032;
+      sunScale = 0.12;
+      ambSky = [0.22, 0.20, 0.24];
+      ambGround = [0.12, 0.10, 0.11];
+    } else {
+      const zDay = [0.23 * weather.skyDim, 0.44 * weather.skyDim, 0.69 * weather.skyDim];
+      const hDay = [
+        lerp(weather.hazeCol[0], 0.98, day.warmth * 0.55),
+        lerp(weather.hazeCol[1], 0.52, day.warmth * 0.55),
+        lerp(weather.hazeCol[2], 0.28, day.warmth * 0.55),
+      ];
+      const zNight = [0.04, 0.05, 0.11];
+      const hNight = [0.11, 0.10, 0.16];
+      zenith = [
+        clamp(lerp(zDay[0], zNight[0], nightFactor) + pTint[0] * 0.5, 0, 1),
+        clamp(lerp(zDay[1], zNight[1], nightFactor) + pTint[1] * 0.3, 0, 1),
+        clamp(lerp(zDay[2], zNight[2], nightFactor) + pTint[2] * 0.4, 0, 1),
+      ];
+      horizon = [
+        clamp(lerp(hDay[0], hNight[0], nightFactor) + pTint[0], 0, 1),
+        clamp(lerp(hDay[1], hNight[1], nightFactor) + pTint[1], 0, 1),
+        clamp(lerp(hDay[2], hNight[2], nightFactor) + pTint[2], 0, 1),
+      ];
+      fogColor = horizon;
+      fogDensity = weather.fogDensity + (pressureTier ? pressureTier.tier * 0.0008 : 0);
+      sunScale = day.daylight * weather.sunScale * 0.92;
+      ambSky = [
+        lerp(0.56, 0.19, nightFactor) * weather.skyDim + pTint[0] * 0.2,
+        lerp(0.52, 0.20, nightFactor) * weather.skyDim + pTint[1] * 0.15,
+        lerp(0.48, 0.28, nightFactor) * weather.skyDim + pTint[2] * 0.2,
+      ];
+      ambGround = [
+        lerp(0.34, 0.12, nightFactor),
+        lerp(0.28, 0.11, nightFactor),
+        lerp(0.22, 0.14, nightFactor),
+      ];
+    }
+
+    gl.clearColor(fogColor[0], fogColor[1], fogColor[2], 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    this.stats.drawCalls = 0;
+    this.stats.culledChunks = 0;
+    this.stats.drawnChunks = 0;
+    this.stats.drawnSprites = 0;
+
+    // 1. Procedural Sky Dome (exterior only)
+    if (!inDungeon) {
+      // Rotation-only view matrix for infinite sky
+      const rotView = new Float32Array(this.view);
+      rotView[12] = rotView[13] = rotView[14] = 0;
+      const rotPV = mat4Multiply(new Float32Array(16), this.proj, rotView);
+      this._invert4(this.invVP, rotPV);
+
+      gl.depthMask(false);
+      gl.disable(gl.CULL_FACE);
+      gl.useProgram(this.progSky);
+      gl.uniformMatrix4fv(gl.getUniformLocation(this.progSky, 'uInvVP'), false, this.invVP);
+      gl.uniform3fv(gl.getUniformLocation(this.progSky, 'uZenith'), zenith);
+      gl.uniform3fv(gl.getUniformLocation(this.progSky, 'uHorizon'), horizon);
+      gl.uniform3fv(gl.getUniformLocation(this.progSky, 'uSunDir'), day.sunDir);
+      gl.uniform3fv(gl.getUniformLocation(this.progSky, 'uSunColor'), day.sunColor);
+      gl.uniform1f(gl.getUniformLocation(this.progSky, 'uNightFactor'), nightFactor);
+      gl.uniform1f(gl.getUniformLocation(this.progSky, 'uTime'), timeSec);
+      gl.bindVertexArray(this.skyVao);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      this.stats.drawCalls++;
+      gl.enable(gl.CULL_FACE);
+      gl.depthMask(true);
+    }
+
+    // Gather closest <= 12 warm point lights in scene space (campfires, porch lanterns, mine lamps)
+    const activeLights = [];
+    const flicker = 0.92 + Math.sin(timeSec * 11.5) * 0.08;
+    if (inDungeon && dungeonLights) {
+      for (const l of dungeonLights) {
+        const d2 = (l.wx - camPos[0]) ** 2 + (l.wz - camPos[2]) ** 2;
+        activeLights.push({ sx: l.wx, sy: l.wy, sz: l.wz, range: l.range, color: l.color, d2 });
+      }
+    } else if (streamer) {
+      for (const ch of streamer.chunks.values()) {
+        for (const l of ch.lights) {
+          const sp = worldToScene(l.wx, l.wz);
+          const d2 = (sp.x - camPos[0]) ** 2 + (sp.z - camPos[2]) ** 2;
+          if (d2 < 95 * 95) activeLights.push({ sx: sp.x, sy: l.wy, sz: sp.z, range: l.range, color: l.color, d2 });
+        }
+      }
+    }
+    activeLights.sort((a, b) => a.d2 - b.d2);
+    const pCount = Math.min(12, activeLights.length);
+    for (let i = 0; i < pCount; i++) {
+      const l = activeLights[i];
+      this.pointPosBuf[i * 4] = l.sx;
+      this.pointPosBuf[i * 4 + 1] = l.sy;
+      this.pointPosBuf[i * 4 + 2] = l.sz;
+      this.pointPosBuf[i * 4 + 3] = l.range;
+      this.pointColBuf[i * 3] = l.color[0] * flicker;
+      this.pointColBuf[i * 3 + 1] = l.color[1] * flicker;
+      this.pointColBuf[i * 3 + 2] = l.color[2] * flicker;
+    }
+
+    const spriteBuckets = new Map(); // texKey -> array of sprite descriptors
+    const pushSprite = (tex, sx, sy, sz, w, h, tint) => {
+      let arr = spriteBuckets.get(tex);
+      if (!arr) { arr = []; spriteBuckets.set(tex, arr); }
+      arr.push({ sx, sy, sz, w, h, tint });
+    };
+
+    const nightGlow = day.isCityLightsOn ? 1.0 : 0.15;
+
+    if (inDungeon) {
+      // ---- DUNGEON / MINE RENDER PASS ----
+      this._bindBuildingUniforms(day, sunScale, ambSky, ambGround, fogColor, fogDensity, nightGlow, pCount);
+      const uOff = gl.getUniformLocation(this.progBldg, 'uOffset');
+      gl.uniform3f(uOff, 0, 0, 0);
+      for (const m of dungeonMeshes) {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.textures.get(m.texKey) || this.fallbackTex);
+        gl.bindVertexArray(m.vao);
+        gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
+        this.stats.drawCalls++;
+      }
+      if (dungeonSprites) {
+        for (const sp of dungeonSprites) {
+          const tint = sp.emissive ? [1.2, 1.15, 1.0] : [0.78, 0.72, 0.68];
+          pushSprite(sp.tex, sp.wx, sp.wy, sp.wz, sp.w, sp.h, tint);
+        }
+      }
+    } else if (streamer) {
+      // ---- EXTERIOR STREAMED CHUNKS RENDER PASS (WITH GRIBB/HARTMANN FRUSTUM CULLING!) ----
+      const visibleChunks = [];
+      const offsetTmp = [0, 0, 0];
+      for (const ch of streamer.chunks.values()) {
+        streamer.streaming.chunkTranslation(ch.cx, ch.cz, offsetTmp);
+        if (aabbOutside(this.planes, ch.aabb, offsetTmp[0], offsetTmp[1], offsetTmp[2])) {
+          this.stats.culledChunks++;
+          continue;
+        }
+        visibleChunks.push({ ch, ox: offsetTmp[0], oy: offsetTmp[1], oz: offsetTmp[2] });
+      }
+      this.stats.drawnChunks = visibleChunks.length;
+
+      // 2a. Terrain Pass
+      const tp = this.progTerrain;
+      gl.useProgram(tp);
+      gl.uniformMatrix4fv(gl.getUniformLocation(tp, 'uProjView'), false, this.projView);
+      const worldOriginX = streamer.streaming.originChunk.x * 64 - streamer.streaming.compensation[0];
+      const worldOriginZ = streamer.streaming.originChunk.z * 64 - streamer.streaming.compensation[2];
+      gl.uniform3f(gl.getUniformLocation(tp, 'uWorldOrigin'), worldOriginX, 0, worldOriginZ);
+      gl.uniform3fv(gl.getUniformLocation(tp, 'uSunDir'), day.sunDir);
+      gl.uniform3fv(gl.getUniformLocation(tp, 'uSunColor'), day.sunColor);
+      gl.uniform1f(gl.getUniformLocation(tp, 'uSunScale'), sunScale);
+      gl.uniform3fv(gl.getUniformLocation(tp, 'uAmbientSky'), ambSky);
+      gl.uniform3fv(gl.getUniformLocation(tp, 'uAmbientGround'), ambGround);
+      gl.uniform3fv(gl.getUniformLocation(tp, 'uFogColor'), fogColor);
+      gl.uniform1f(gl.getUniformLocation(tp, 'uFogDensity'), fogDensity);
+      gl.uniform1i(gl.getUniformLocation(tp, 'uPointCount'), pCount);
+      gl.uniform4fv(gl.getUniformLocation(tp, 'uPointLights'), this.pointPosBuf);
+      gl.uniform3fv(gl.getUniformLocation(tp, 'uPointColors'), this.pointColBuf);
+      const tOffLoc = gl.getUniformLocation(tp, 'uOffset');
+
+      for (const v of visibleChunks) {
+        if (!v.ch.terrainMesh) continue;
+        gl.uniform3f(tOffLoc, v.ox, v.oy, v.oz);
+        gl.bindVertexArray(v.ch.terrainMesh.vao);
+        gl.drawElements(gl.TRIANGLES, v.ch.terrainMesh.count, gl.UNSIGNED_SHORT, 0);
+        this.stats.drawCalls++;
+      }
+
+      // 2b. Buildings, Railroad Ties, Mine Adits & Ruins Pass
+      this._bindBuildingUniforms(day, sunScale, ambSky, ambGround, fogColor, fogDensity, nightGlow, pCount);
+      const bOffLoc = gl.getUniformLocation(this.progBldg, 'uOffset');
+      for (const v of visibleChunks) {
+        if (!v.ch.propMeshes.length) continue;
+        gl.uniform3f(bOffLoc, v.ox, v.oy, v.oz);
+        for (const m of v.ch.propMeshes) {
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, this.textures.get(m.texKey) || this.fallbackTex);
+          gl.bindVertexArray(m.vao);
+          gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
+          this.stats.drawCalls++;
+        }
+      }
+
+      // 2c. Translucent Animated Water Pass
+      const wp = this.progWater;
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.disable(gl.CULL_FACE);
+      gl.useProgram(wp);
+      gl.uniformMatrix4fv(gl.getUniformLocation(wp, 'uProjView'), false, this.projView);
+      gl.uniform1f(gl.getUniformLocation(wp, 'uTime'), timeSec);
+      gl.uniform3fv(gl.getUniformLocation(wp, 'uHorizon'), horizon);
+      gl.uniform3fv(gl.getUniformLocation(wp, 'uFogColor'), fogColor);
+      gl.uniform1f(gl.getUniformLocation(wp, 'uFogDensity'), fogDensity);
+      const wOffLoc = gl.getUniformLocation(wp, 'uOffset');
+      for (const v of visibleChunks) {
+        if (!v.ch.waterMesh) continue;
+        gl.uniform3f(wOffLoc, v.ox, v.oy, v.oz);
+        gl.bindVertexArray(v.ch.waterMesh.vao);
+        gl.drawElements(gl.TRIANGLES, v.ch.waterMesh.count, gl.UNSIGNED_SHORT, 0);
+        this.stats.drawCalls++;
+      }
+      gl.enable(gl.CULL_FACE);
+      gl.disable(gl.BLEND);
+
+      // Gather visible chunk sprites (distance-culled at 210m for crisp perf!)
+      const sprLight = clamp(ambSky[0] + sunScale * 0.65, 0.25, 1.05);
+      const baseTint = [sprLight * 1.04, sprLight * 0.99, sprLight * 0.92];
+      for (const v of visibleChunks) {
+        for (const sp of v.ch.sprites) {
+          const p = worldToScene(sp.wx, sp.wz);
+          const d2 = (p.x - camPos[0]) ** 2 + (p.z - camPos[2]) ** 2;
+          if (d2 > 215 * 215) continue;
+          const tint = sp.emissive ? [1.25, 1.15, 0.95] : baseTint;
+          pushSprite(sp.tex, p.x, sp.wy, p.z, sp.w, sp.h, tint);
+        }
+      }
+    }
+
+    // 3. Active Enemies & Capped Corpses into Sprite Batch
+    const foeLight = inDungeon ? 0.95 : clamp(ambSky[0] + sunScale * 0.7, 0.35, 1.05);
+    for (const e of enemies) {
+      const p = inDungeon ? { x: e.wx, z: e.wz } : worldToScene(e.wx, e.wz);
+      const tint = e.hurtFlash > 0
+        ? [1.8, 0.55, 0.45]
+        : e.elite ? [1.25 * foeLight, 0.72 * foeLight, 1.22 * foeLight]
+        : [foeLight, foeLight, foeLight];
+      pushSprite(e.tex, p.x, e.wy, p.z, e.w, e.h, tint);
+    }
+    for (const c of corpses) {
+      const p = inDungeon ? { x: c.wx, z: c.wz } : worldToScene(c.wx, c.wz);
+      pushSprite(c.tex, p.x, c.wy, p.z, 1.5, 0.55, [0.48 * foeLight, 0.36 * foeLight, 0.34 * foeLight]);
+    }
+
+    // 4. Batched Retro Billboard Sprite Pass (1 draw call per unique texture!)
+    const spProg = this.progSprite;
+    gl.useProgram(spProg);
+    gl.disable(gl.CULL_FACE);
+    gl.uniformMatrix4fv(gl.getUniformLocation(spProg, 'uProjView'), false, this.projView);
+    gl.uniform3f(gl.getUniformLocation(spProg, 'uCamRight'), Math.cos(yaw), 0, Math.sin(yaw));
+    gl.uniform3fv(gl.getUniformLocation(spProg, 'uFogColor'), fogColor);
+    gl.uniform1f(gl.getUniformLocation(spProg, 'uFogDensity'), fogDensity);
+    gl.uniform1i(gl.getUniformLocation(spProg, 'uTex'), 0);
+    gl.bindVertexArray(this.spriteVao);
+
+    const corners = [[-0.5, 0, 0, 0], [0.5, 0, 1, 0], [0.5, 1, 1, 1], [-0.5, 1, 0, 1]];
+    for (const [texKey, list] of spriteBuckets.entries()) {
+      if (list.length === 0) continue;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.textures.get(texKey) || this.fallbackTex);
+      let start = 0;
+      while (start < list.length) {
+        const batch = Math.min(this.maxBatchSprites, list.length - start);
+        let p = 0;
+        for (let i = 0; i < batch; i++) {
+          const s = list[start + i];
+          for (let c = 0; c < 4; c++) {
+            const cr = corners[c];
+            this.spriteVertBuf[p++] = s.sx;
+            this.spriteVertBuf[p++] = s.sy;
+            this.spriteVertBuf[p++] = s.sz;
+            this.spriteVertBuf[p++] = cr[0];
+            this.spriteVertBuf[p++] = cr[1];
+            this.spriteVertBuf[p++] = s.w;
+            this.spriteVertBuf[p++] = s.h;
+            this.spriteVertBuf[p++] = cr[2];
+            this.spriteVertBuf[p++] = cr[3];
+            this.spriteVertBuf[p++] = s.tint[0];
+            this.spriteVertBuf[p++] = s.tint[1];
+            this.spriteVertBuf[p++] = s.tint[2];
+          }
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.spriteVbo);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.spriteVertBuf.subarray(0, batch * 4 * 12));
+        gl.drawElements(gl.TRIANGLES, batch * 6, gl.UNSIGNED_SHORT, 0);
+        this.stats.drawCalls++;
+        this.stats.drawnSprites += batch;
+        start += batch;
+      }
+    }
+    gl.enable(gl.CULL_FACE);
+    gl.bindVertexArray(null);
+  }
+
+  _bindBuildingUniforms(day, sunScale, ambSky, ambGround, fogColor, fogDensity, nightGlow, pCount) {
+    const gl = this.gl;
+    const bp = this.progBldg;
+    gl.useProgram(bp);
+    gl.uniformMatrix4fv(gl.getUniformLocation(bp, 'uProjView'), false, this.projView);
+    gl.uniform1i(gl.getUniformLocation(bp, 'uTex'), 0);
+    gl.uniform3fv(gl.getUniformLocation(bp, 'uSunDir'), day.sunDir);
+    gl.uniform3fv(gl.getUniformLocation(bp, 'uSunColor'), day.sunColor);
+    gl.uniform1f(gl.getUniformLocation(bp, 'uSunScale'), sunScale);
+    gl.uniform3fv(gl.getUniformLocation(bp, 'uAmbientSky'), ambSky);
+    gl.uniform3fv(gl.getUniformLocation(bp, 'uAmbientGround'), ambGround);
+    gl.uniform3fv(gl.getUniformLocation(bp, 'uFogColor'), fogColor);
+    gl.uniform1f(gl.getUniformLocation(bp, 'uFogDensity'), fogDensity);
+    gl.uniform1f(gl.getUniformLocation(bp, 'uNightGlow'), nightGlow);
+    gl.uniform1i(gl.getUniformLocation(bp, 'uPointCount'), pCount);
+    gl.uniform4fv(gl.getUniformLocation(bp, 'uPointLights'), this.pointPosBuf);
+    gl.uniform3fv(gl.getUniformLocation(bp, 'uPointColors'), this.pointColBuf);
+  }
+}

@@ -1142,8 +1142,11 @@ class WW_MasterHandler : EventHandler
     }
 
     // ========================================================================
-    // RENDER OVERLAY — Crisp Frontier HUD, 6-Chamber Revolver Cylinder, AND
-    // Full Graphical Modal UIs (Grid Inventory, 2-Pane Stash, Workbench, Dialogue, Journal)
+    // ========================================================================
+    // RENDER OVERLAY — Red Dead-Inspired Decluttered Retro Western HUD
+    // Clean open viewport: slim top-center compass & region header, compact
+    // bottom-left purse plate, compact bottom-right brass 6-chamber cylinder,
+    // and contextual-only prompts. All materials & keybinds live in [I]/[J] menus!
     // ========================================================================
     override void RenderOverlay(RenderEvent e)
     {
@@ -1169,25 +1172,40 @@ class WW_MasterHandler : EventHandler
             return;
         }
 
-        // 1. Compact non-overlapping Top-Left Frontier Bar (below #topbar y=40)
-        DrawBox(12, 42, 442, 62, sx, sy, 0x16110D, 0.80, 0xA87A3E);
-        DrawTxt(22, 49, GetSeamlessRegionTitle(Level.MapName, mo.Pos.X, mo.Pos.Y), sx, sy, Font.CR_GOLD);
-        DrawTxt(22, 68, String.Format("USD %d  -  LV.%d  -  TOWN: %s", st.dollars, st.playerLevel, st.GetTownStateName()), sx, sy, Font.CR_CREAM);
-        DrawTxt(22, 85, "[I] Satchel  [F] QuickLoot  [J] Journal  [8] Axe  [9] Pick  [2] Revolver", sx, sy, Font.CR_TAN);
+        // 1. Slim Top-Center Frontier Compass & Region Plate (below #topbar y=40, minimal footprint!)
+        double ang = mo.Angle;
+        while (ang < 0) ang += 360.0;
+        while (ang >= 360.0) ang -= 360.0;
+        string card = "E";
+        if (ang >= 22.5 && ang < 67.5) card = "NE";
+        else if (ang >= 67.5 && ang < 112.5) card = "N";
+        else if (ang >= 112.5 && ang < 157.5) card = "NW";
+        else if (ang >= 157.5 && ang < 202.5) card = "W";
+        else if (ang >= 202.5 && ang < 247.5) card = "SW";
+        else if (ang >= 247.5 && ang < 292.5) card = "S";
+        else if (ang >= 292.5 && ang < 337.5) card = "SE";
 
-        // 2. Guns of Eschaton Visual 6-Chamber Revolver Cylinder HUD (Mid-Right, ZERO overlap!)
+        DrawBox(440, 40, 400, 26, sx, sy, 0x150F0B, 0.72, 0x9C7238);
+        DrawTxt(454, 46, String.Format("[%s]  %s", card, GetSeamlessRegionTitle(Level.MapName, mo.Pos.X, mo.Pos.Y)), sx, sy, Font.CR_GOLD);
+
+        // 2. Compact Bottom-Left Antique Purse & Rank Plate (tucked cleanly above GZDoom status bar)
+        DrawBox(14, 520, 186, 44, sx, sy, 0x150F0B, 0.78, 0xA87C3D);
+        DrawTxt(24, 527, String.Format("USD %d  LV.%d", st.dollars, st.playerLevel), sx, sy, Font.CR_GOLD);
+        DrawTxt(24, 545, st.GetTownStateName(), sx, sy, Font.CR_TAN);
+
+        // 3. Compact Bottom-Right Brass 6-Chamber Revolver Plate (NO mid-screen clutter, NO raw ore dump!)
         DrawRevolverHUD(st, sx, sy);
 
-        // 3. Context Interaction Prompt & Toast Banner (bottom-center, crisp & clean)
+        // 4. Contextual Interaction Prompt & Temporary Toast Banner (appear ONLY when active)
         if (nearPrompt != "")
         {
-            DrawBox(310, 610, 660, 32, sx, sy, 0x1C140E, 0.86, 0xE2A84B);
-            DrawTxt(326, 619, nearPrompt, sx, sy, Font.CR_YELLOW);
+            DrawBox(340, 566, 600, 28, sx, sy, 0x18110C, 0.84, 0xDC9F44);
+            DrawTxt(354, 573, nearPrompt, sx, sy, Font.CR_YELLOW);
         }
         if (st.toastTimer > 0 && st.lastToast != "")
         {
-            DrawBox(64, 650, 1152, 32, sx, sy, 0x120E0A, 0.90, 0xB88B4A);
-            DrawTxt(80, 659, st.lastToast, sx, sy, Font.CR_WHITE);
+            DrawBox(180, 600, 920, 26, sx, sy, 0x120D09, 0.86, 0xB48544);
+            DrawTxt(194, 606, st.lastToast, sx, sy, Font.CR_CREAM);
         }
     }
 
@@ -1196,10 +1214,10 @@ class WW_MasterHandler : EventHandler
     {
         int rx = int(x * sx), ry = int(y * sy), rw = int(w * sx), rh = int(h * sy);
         Screen.Dim(bg, alpha, rx, ry, rw, rh);
-        Screen.Dim(border, 0.92, rx, ry, rw, max(1, int(2 * sy)));
-        Screen.Dim(border, 0.92, rx, ry + rh - max(1, int(2 * sy)), rw, max(1, int(2 * sy)));
-        Screen.Dim(border, 0.92, rx, ry, max(1, int(2 * sx)), rh);
-        Screen.Dim(border, 0.92, rx + rw - max(1, int(2 * sx)), ry, max(1, int(2 * sx)), rh);
+        Screen.Dim(border, 0.88, rx, ry, rw, max(1, int(2 * sy)));
+        Screen.Dim(border, 0.88, rx, ry + rh - max(1, int(2 * sy)), rw, max(1, int(2 * sy)));
+        Screen.Dim(border, 0.88, rx, ry, max(1, int(2 * sx)), rh);
+        Screen.Dim(border, 0.88, rx + rw - max(1, int(2 * sx)), ry, max(1, int(2 * sx)), rh);
     }
 
     ui void DrawTxt(double x, double y, string s, double sx, double sy, int cr = Font.CR_WHITE)
@@ -1217,41 +1235,33 @@ class WW_MasterHandler : EventHandler
                            DTA_DestWidth, int(sz * sx), DTA_DestHeight, int(sz * sy));
     }
 
-    // ---- Guns of Eschaton Visual 6-Chamber Revolver Cylinder Display (Mid-Right, zero HUD overlap!) ----
+    // ---- Compact Bottom-Right Brass 6-Chamber Revolver Plate (Red Dead-inspired minimal weapon readout) ----
     ui void DrawRevolverHUD(WW_PlayerState st, double sx, double sy)
     {
-        DrawBox(992, 162, 276, 154, sx, sy, 0x16110D, 0.86, 0xB8863E);
-        DrawTxt(1004, 170, "ESCHATON PEACEKEEPER .45", sx, sy, Font.CR_GOLD);
+        DrawBox(1056, 466, 210, 68, sx, sy, 0x150F0B, 0.80, 0xB48540);
 
-        // Draw 6 individual cylinder chambers in a revolving ring!
-        double cx = 1054, cy = 240, rad = 32;
+        // Compact 6-chamber revolving cylinder ring on left of plate
+        double cx = 1094, cy = 500, rad = 19;
         for (int i = 0; i < 6; i++)
         {
             double ang = -90.0 + (i - st.cylIndex) * 60.0;
-            double px = cx + cos(ang) * rad - 9;
-            double py = cy + sin(ang) * rad - 9;
+            double px = cx + cos(ang) * rad - 5;
+            double py = cy + sin(ang) * rad - 5;
             int ch = st.chamber[i];
             Color cCol = 0x26201B; // 0 Empty
-            if (ch == 1) cCol = 0xD8A236;      // Lead .45 gold brass
-            else if (ch == 2) cCol = 0x8CE0FF; // Silver glowing cyan-white
-            else if (ch == 3) cCol = 0xC47CFF; // Consecrated Salt violet
-            else if (ch == 4) cCol = 0x623820; // Spent dark casing
+            if (ch == 1) cCol = 0xD8A236;      // Lead .45 brass
+            else if (ch == 2) cCol = 0x8CE0FF; // Silver glowing
+            else if (ch == 3) cCol = 0xC47CFF; // Consecrated Salt
+            else if (ch == 4) cCol = 0x5E361E; // Spent casing
             Color rim = (i == st.cylIndex) ? (st.hammerCocked ? 0xFF4433 : 0xFFE878) : 0x6A5438;
-            DrawBox(px, py, 18, 18, sx, sy, cCol, 0.95, rim);
+            DrawBox(px, py, 11, 11, sx, sy, cCol, 0.95, rim);
         }
-
-        string hammer = st.hammerCocked ? "HAMMER: COCKED!" : "HAMMER: RESTING";
-        DrawTxt(1110, 196, hammer, sx, sy, st.hammerCocked ? Font.CR_RED : Font.CR_TAN);
 
         string selName = (st.selectedAmmoType == 1) ? ".45 Lead" : (st.selectedAmmoType == 2 ? "Silver" : "Salt");
         int selCount = st.CountItem(st.selectedAmmoType == 1 ? WWI_AMMO_LEAD : (st.selectedAmmoType == 2 ? WWI_AMMO_SILVER : WWI_AMMO_SALT));
-        DrawTxt(1110, 216, String.Format("Load: %s (%d)", selName, selCount), sx, sy, Font.CR_CREAM);
-        DrawTxt(1110, 236, "[RMB] Cock Hammer", sx, sy, Font.CR_GRAY);
-        DrawTxt(1110, 254, "[R] Eject / Load 1", sx, sy, Font.CR_GRAY);
-        DrawTxt(1110, 272, "[G] Switch Ammo", sx, sy, Font.CR_GRAY);
-        DrawTxt(1004, 294, String.Format("Wood:%d Iron:%d Silv:%d Coal:%d",
-                st.CountItem(WWI_TIMBER), st.CountItem(WWI_IRON_ORE), st.CountItem(WWI_SILVER_ORE), st.CountItem(WWI_COAL)),
-                sx, sy, Font.CR_TAN);
+        DrawTxt(1132, 474, "PEACEKEEPER", sx, sy, Font.CR_GOLD);
+        DrawTxt(1132, 493, String.Format("%s (%d)", selName, selCount), sx, sy, Font.CR_CREAM);
+        DrawTxt(1132, 512, st.hammerCocked ? "COCKED" : "RESTING", sx, sy, st.hammerCocked ? Font.CR_RED : Font.CR_TAN);
     }
 
     // ---- REAL VISUAL GRID INVENTORY & 2-PANE SAFE-ZONE STASH UI ----
