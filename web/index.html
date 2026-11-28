@@ -168,6 +168,17 @@
   }
   .mission-tag.boss { background: rgba(196, 55, 35, 0.35); color: #ffb3a6; }
   .mission-tag.reg  { background: rgba(70, 132, 180, 0.28); color: #a7d8ff; }
+  .mission-tag.ww   { background: rgba(48, 168, 148, 0.32); color: #9cf5e4; }
+  .mission-card.featured {
+    grid-column: 1 / -1;
+    border-color: rgba(124, 214, 198, 0.55);
+    background: linear-gradient(90deg, rgba(46, 26, 16, 0.95), rgba(20, 32, 34, 0.92));
+  }
+  .mission-card.featured.selected {
+    border-color: var(--gold);
+    background: linear-gradient(90deg, rgba(84, 38, 16, 0.96), rgba(26, 48, 46, 0.95));
+    box-shadow: 0 0 0 1px rgba(255, 210, 125, 0.55), 0 0 18px rgba(78, 214, 198, 0.2);
+  }
   .mission-name {
     font-size: 14px;
     font-weight: 700;
@@ -337,15 +348,22 @@
   <!-- Frontier Launcher Modal -->
   <div id="launcher">
     <div class="brand-kicker">GZDoom 4.11.3 WebAssembly · WebGL2 · Web Audio</div>
-    <h1 class="brand-title">THE COWBOY GAME</h1>
+    <h1 class="brand-title">THE WEIRD WEST</h1>
     <p class="brand-sub">
-      A cohesive browser Western FPS fusing <strong>A Fistful of GZDoom</strong>'s frontier world &amp; UDMF towns
-      with <strong>High Noon Drifter</strong>'s gunslinger combat, plus original expansion levels, weapons, enemies &amp; boss showdowns.
+      Semi-open persistent frontier survival &amp; cosmic horror in GZDoom 4.11.3 WASM —
+      classic Doom/Blood/Daggerfall 2D sprites in 3D frontier worlds, fusing <strong>Dustwater Crossing's 4-region Hub</strong>,
+      <strong>A Fistful of GZDoom</strong>, and <strong>High Noon Drifter</strong>'s gunslinger arsenal.
     </p>
 
     <div class="panel">
       <div class="mission-grid" id="mission-grid">
-        <button type="button" class="mission-card selected" data-map="COW01" data-title="Red Mesa Showdown">
+        <button type="button" class="mission-card featured selected" data-map="WW01" data-title="The Weird West — Dustwater Crossing">
+          <span class="mission-tag ww">Semi-Open Persistent Hub · 4 Regions · Survival &amp; Cosmic Horror</span>
+          <div class="mission-name">THE WEIRD WEST — Dustwater Crossing (WW01–WW04)</div>
+          <p class="mission-desc">Explore Dustwater Hub, Redbone Badlands, Blackvein Silver Mine &amp; Weeping Cross Cemetery. Gather &amp; mine ore, craft Silvered Rounds &amp; salves, build persistent barricades/campfires, unlock looping shortcuts, and hunt 2D supernatural horrors.</p>
+        </button>
+
+        <button type="button" class="mission-card" data-map="COW01" data-title="Red Mesa Showdown">
           <span class="mission-tag boss">Original Expansion · Boss</span>
           <div class="mission-name">Red Mesa Showdown</div>
           <p class="mission-desc">New frontier street, Crimson Saloon, Sheriff's Office, Bank Vault, Deadeye Carbine, Dynamite &amp; The Iron Marshal.</p>
@@ -415,14 +433,17 @@
 
       <div class="key-legend">
         <span><kbd>WASD</kbd> Move</span>
-        <span><kbd>LMB</kbd> Fire</span>
-        <span><kbd>RMB / V</kbd> Alt-Fire (Whip Deflect / 2.4× Scope / Breach)</span>
+        <span><kbd>LMB/RMB</kbd> Fire / Alt-Fire</span>
         <span><kbd>R</kbd> Reload</span>
         <span><kbd>F</kbd> Throw Hat</span>
         <span><kbd>W+C</kbd> Slide</span>
-        <span><kbd>Q / 0</kbd> Double Whips</span>
-        <span><kbd>Z / G</kbd> Deadeye Quickdraw</span>
-        <span><kbd>E</kbd> Use / Talk</span>
+        <span><kbd>Q</kbd> Whips</span>
+        <span><kbd>Z</kbd> Deadeye</span>
+        <span><kbd>E</kbd> Gather / Mine / Talk / Travel</span>
+        <span><kbd>K / J</kbd> Recipe / Craft</span>
+        <span><kbd>B / N</kbd> Build Barricade / Campfire</span>
+        <span><kbd>H</kbd> Salve</span>
+        <span><kbd>M</kbd> Frontier Journal</span>
         <span><kbd>F5/F9</kbd> Save/Load</span>
       </div>
     </div>
@@ -431,20 +452,18 @@
   <!-- Controls Reference Modal -->
   <div id="help-modal" hidden>
     <div class="help-box">
-      <h3>Gunslinger Field Manual — Corzo White</h3>
+      <h3>Weird West &amp; Gunslinger Field Manual</h3>
       <div class="help-grid">
         <div><strong>WASD / Arrows:</strong> Move &amp; Strafe</div>
         <div><strong>Mouse / Click:</strong> Aim (Pointer Lock)</div>
-        <div><strong>Left Click:</strong> Primary Fire</div>
-        <div><strong>Right Click / V:</strong> Alt-Fire (Whip Deflect on Revolver · 2.4× Zoom on Deadeye Carbine · Breach Charge)</div>
-        <div><strong>R:</strong> Manual Reload (Thunderhawk, Carbine, Shotguns, SMGs)</div>
-        <div><strong>W + C:</strong> Combat Slide · <strong>Space:</strong> Jump</div>
-        <div><strong>F:</strong> Throw Hat (Enemy Decoy!)</div>
-        <div><strong>Q / 0:</strong> Double Whips (Reflects Projectiles!)</div>
-        <div><strong>Z / G:</strong> Deadeye Quickdraw (Slow-Mo Multi-Target Lock-On!)</div>
-        <div><strong>X:</strong> Revolver Gun Spin · <strong>E:</strong> Open Doors / Talk to NPCs</div>
-        <div><strong>1–7:</strong> Bow/Boomerang, Revolver, Carbine/Shotguns, SMGs, Dynamite/Grenades, Staff, Mask</div>
-        <div><strong>F5 / F9:</strong> Quick-Save / Quick-Load (Persisted!) · <strong>Tab:</strong> Automap</div>
+        <div><strong>Left / Right Click (V):</strong> Fire / Alt-Fire (Whip Deflect / 2.4× Scope)</div>
+        <div><strong>R:</strong> Manual Reload · <strong>F:</strong> Throw Hat · <strong>W+C:</strong> Slide</div>
+        <div><strong>Q / 0:</strong> Double Whips · <strong>Z / G:</strong> Deadeye Quickdraw</div>
+        <div><strong>E:</strong> Mine Veins / Gather Timber &amp; Sage / Talk to NPCs / Travel / Unlock Shortcuts</div>
+        <div><strong>K / J:</strong> Next Crafting Recipe / Craft (Silvered Rounds, Ammo, Dynamite, Kits)</div>
+        <div><strong>B / N:</strong> Place Persistent Timber Barricade / Field Campfire</div>
+        <div><strong>H:</strong> Use Crafted Frontier Salve (+40 HP) · <strong>M:</strong> Toggle Frontier Journal</div>
+        <div><strong>F5 / F9:</strong> Quick-Save / Quick-Load (Persists Hub &amp; Builds!)</div>
       </div>
       <div style="text-align:right">
         <button type="button" class="btn-play" id="btn-close-help" style="padding:7px 14px;font-size:12px">Back to Gunfight</button>
@@ -717,7 +736,7 @@ async function launchCowboyGame(mapName, missionTitle, skill, resStr) {
     setStatus('Loading GZDoom 4.11.3 WASM & Frontier assets…');
     setProgress(8);
 
-    const totalSteps = 10;
+    const totalSteps = 11;
     let doneSteps = 0;
     const tick = (label) => () => {
       doneSteps++;
@@ -739,6 +758,7 @@ async function launchCowboyGame(mapName, missionTitle, skill, resStr) {
       fistfulPk3,
       hndPk3,
       expansionPk3,
+      weirdWestPk3,
     ] = await Promise.all([
       fetchGunzip(assetBase + 'gzdoom.wasm.gz', tick('GZDoom 4.11.3 WASM')),
       fetchGunzip(assetBase + 'freedoom2_slim.wad.gz', tick('Freedoom2 Base IWAD')),
@@ -749,6 +769,7 @@ async function launchCowboyGame(mapName, missionTitle, skill, resStr) {
       fetchBinary(assetBase + 'fistful_world.pk3', tick('A Fistful of GZDoom World')),
       fetchBinary(assetBase + 'hnd_gunslinger.pk3', tick('High Noon Drifter Arsenal')),
       fetchBinary(assetBase + 'cowboy_expansion.pk3', tick('Cowboy Expansion & Red Mesa')),
+      fetchBinary(assetBase + 'weird_west.pk3', tick('The Weird West Semi-Open Hub')),
     ]);
     tick('Booting Engine')();
 
@@ -768,6 +789,13 @@ async function launchCowboyGame(mapName, missionTitle, skill, resStr) {
       'bind z "use ReusableSpaghetti"',
       'bind x +zoom',
       'bind v +altattack',
+      'bind k ww_act_recipe',
+      'bind j ww_act_craft',
+      'bind b ww_act_barricade',
+      'bind n ww_act_campfire',
+      'bind h ww_act_salve',
+      'bind m ww_act_journal',
+      'bind o "netevent ww_diag"',
       'bind mouse1 +attack',
       'bind mouse2 +altattack',
       'bind f5 quicksave',
@@ -796,6 +824,7 @@ async function launchCowboyGame(mapName, missionTitle, skill, resStr) {
       '/fistful_world.pk3':    fistfulPk3,
       '/hnd_gunslinger.pk3':   hndPk3,
       '/cowboy_expansion.pk3': expansionPk3,
+      '/weird_west.pk3':       weirdWestPk3,
       '/cowboy_autoexec.cfg':  autoexecCfg,
     };
 
@@ -815,7 +844,7 @@ async function launchCowboyGame(mapName, missionTitle, skill, resStr) {
 
     const args = [
       '-iwad', '/freedoom2.wad',
-      '-file', '/brightmaps.pk3', '/lights.pk3', '/fistful_world.pk3', '/hnd_gunslinger.pk3', '/cowboy_expansion.pk3',
+      '-file', '/brightmaps.pk3', '/lights.pk3', '/fistful_world.pk3', '/hnd_gunslinger.pk3', '/cowboy_expansion.pk3', '/weird_west.pk3',
       '-savedir', '/saves',
       '+vid_rendermode', '4',
       '+vid_preferbackend', '1',
@@ -1050,8 +1079,8 @@ cowboyState.sendMouse = function (evType, button, buttons) {
 // ============================================================================
 // 7. UI WIRING & AUTO-LAUNCH SUPPORT
 // ============================================================================
-let selectedMap = 'COW01';
-let selectedTitle = 'Red Mesa Showdown';
+let selectedMap = 'WW01';
+let selectedTitle = 'The Weird West — Dustwater Crossing';
 
 document.querySelectorAll('.mission-card').forEach(btn => {
   btn.addEventListener('click', () => {

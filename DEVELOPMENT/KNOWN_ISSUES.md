@@ -1,0 +1,13 @@
+# DEVELOPMENT/KNOWN_ISSUES.md — Tracked Issues & Technical Limitations
+
+1. **ModDB Cloudflare Protection:** Direct headless downloads from `moddb.com` return Cloudflare JS challenge (`Just a moment...`). Workaround: use GitHub (`asantoni/survivalism`), `/idgames` (`dbp30.zip`), and Realm667 direct archive endpoints (`/get/beastiary/...`), which download cleanly.
+2. **GitHub Remote & LFS Credentials:** Local Git repo and `.gitattributes` LFS rules are configured, but no GitHub PAT/SSH key or GitHub connector is currently attached in this sandbox. Remote push can be completed immediately once a user remote URL & credentials are provided.
+3. **WASM Audio Codecs:** `gzdoom.wasm` lacks `libsndfile` / `libmpg123`; all SFX must remain Creative `.voc` (16-bit PCM) or Doom DMX `.lmp`, and music must remain General MIDI (`.mid`) played through Nuked OPL3 / ADLMIDI.
+4. **Software WebGL (SwiftShader) Frame Rate on Giant Outdoor Maps:** Headless Playwright SwiftShader runs ~8–18 FPS on medium-large outdoor scenes (`real browser GPU` runs 60–120 FPS). Keep each Hub region cleanly bounded (`~3200×3200` to `~4200×4200` units with mesas/canyon walls breaking distant draw overdraw) so both headless QA and real browser play remain smooth.
+5. **Arena.ai Persisted Snapshot Cap (128 MB on `/home/user`):** Persisted `/home/user` footprint stays cleanly under `100 MB / 128 MB` after staging `weird_west.pk3` (1.4 MB). All original archives, research clones, and build intermediates stay in `/opt/cowboy-work/`.
+6. **Resolved Engineering Issues During Live Browser QA (`test_weird_west_world.py`):**
+   - `PlayerEntered` runs before `WorldLoaded` in GZDoom 4.11.3 — fixed by computing `isWeirdWestMap` inside `PlayerEntered` so starter Frontier supplies and discovery tokens initialize reliably.
+   - `p.oldbuttons` is updated by `PlayerThink` prior to `WorldTick()` — fixed by tracking `prevUseDown` on `WeirdWestHandler` for deterministic single-press `[E]` interaction.
+   - ZScript scope boundaries (`ui` vs `play`/`data`) — marked HUD helpers `clearscope static`, helper classes `play`, and defined `WW_CursedPreacher : UndeadPriest` inside `DECORATE` alongside Realm667 DECORATE actors.
+   - Top HUD clearance & texture polish — docked compact survival pouch at `(12, 42)` below `#topbar`, swapped repeating `SALOON6` walls & striped `DRYGRAS4` floors to `WWOOD7` & `WSAND01`/`FLOOR7_1`, and converted town structures to open-sky 3D rooftops.
+7. **Minor Visual Note:** `cowboy_expansion.pk3`'s 2-second map-entry title card (`THE COWBOY GAME`) remains active on map transitions so `COW01`/`FOD01` regression parity stays 100% untouched.

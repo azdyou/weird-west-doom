@@ -1,0 +1,17 @@
+# RESEARCH/ASSET_SOURCES.md — Curated Asset Sources & Evaluation
+
+| Source | Type | Local Archive Location | Curated Usage in THE WEIRD WEST | Status |
+|---|---|---|---|---|
+| **A Fistful of GZDoom** (`FISTFUL250519.pk3`) | Western world, textures, 2D NPC/outlaw sprites, SFX | `/opt/cowboy-work/originals/fistful/` | Western textures (`outlwtex.wad`, `wwood*`, `BRICK*`), 2D sprites (`SHRF`, `BEGR`, `BNDT`, `RWDY`, `GNSL`, `BBRD`, `RATT`), DMX SFX | **Approved** (excluding 3D char models & `ZEKE`) |
+| **High Noon Drifter v1.2c** (TerminusEst13) | Gunslinger weapons, abilities, 2D FPS weapon sprites, SFX | `/opt/cowboy-work/originals/hnd/` | Full gunslinger combat (Thunderhawk, Whips, Hat Throw, Slide, Deadeye, Winchester, Coachgun, Bow) + 16-bit VOC SFX | **Approved** |
+| **The Magnificent Five** (`DBP30.WAD`, Doomer Boards Project #30) | Old Western MIDI music, textures, sprites | `/opt/cowboy-work/references/idgames/dbp30.zip` | Authentic Western MIDI music (`D_DOOM`, `D_STALKS`, `D_THE_DA`) for Badlands/Mine/Chapel atmosphere | **Approved** (MIDI music curated) |
+| **Realm667: Undead Priest** (Captain Toenail) | 2D directional supernatural preacher sprite + SFX | `/opt/cowboy-work/references/realm667/originals/193-undead-priest.zip` | Weeping Cross Chapel cult leader & occult preacher | **Approved** (contact-sheet verified; WAV->DMX) |
+| **Realm667: Undead Hunter** (Icytux) | 2D directional cloaked undead rifleman sprite + SFX | `/opt/cowboy-work/references/realm667/originals/606-undead-hunter.zip` | Redbone Badlands cursed drifter / undead outlaw | **Approved** (contact-sheet verified; OGG->DMX) |
+| **Realm667: Cultist / Thrall** (Amuscaria / Tormentor667) | 2D directional hooded occultist sprite + brightmaps | `/opt/cowboy-work/references/realm667/originals/Cultist.zip` | Weeping Cross Cemetery & Sunken Chapel cultists | **Approved** (OGG->DMX) |
+| **Realm667: Nightshade** (Eriance / Ghastly) | 2D directional shadow-wraith ZScript actor | `/opt/cowboy-work/references/realm667/originals/Nightshade.zip` | Blackvein Mine shadow horror | **Approved** (contact-sheet verified; OGG->DMX) |
+| **Realm667: Tortured Soul** (Assmaster / Xaser / RichardDS90) | 2D directional eldritch horror ZScript actor | `/opt/cowboy-work/references/realm667/originals/97-tortured-soul.zip` | Blackvein Sunken Rift cosmic-horror boss/guardian | **Approved** (contact-sheet verified; OGG->DMX) |
+| **Realm667: Shade** (Jaeden) | 2D floating horned dark spirit | `/opt/cowboy-work/references/realm667/originals/Shade.zip` | Mine & crypt dark ambusher | **Approved** (contact-sheet verified) |
+| **Realm667: Chiller** (ProjectAngel) | 2D undead wraith (Heretic palette) | `/opt/cowboy-work/references/realm667/originals/Chiller.zip` | **Rejected** — renders solid black under Doom PLAYPAL | Rejected |
+| **Realm667: Phantom** (Maelstrom) | 2D bright white ghost | `/opt/cowboy-work/references/realm667/originals/Phantom.zip` | **Rejected** — stark white clashes with warm frontier tones | Rejected |
+| **Survivalism** (asantoni) | Open-world survival ACS/DECORATE source | `/opt/cowboy-work/research/survivalism/` | Reference architecture for single-player ZScript mining, crafting, construction & colony logic | Reference only |
+| **Freedoom Phase 2** (`freedoom2.wad`) | Libre Doom II IWAD base | `/usr/share/games/doom/freedoom2.wad` | Base IWAD (`freedoom2_slim.wad.gz`), DMX SFX, base flats/sprites | **Approved** |

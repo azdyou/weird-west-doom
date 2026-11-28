@@ -87,7 +87,7 @@ def verify_mission(browser, map_name: str, via_launcher: bool = False, do_gamepl
         # Verify Classic E1M1 regression link and mission cards exist
         card_count = page.locator(".mission-card").count()
         classic_href = page.locator("#classic-link").get_attribute("href")
-        assert card_count == 6, f"Expected 6 mission cards, got {card_count}"
+        assert card_count >= 6, f"Expected at least 6 mission cards, got {card_count}"
         assert classic_href == "/classic.html", f"Unexpected classic link: {classic_href}"
         page.screenshot(path=f"{SHOT_DIR}/00_launcher.png")
         print(f"  Launcher verified ({card_count} missions, Classic link={classic_href}) -> {SHOT_DIR}/00_launcher.png", flush=True)
