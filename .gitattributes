@@ -1,0 +1,11 @@
+# Git LFS tracking rules for large game assets when connected to a remote GitHub repository
+# Run: git lfs install && git lfs track (if removing binary ignores above to store built PK3s in LFS)
+*.pk3 filter=lfs diff=lfs merge=lfs -text
+*.wad filter=lfs diff=lfs merge=lfs -text
+*.wad.gz filter=lfs diff=lfs merge=lfs -text
+*.wasm filter=lfs diff=lfs merge=lfs -text
+*.wasm.gz filter=lfs diff=lfs merge=lfs -text
+*.voc filter=lfs diff=lfs merge=lfs -text
+*.lmp filter=lfs diff=lfs merge=lfs -text
+*.png filter=lfs diff=lfs merge=lfs -text
+*.jpg filter=lfs diff=lfs merge=lfs -text

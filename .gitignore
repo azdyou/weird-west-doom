@@ -1,0 +1,19 @@
+# Generated browser binary builds (reproducibly built via tools/build_*.py or hosted via Git LFS / ?assetBase=)
+web/cowboy/*.pk3
+web/cowboy/*.wad
+web/cowboy/*.wad.gz
+web/cowboy/*.wasm
+web/cowboy/*.wasm.gz
+web/*.wad
+web/*.wad.gz
+web/*.wasm
+web/*.wasm.gz
+
+# Caches, screenshots, and temporary test output
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+/tmp/
+*.log
+*.tar.gz

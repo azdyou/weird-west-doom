@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DOOM — E1M1: Phobos Outpost (One-Level Playable Demo)</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23200806'/%3E%3Cpath d='M3 3h6l3 3v4l-3 3H3V3zm3 2v6h2l2-2V7L8 5H6z' fill='%23e67e22'/%3E%3C/svg%3E" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000;
+      color: #9a9088;
+      font-family: "Courier New", Courier, monospace;
+      overflow: hidden;
+      user-select: none;
+    }
+    .viewport {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, #160908 0%, #050202 65%, #000 100%);
+      padding: 6px 8px 4px;
+      gap: 6px;
+    }
+    .crt-frame {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      /* Authentic 4:3 CRT proportion fitting viewport cleanly */
+      width: min(calc((100vh - 38px) * 4 / 3), calc(100vw - 16px));
+      height: min(calc(100vh - 38px), calc((100vw - 16px) * 3 / 4));
+      background: #000;
+      border: 2px solid #2b211e;
+      box-shadow: 0 0 0 1px #110b0a, 0 8px 36px rgba(0, 0, 0, 0.92);
+    }
+    #canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #000;
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      outline: none;
+      cursor: crosshair;
+    }
+    #loading-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #080404;
+      color: #d8c8b0;
+      gap: 12px;
+      z-index: 10;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    #loading-overlay.hidden {
+      display: none;
+    }
+    .loading-title {
+      color: #e67e22;
+      font-size: 22px;
+      font-weight: bold;
+      letter-spacing: 0.22em;
+      text-shadow: 2px 2px 0 #4a0e0a;
+    }
+    .loading-bar-wrap {
+      width: 260px;
+      height: 10px;
+      border: 1px solid #5c3a28;
+      background: #140806;
+      padding: 1px;
+    }
+    #loading-bar {
+      height: 100%;
+      width: 8%;
+      background: linear-gradient(90deg, #8b1e10, #e67e22);
+      transition: width 0.15s linear;
+    }
+    #loading-status {
+      color: #a89888;
+      font-size: 11px;
+    }
+    .hud-strip {
+      width: min(calc((100vh - 38px) * 4 / 3), calc(100vw - 16px));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      line-height: 1.2;
+      color: #7c726a;
+      padding: 0 2px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .hud-controls {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hud-controls kbd {
+      color: #c9b9a6;
+      font-family: inherit;
+      font-weight: bold;
+    }
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .dos-btn {
+      background: #181210;
+      color: #bfb09e;
+      border: 1px solid #44352f;
+      font-family: inherit;
+      font-size: 10px;
+      padding: 2px 7px;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .dos-btn:hover {
+      background: #2b1a14;
+      color: #f0d8b0;
+      border-color: #8a4a2a;
+    }
+    .dos-btn.active {
+      color: #e69d45;
+      border-color: #7c4b24;
+    }
+    #audio-hint {
+      color: #c87a30;
+    }
+    #audio-hint.unlocked {
+      color: #5e8a58;
+    }
+  </style>
+</head>
+<body>
+  <div class="viewport">
+    <div class="crt-frame" id="crt-frame">
+      <canvas id="canvas" width="640" height="480" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+      <div id="loading-overlay">
+        <div class="loading-title">DOOM</div>
+        <div style="color:#b8ada2;font-size:12px;">E1M1: PHOBOS OUTPOST &mdash; ONE-LEVEL DEMO</div>
+        <div class="loading-bar-wrap"><div id="loading-bar"></div></div>
+        <div id="loading-status">INITIALIZING ENGINE...</div>
+      </div>
+    </div>
+
+    <div class="hud-strip">
+      <div class="hud-controls">
+        <kbd>WASD</kbd>/<kbd>ARROWS</kbd> Move &middot;
+        <kbd>MOUSE</kbd> Aim/Fire &middot;
+        <kbd>E</kbd>/<kbd>SPACE</kbd> Use &middot;
+        <kbd>SHIFT</kbd> Run &middot;
+        <kbd>1-7</kbd> Weapons &middot;
+        <kbd>TAB</kbd> Map &middot;
+        <kbd>ESC</kbd> Menu
+      </div>
+      <div class="hud-actions">
+        <span id="audio-hint">CLICK FOR AUDIO &amp; MOUSE</span>
+        <button class="dos-btn" id="btn-mute" title="Toggle Audio">SFX/MUS: ON</button>
+        <button class="dos-btn" id="btn-fs" title="Fullscreen">FULLSCREEN</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Intercept AudioContext creation so we can unlock/resume WebAudio on first user gesture
+    // and support instant mute/unmute without altering Chocolate Doom's SDL2 mixer.
+    (function () {
+      const OrigAC = window.AudioContext || window.webkitAudioContext;
+      window.__doomAudioContexts = [];
+      window.__doomMuted = false;
+      if (OrigAC) {
+        const WrappedAC = function (...args) {
+          const ctx = new OrigAC(...args);
+          window.__doomAudioContexts.push(ctx);
+          return ctx;
+        };
+        WrappedAC.prototype = OrigAC.prototype;
+        Object.setPrototypeOf(WrappedAC, OrigAC);
+        window.AudioContext = WrappedAC;
+        if (window.webkitAudioContext) window.webkitAudioContext = WrappedAC;
+      }
+    })();
+
+    const canvas = document.getElementById('canvas');
+    const loadingOverlay = document.getElementById('loading-overlay');
+    const loadingBar = document.getElementById('loading-bar');
+    const loadingStatus = document.getElementById('loading-status');
+    const audioHint = document.getElementById('audio-hint');
+    const btnMute = document.getElementById('btn-mute');
+    const btnFs = document.getElementById('btn-fs');
+
+    window.__doomLogs = [];
+    window.__doomErrors = [];
+    window.__doomReady = false;
+
+    function unlockAudio() {
+      let resumed = false;
+      for (const ctx of window.__doomAudioContexts) {
+        if (ctx.state === 'suspended' && !window.__doomMuted) {
+          ctx.resume().catch(() => {});
+          resumed = true;
+        } else if (ctx.state === 'running') {
+          resumed = true;
+        }
+      }
+      if (resumed || window.__doomAudioContexts.length > 0) {
+        audioHint.textContent = 'AUDIO READY';
+        audioHint.classList.add('unlocked');
+      }
+    }
+
+    // Request Pointer Lock on canvas click only when actively playing a level (not in menu)
+    canvas.addEventListener('mousedown', () => {
+      canvas.focus();
+      unlockAudio();
+      try {
+        const st = window.getDoomTelemetry && window.getDoomTelemetry();
+        if (st && st.gamestate === 0 && !st.menuactive && !st.paused) {
+          if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+            const p = canvas.requestPointerLock();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          }
+        }
+      } catch (e) {}
+    });
+
+    window.addEventListener('keydown', (e) => {
+      unlockAudio();
+      // Prevent browser scrolling on Doom movement/menu keys
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) {
+        e.preventDefault();
+      }
+    }, { capture: true });
+
+    btnMute.addEventListener('click', (e) => {
+      e.stopPropagation();
+      window.__doomMuted = !window.__doomMuted;
+      for (const ctx of window.__doomAudioContexts) {
+        if (window.__doomMuted) {
+          ctx.suspend().catch(() => {});
+        } else {
+          ctx.resume().catch(() => {});
+        }
+      }
+      btnMute.textContent = window.__doomMuted ? 'SFX/MUS: OFF' : 'SFX/MUS: ON';
+      btnMute.classList.toggle('active', !window.__doomMuted);
+      canvas.focus();
+    });
+
+    btnFs.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const frame = document.getElementById('crt-frame');
+      if (!document.fullscreenElement) {
+        (frame.requestFullscreen || canvas.requestFullscreen).call(frame).catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+      canvas.focus();
+    });
+
+    function setProgress(pct, msg) {
+      loadingBar.style.width = pct + '%';
+      loadingStatus.textContent = msg;
+    }
+
+    async function fetchGunzip(url, onProgress) {
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error('HTTP ' + resp.status + ' loading ' + url);
+      const ds = new DecompressionStream('gzip');
+      const rawBuf = await new Response(resp.body.pipeThrough(ds)).arrayBuffer();
+      if (onProgress) onProgress(1);
+      return new Uint8Array(rawBuf);
+    }
+
+    async function fetchBytes(url, onProgress) {
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error('HTTP ' + resp.status + ' loading ' + url);
+      const total = parseInt(resp.headers.get('Content-Length') || '0', 10);
+      if (!resp.body || !total) {
+        const buf = await resp.arrayBuffer();
+        if (onProgress) onProgress(1);
+        return new Uint8Array(buf);
+      }
+      const reader = resp.body.getReader();
+      const chunks = [];
+      let loaded = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        loaded += value.length;
+        if (onProgress) onProgress(Math.min(1, loaded / total));
+      }
+      const out = new Uint8Array(loaded);
+      let off = 0;
+      for (const c of chunks) {
+        out.set(c, off);
+        off += c.length;
+      }
+      return out;
+    }
+
+    window.Module = {
+      canvas: canvas,
+      noInitialRun: true,
+      print: function (text) {
+        window.__doomLogs.push(text);
+        console.log('[DOOM]', text);
+      },
+      printErr: function (text) {
+        window.__doomLogs.push('[ERR] ' + text);
+        // Ignore harmless SDL/Emscripten info lines printed to stderr
+        if (!/^(SDL|OPL|I_Init|M_Load|V_Init|R_Init|P_Init|S_Init|D_Init|HU_Init|ST_Init)/.test(text)) {
+          window.__doomErrors.push(text);
+        }
+        console.warn('[DOOM ERR]', text);
+      },
+      onRuntimeInitialized: async function () {
+        try {
+          setProgress(25, 'DECOMPRESSING DOOM-DEMO.WAD.GZ...');
+          const [wadBytes, defCfg, extraCfg] = await Promise.all([
+            fetchGunzip('doom-demo.wad.gz', () => setProgress(85, 'MOUNTING DOOM-DEMO.WAD...')),
+            fetchBytes('default.cfg'),
+            fetchBytes('chocolate-doom.cfg'),
+          ]);
+
+          setProgress(90, 'MOUNTING VIRTUAL FILESYSTEM...');
+          Module.FS.writeFile('/doom-demo.wad', wadBytes);
+          Module.FS.writeFile('/default.cfg', defCfg);
+          Module.FS.writeFile('/chocolate-doom.cfg', extraCfg);
+
+          // Expose read-only telemetry helper for debugging & automated testing
+          window.getDoomTelemetry = function () {
+            try {
+              const str = Module.ccall('doom_get_telemetry', 'string', [], []);
+              return JSON.parse(str);
+            } catch (err) {
+              return null;
+            }
+          };
+
+          setProgress(100, 'LAUNCHING DOOM...');
+          // Allow optional URL param ?warp=1&skill=3 for direct level testing while defaulting to Title Screen
+          const params = new URLSearchParams(window.location.search);
+          const args = [
+            '-iwad', '/doom-demo.wad',
+            '-config', '/default.cfg',
+            '-extraconfig', '/chocolate-doom.cfg',
+          ];
+          if (params.get('warp') === '1') {
+            args.push('-warp', '1', '1');
+            if (params.get('skill')) {
+              args.push('-skill', params.get('skill'));
+            }
+          }
+          if (params.get('nomonsters') === '1') {
+            args.push('-nomonsters');
+          }
+
+          window.__doomReady = true;
+          loadingOverlay.classList.add('hidden');
+          canvas.focus();
+          Module.callMain(args);
+        } catch (err) {
+          console.error(err);
+          window.__doomErrors.push(String(err));
+          loadingStatus.textContent = 'BOOT ERROR: ' + err.message;
+        }
+      },
+    };
+
+    // Pre-decompress chocolate-doom.wasm.gz into Module.wasmBinary before loading chocolate-doom.js
+    (async function bootClassicWasm() {
+      try {
+        setProgress(10, 'DECOMPRESSING CHOCOLATE-DOOM.WASM.GZ...');
+        window.Module.wasmBinary = await fetchGunzip('chocolate-doom.wasm.gz');
+        const s = document.createElement('script');
+        s.src = 'chocolate-doom.js';
+        document.body.appendChild(s);
+      } catch (err) {
+        console.error(err);
+        window.__doomErrors.push(String(err));
+        loadingStatus.textContent = 'WASM BOOT ERROR: ' + err.message;
+      }
+    })();
+  </script>
+<a href="/" style="position:fixed;top:8px;right:12px;z-index:9999;background:rgba(42,20,10,0.92);color:#ffd27d;border:1px solid #d49842;padding:5px 10px;border-radius:4px;font:600 12px system-ui,sans-serif;text-decoration:none;letter-spacing:0.4px">← Back to THE COWBOY GAME</a>
+</body>
+</html>

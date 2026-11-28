@@ -1,0 +1,30 @@
+CLASSIC DOOM — ONE-LEVEL PLAYABLE DEMO (E1M1: PHOBOS OUTPOST)
+Licenses & Open-Source Attribution
+
+1. Engine: Chocolate Doom 3.1.1 (compiled to WebAssembly via Emscripten 3.1.74)
+   Copyright (C) 1993-1996 id Software, Inc.
+   Copyright (C) 2005-2025 Simon Howard & Chocolate Doom contributors
+   License: GNU General Public License v2.0 or later (GPL-2.0-or-later)
+   Source: https://github.com/chocolate-doom/chocolate-doom
+   Local patches: tools/patch_chocolate_doom.py
+
+2. FM Synthesizer (bundled in Chocolate Doom opl/opl3.c):
+   Nuked OPL3 (1.8-fast.3)
+   Copyright (C) 2013-2020 Alexey Khokholov (Nuke.YKT)
+   License: GNU Lesser General Public License v2.1 or later (LGPL-2.1-or-later)
+
+3. Game Assets (Sprites, Textures, Flats, Sounds, Music, HUD, GENMIDI):
+   Freedoom: Phase 1 (0.13.0)
+   Copyright (C) 2001-2024 Contributors to the Freedoom project
+   License: BSD-3-Clause (PLAYPAL/COLORMAP: GPL-2.0-or-later)
+   Source: https://freedoom.github.io/
+
+4. Level BSP Node Builder (build-time tool):
+   ZDBSP 1.19
+   License: GNU General Public License v2.0 or later (GPL-2.0-or-later)
+
+5. SDL2 & SDL2_mixer (Emscripten Ports):
+   License: zlib License
+
+6. Custom Level ("E1M1: Phobos Outpost") & Browser Shell:
+   Original work created for this one-level playable demo.

@@ -1,0 +1,1122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='16,2 20,11 30,12 22,19 25,29 16,24 7,29 10,19 2,12 12,11' fill='%23ffd27d' stroke='%235e381a' stroke-width='2'/%3E%3C/svg%3E">
+<title>THE COWBOY GAME — A Fistful of High Noon</title>
+<style>
+  :root {
+    --bg-deep: #120905;
+    --bg-panel: rgba(24, 13, 8, 0.94);
+    --bg-card: rgba(42, 22, 12, 0.86);
+    --border-gold: #c98a3a;
+    --border-dim: #5e381a;
+    --gold: #ffd27d;
+    --amber: #f09c42;
+    --crimson: #c43723;
+    --parchment: #e7d1b0;
+    --muted: #a68967;
+    --aspect-w: 16;
+    --aspect-h: 9;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 30%, #2a1208 0%, #120804 70%, #070302 100%);
+    color: var(--parchment);
+    font-family: Georgia, "Times New Roman", serif;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Stage wrapper holding canvas & overlays */
+  #stage {
+    position: relative;
+    width: min(100vw, calc(100vh * var(--aspect-w) / var(--aspect-h)));
+    height: min(100vh, calc(100vw * var(--aspect-h) / var(--aspect-w)));
+    background: #000;
+    box-shadow: 0 0 48px rgba(0, 0, 0, 0.88), 0 0 0 1px rgba(201, 138, 58, 0.28);
+  }
+  #canvas {
+    display: block;
+    width: 100%; height: 100%;
+    background: #000;
+    cursor: crosshair;
+  }
+
+  /* Compact top HUD bar while playing */
+  #topbar {
+    position: absolute;
+    top: 8px; left: 8px; right: 8px;
+    display: flex; align-items: center; justify-content: space-between;
+    pointer-events: none;
+    z-index: 20;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  #topbar.visible { opacity: 1; }
+  #topbar .bar-group {
+    display: flex; gap: 6px; align-items: center;
+    pointer-events: auto;
+  }
+  .pill {
+    background: rgba(18, 9, 5, 0.82);
+    border: 1px solid var(--border-dim);
+    color: var(--parchment);
+    padding: 4px 9px;
+    border-radius: 3px;
+    font: 600 11px/1.2 system-ui, -apple-system, sans-serif;
+    letter-spacing: 0.4px;
+    text-decoration: none;
+    cursor: pointer;
+    user-select: none;
+  }
+  .pill:hover { border-color: var(--border-gold); color: var(--gold); }
+  .pill.accent { border-color: var(--border-gold); color: var(--gold); }
+  .pill.status { pointer-events: none; color: #9de28c; border-color: #36592e; }
+
+  /* Launcher modal */
+  #launcher {
+    position: absolute; inset: 0;
+    z-index: 30;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 18px 22px;
+    background:
+      radial-gradient(circle at 50% 18%, rgba(235, 128, 42, 0.24), transparent 56%),
+      linear-gradient(180deg, rgba(24, 10, 5, 0.94) 0%, rgba(14, 6, 3, 0.97) 100%);
+    overflow-y: auto;
+  }
+  #launcher[hidden] { display: none; }
+
+  .brand-kicker {
+    font: 700 11px/1 system-ui, sans-serif;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--amber);
+    margin-bottom: 4px;
+  }
+  .brand-title {
+    margin: 0;
+    font-size: clamp(26px, 4.2vw, 44px);
+    letter-spacing: 2.5px;
+    color: var(--gold);
+    text-shadow: 0 3px 0 #3a1406, 0 6px 24px rgba(240, 124, 34, 0.35);
+    text-align: center;
+  }
+  .brand-sub {
+    margin: 4px 0 14px;
+    font: 500 13px/1.35 system-ui, sans-serif;
+    color: var(--muted);
+    text-align: center;
+    max-width: 660px;
+  }
+
+  .panel {
+    width: 100%;
+    max-width: 780px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-gold);
+    box-shadow: inset 0 0 0 1px rgba(94, 56, 26, 0.6), 0 16px 40px rgba(0, 0, 0, 0.65);
+    border-radius: 6px;
+    padding: 14px 16px;
+  }
+
+  .mission-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .mission-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-dim);
+    border-radius: 4px;
+    padding: 9px 11px;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.14s, transform 0.12s, background 0.14s;
+    color: var(--parchment);
+    font-family: inherit;
+  }
+  .mission-card:hover {
+    border-color: var(--border-gold);
+    background: rgba(62, 31, 15, 0.92);
+    transform: translateY(-1px);
+  }
+  .mission-card.selected {
+    border-color: var(--gold);
+    background: linear-gradient(180deg, rgba(96, 44, 16, 0.92), rgba(54, 24, 10, 0.94));
+    box-shadow: 0 0 0 1px rgba(255, 210, 125, 0.45);
+  }
+  .mission-tag {
+    display: inline-block;
+    font: 700 9.5px/1 system-ui, sans-serif;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    padding: 2px 5px;
+    border-radius: 2px;
+    margin-bottom: 4px;
+    background: rgba(201, 138, 58, 0.22);
+    color: var(--gold);
+  }
+  .mission-tag.boss { background: rgba(196, 55, 35, 0.35); color: #ffb3a6; }
+  .mission-tag.reg  { background: rgba(70, 132, 180, 0.28); color: #a7d8ff; }
+  .mission-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--gold);
+    margin: 0 0 2px;
+  }
+  .mission-desc {
+    font: 400 11.5px/1.3 system-ui, sans-serif;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  .controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 10px;
+    border-top: 1px solid rgba(94, 56, 26, 0.7);
+  }
+  .settings-group {
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+  }
+  .field {
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .field label {
+    font: 700 10px/1 system-ui, sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--muted);
+  }
+  .field select {
+    background: #1a0d07;
+    color: var(--parchment);
+    border: 1px solid var(--border-dim);
+    border-radius: 3px;
+    padding: 5px 8px;
+    font: 600 12px system-ui, sans-serif;
+    cursor: pointer;
+  }
+  .field select:focus { outline: none; border-color: var(--border-gold); }
+
+  .action-group {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+  }
+  .btn-play {
+    background: linear-gradient(180deg, #d87a24 0%, #a84912 100%);
+    color: #fff8ea;
+    border: 1px solid var(--gold);
+    border-radius: 4px;
+    padding: 10px 22px;
+    font: 800 14px/1 system-ui, sans-serif;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(216, 122, 36, 0.35);
+  }
+  .btn-play:hover { filter: brightness(1.1); }
+  .btn-play:disabled { opacity: 0.55; cursor: wait; }
+  .btn-secondary {
+    background: rgba(34, 20, 12, 0.9);
+    color: var(--parchment);
+    border: 1px solid var(--border-dim);
+    border-radius: 4px;
+    padding: 9px 12px;
+    font: 600 12px/1 system-ui, sans-serif;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .btn-secondary:hover { border-color: var(--border-gold); color: var(--gold); }
+
+  #load-status {
+    margin-top: 10px;
+    min-height: 18px;
+    font: 600 12px/1.3 ui-monospace, monospace;
+    color: var(--amber);
+    text-align: center;
+  }
+  #load-status.err { color: #ff8a7a; }
+  #load-status.ok  { color: #9de28c; }
+
+  .progress-track {
+    width: 100%; height: 6px;
+    background: #1c0e07;
+    border: 1px solid var(--border-dim);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 6px;
+    display: none;
+  }
+  .progress-track.active { display: block; }
+  .progress-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #b84a18, #ffd27d);
+    transition: width 0.15s ease;
+  }
+
+  .key-legend {
+    margin-top: 10px;
+    display: flex; flex-wrap: wrap; gap: 6px 12px;
+    justify-content: center;
+    font: 500 11px/1.4 system-ui, sans-serif;
+    color: var(--muted);
+  }
+  .key-legend kbd {
+    background: #241209;
+    border: 1px solid var(--border-dim);
+    border-radius: 3px;
+    padding: 1px 5px;
+    font: 700 10.5px ui-monospace, monospace;
+    color: var(--gold);
+  }
+
+  /* Slide-over controls modal */
+  #help-modal {
+    position: absolute; inset: 0;
+    z-index: 40;
+    background: rgba(10, 5, 2, 0.88);
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  #help-modal[hidden] { display: none; }
+  .help-box {
+    max-width: 560px; width: 100%;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-gold);
+    border-radius: 6px;
+    padding: 16px 20px;
+    font: 400 13px/1.55 system-ui, sans-serif;
+  }
+  .help-box h3 {
+    margin: 0 0 10px;
+    font-family: Georgia, serif;
+    color: var(--gold);
+    letter-spacing: 1px;
+  }
+  .help-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 16px;
+    margin-bottom: 12px;
+  }
+  .help-grid div strong { color: var(--gold); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="canvas" width="1280" height="720" tabindex="1"></canvas>
+
+  <!-- In-game floating bar -->
+  <div id="topbar">
+    <div class="bar-group">
+      <span class="pill accent" id="active-mission-pill">THE COWBOY GAME</span>
+      <span class="pill status" id="fps-pill">GZDoom 4.11.3 WASM</span>
+    </div>
+    <div class="bar-group">
+      <button class="pill" id="btn-mute" title="Toggle Audio">Audio: ON</button>
+      <button class="pill" id="btn-help" title="Gunslinger Controls">Controls</button>
+      <button class="pill" id="btn-save" title="Sync Browser Saves (F5/F9)">Sync Saves</button>
+      <button class="pill" id="btn-menu" title="Return to Frontier Launcher">Missions</button>
+      <a class="pill" href="/classic.html" title="Classic Chocolate Doom E1M1 Regression">Classic E1M1</a>
+    </div>
+  </div>
+
+  <!-- Frontier Launcher Modal -->
+  <div id="launcher">
+    <div class="brand-kicker">GZDoom 4.11.3 WebAssembly · WebGL2 · Web Audio</div>
+    <h1 class="brand-title">THE COWBOY GAME</h1>
+    <p class="brand-sub">
+      A cohesive browser Western FPS fusing <strong>A Fistful of GZDoom</strong>'s frontier world &amp; UDMF towns
+      with <strong>High Noon Drifter</strong>'s gunslinger combat, plus original expansion levels, weapons, enemies &amp; boss showdowns.
+    </p>
+
+    <div class="panel">
+      <div class="mission-grid" id="mission-grid">
+        <button type="button" class="mission-card selected" data-map="COW01" data-title="Red Mesa Showdown">
+          <span class="mission-tag boss">Original Expansion · Boss</span>
+          <div class="mission-name">Red Mesa Showdown</div>
+          <p class="mission-desc">New frontier street, Crimson Saloon, Sheriff's Office, Bank Vault, Deadeye Carbine, Dynamite &amp; The Iron Marshal.</p>
+        </button>
+
+        <button type="button" class="mission-card" data-map="FOD01" data-title="El Passo">
+          <span class="mission-tag">Fistful Campaign · Ep 1</span>
+          <div class="mission-name">El Passo (FOD01)</div>
+          <p class="mission-desc">Full 3D-floor frontier town with horses, boardwalks, saloons &amp; outlaw ambushes.</p>
+        </button>
+
+        <button type="button" class="mission-card" data-map="FOD02" data-title="A Faceful of Tacos">
+          <span class="mission-tag">Fistful Campaign · Ep 1</span>
+          <div class="mission-name">A Faceful of Tacos (FOD02)</div>
+          <p class="mission-desc">Dusty canyon outlaw compound packed with crossfire &amp; bounties.</p>
+        </button>
+
+        <button type="button" class="mission-card" data-map="FOD03" data-title="Bloody River">
+          <span class="mission-tag">Fistful Quest · NPC</span>
+          <div class="mission-name">Bloody River (FOD03)</div>
+          <p class="mission-desc">Collect $500 in Frontier Dollars and strike a deal with Archi to raise the river bridge.</p>
+        </button>
+
+        <button type="button" class="mission-card" data-map="FOD11" data-title="Got TNT?">
+          <span class="mission-tag boss">Demonic West · 4 Bosses</span>
+          <div class="mission-name">Got TNT? (FOD11)</div>
+          <p class="mission-desc">Explosive frontier gauntlet against Bandito, Rowdy, Sheriff &amp; Archvile bosses.</p>
+        </button>
+
+        <button type="button" class="mission-card" data-map="PHOB01" data-title="Phobos Outpost">
+          <span class="mission-tag reg">Regression · GZDoom</span>
+          <div class="mission-name">Phobos Outpost (PHOB01)</div>
+          <p class="mission-desc">Original E1M1 Phobos Outpost playable with Corzo White's Revolver, Whip &amp; Quickdraw.</p>
+        </button>
+      </div>
+
+      <div class="controls-row">
+        <div class="settings-group">
+          <div class="field">
+            <label for="skill-select">Difficulty</label>
+            <select id="skill-select">
+              <option value="0">I · Too Young to Ride</option>
+              <option value="1">II · Rough Rider</option>
+              <option value="2" selected>III · High Noon (Normal)</option>
+              <option value="3">IV · Ultra-Violence</option>
+              <option value="4">V · Nightmare</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="res-select">Resolution</label>
+            <select id="res-select">
+              <option value="960x540">960 × 540 (Fast)</option>
+              <option value="1280x720" selected>1280 × 720 (HD)</option>
+              <option value="1920x1080">1920 × 1080 (Full HD)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="action-group">
+          <a class="btn-secondary" href="/classic.html" id="classic-link">Classic E1M1 (Chocolate Doom)</a>
+          <button type="button" class="btn-play" id="btn-launch">▶ Ride Out</button>
+        </div>
+      </div>
+
+      <div id="load-status">Select a frontier mission and click Ride Out · Click canvas to lock mouse aim.</div>
+      <div class="progress-track" id="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+
+      <div class="key-legend">
+        <span><kbd>WASD</kbd> Move</span>
+        <span><kbd>LMB</kbd> Fire</span>
+        <span><kbd>RMB / V</kbd> Alt-Fire (Whip Deflect / 2.4× Scope / Breach)</span>
+        <span><kbd>R</kbd> Reload</span>
+        <span><kbd>F</kbd> Throw Hat</span>
+        <span><kbd>W+C</kbd> Slide</span>
+        <span><kbd>Q / 0</kbd> Double Whips</span>
+        <span><kbd>Z / G</kbd> Deadeye Quickdraw</span>
+        <span><kbd>E</kbd> Use / Talk</span>
+        <span><kbd>F5/F9</kbd> Save/Load</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controls Reference Modal -->
+  <div id="help-modal" hidden>
+    <div class="help-box">
+      <h3>Gunslinger Field Manual — Corzo White</h3>
+      <div class="help-grid">
+        <div><strong>WASD / Arrows:</strong> Move &amp; Strafe</div>
+        <div><strong>Mouse / Click:</strong> Aim (Pointer Lock)</div>
+        <div><strong>Left Click:</strong> Primary Fire</div>
+        <div><strong>Right Click / V:</strong> Alt-Fire (Whip Deflect on Revolver · 2.4× Zoom on Deadeye Carbine · Breach Charge)</div>
+        <div><strong>R:</strong> Manual Reload (Thunderhawk, Carbine, Shotguns, SMGs)</div>
+        <div><strong>W + C:</strong> Combat Slide · <strong>Space:</strong> Jump</div>
+        <div><strong>F:</strong> Throw Hat (Enemy Decoy!)</div>
+        <div><strong>Q / 0:</strong> Double Whips (Reflects Projectiles!)</div>
+        <div><strong>Z / G:</strong> Deadeye Quickdraw (Slow-Mo Multi-Target Lock-On!)</div>
+        <div><strong>X:</strong> Revolver Gun Spin · <strong>E:</strong> Open Doors / Talk to NPCs</div>
+        <div><strong>1–7:</strong> Bow/Boomerang, Revolver, Carbine/Shotguns, SMGs, Dynamite/Grenades, Staff, Mask</div>
+        <div><strong>F5 / F9:</strong> Quick-Save / Quick-Load (Persisted!) · <strong>Tab:</strong> Automap</div>
+      </div>
+      <div style="text-align:right">
+        <button type="button" class="btn-play" id="btn-close-help" style="padding:7px 14px;font-size:12px">Back to Gunfight</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ============================================================================
+// 1. WEB AUDIO NaN GUARD (defense-in-depth inspired by uzdoom-wasm)
+// Prevents synchronous WebAudio crashes if Emscripten's OpenAL bridge computes
+// NaN/Infinity during zero-distance doppler sound events.
+// ============================================================================
+(function guardAudioParam() {
+  if (typeof AudioParam === 'undefined') return;
+  const proto = AudioParam.prototype;
+  const desc = Object.getOwnPropertyDescriptor(proto, 'value');
+  if (desc && desc.set) {
+    const origSet = desc.set;
+    Object.defineProperty(proto, 'value', {
+      get: desc.get,
+      set(v) { origSet.call(this, Number.isFinite(v) ? v : 0); },
+      configurable: true, enumerable: true,
+    });
+  }
+  for (const m of ['setValueAtTime', 'linearRampToValueAtTime', 'setTargetAtTime']) {
+    if (typeof proto[m] !== 'function') continue;
+    const orig = proto[m];
+    proto[m] = function (v, ...rest) {
+      return orig.call(this, Number.isFinite(v) ? v : 0, ...rest);
+    };
+  }
+})();
+
+// ============================================================================
+// 2. PUBLIC DIAGNOSTIC / TEST TELEMETRY SURFACE (window.__cowboy)
+// ============================================================================
+const cowboyState = {
+  ready: false,
+  booted: false,
+  map: 'COW01',
+  title: 'Red Mesa Showdown',
+  resW: 1280,
+  resH: 720,
+  frames: 0,
+  draws: 0,
+  fps: 0,
+  audioState: 'uninitialized',
+  audioPlays: 0,
+  audioSfxPlays: 0,
+  audioMusicPlays: 0,
+  muted: false,
+  errors: [],
+  aborted: null,
+  logs: [],
+  lastSnapshot: null,
+};
+window.__cowboy = cowboyState;
+
+function pushLog(line, isErr = false) {
+  if (cowboyState.logs.length > 800) cowboyState.logs.shift();
+  cowboyState.logs.push(line);
+  if (isErr && !line.includes('emscripten_set_main_loop_timing') && !line.includes('canvas-pin')) {
+    console.warn('[cowboy]', line);
+  }
+}
+
+// ============================================================================
+// 3. REAL MAIN-THREAD WEB AUDIO BRIDGE FOR ENGINE WORKER
+// ============================================================================
+let mainAudioCtx = null;
+let masterGain = null;
+let audioMsgQueue = [];
+let musicStreamEnd = 0;
+const mainAudioSources = new Map();
+
+function ensureMainAudioContext() {
+  if (mainAudioCtx) {
+    if (mainAudioCtx.state === 'suspended') {
+      mainAudioCtx.resume().catch(() => {});
+    }
+    cowboyState.audioState = mainAudioCtx.state;
+    return mainAudioCtx;
+  }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    mainAudioCtx = new AC();
+    masterGain = mainAudioCtx.createGain();
+    masterGain.gain.value = cowboyState.muted ? 0 : 0.85;
+    masterGain.connect(mainAudioCtx.destination);
+    mainAudioCtx.onstatechange = () => {
+      cowboyState.audioState = mainAudioCtx ? mainAudioCtx.state : 'closed';
+    };
+    mainAudioCtx.resume().then(() => {
+      cowboyState.audioState = mainAudioCtx.state;
+    }).catch(() => {});
+    cowboyState.audioState = mainAudioCtx.state;
+    const q = audioMsgQueue;
+    audioMsgQueue = [];
+    for (const m of q) handleAudioFromWorker(m);
+  } catch (e) {
+    cowboyState.errors.push('AudioContext: ' + e.message);
+  }
+  return mainAudioCtx;
+}
+
+function handleAudioFromWorker(m) {
+  if (!mainAudioCtx || !masterGain) {
+    if (audioMsgQueue.length >= 16) audioMsgQueue.shift();
+    audioMsgQueue.push(m);
+    return;
+  }
+  cowboyState.audioState = mainAudioCtx.state;
+  if (m.audio === 'play') {
+    const ctx = mainAudioCtx;
+    const channels = m.channels || 1;
+    const frames = m.ch0 ? m.ch0.length : 0;
+    if (frames === 0) return;
+    try {
+      const sr = (Number.isFinite(m.sampleRate) && m.sampleRate >= 8000 && m.sampleRate <= 192000) ? m.sampleRate : 44100;
+      const buf = ctx.createBuffer(channels, frames, sr);
+      buf.copyToChannel(m.ch0, 0);
+      if (channels > 1 && m.ch1) buf.copyToChannel(m.ch1, 1);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const rate = Number.isFinite(m.playbackRate) && m.playbackRate > 0.05 ? m.playbackRate : 1;
+      src.playbackRate.value = rate;
+      src.loop = !!m.loop;
+      if (Number.isFinite(m.loopStart) && m.loopStart > 0) src.loopStart = m.loopStart;
+      if (Number.isFinite(m.loopEnd) && m.loopEnd > 0) src.loopEnd = m.loopEnd;
+
+      const g = ctx.createGain();
+      g.gain.value = (typeof m.gain === 'number' && Number.isFinite(m.gain)) ? Math.max(0, Math.min(2, m.gain)) : 1;
+      src.connect(g);
+      g.connect(masterGain);
+
+      const off = (Number.isFinite(m.offset) && m.offset > 0) ? m.offset : 0;
+      const isMusicStream = (channels >= 2 && !m.loop);
+      let startAt = 0;
+      if (isMusicStream) {
+        // Schedule streaming OPL3 stereo music buffers gaplessly back-to-back without worker/main clock skew
+        const now = ctx.currentTime;
+        if (musicStreamEnd < now + 0.005 || musicStreamEnd > now + 1.5) {
+          musicStreamEnd = now + 0.02;
+        }
+        startAt = musicStreamEnd;
+        const chunkDur = Math.max(0.01, ((frames / sr) - off) / rate);
+        musicStreamEnd = startAt + chunkDur;
+      } else if (m.when > 0 && Number.isFinite(m.workerNow)) {
+        const relDelay = Math.max(0, Math.min(0.25, m.when - m.workerNow));
+        startAt = relDelay > 0.002 ? (ctx.currentTime + relDelay) : 0;
+      }
+      try {
+        src.start(startAt, off);
+      } catch (_) {
+        src.start(0, off);
+      }
+      cowboyState.audioPlays++;
+      if (isMusicStream) cowboyState.audioMusicPlays++;
+      else cowboyState.audioSfxPlays++;
+      mainAudioSources.set(m.sourceId, { src, gain: g, isMusic: isMusicStream });
+      src.onended = () => mainAudioSources.delete(m.sourceId);
+    } catch (e) {
+      pushLog('[audio] playback skipped: ' + e.message, true);
+    }
+  } else if (m.audio === 'gain') {
+    const rec = mainAudioSources.get(m.sourceId);
+    if (rec && typeof m.gain === 'number' && Number.isFinite(m.gain)) {
+      try {
+        rec.gain.gain.setTargetAtTime(Math.max(0, Math.min(2, m.gain)), mainAudioCtx.currentTime, 0.012);
+      } catch (_) {
+        rec.gain.gain.value = Math.max(0, Math.min(2, m.gain));
+      }
+    }
+  } else if (m.audio === 'stop') {
+    const rec = mainAudioSources.get(m.sourceId);
+    if (rec) {
+      if (rec.isMusic) musicStreamEnd = 0;
+      try { rec.src.stop(0); } catch (_) {}
+      mainAudioSources.delete(m.sourceId);
+    }
+  }
+}
+
+// ============================================================================
+// 4. ASSET LOADER (PARALLEL FETCH + NATIVE GZIP STREAM DECOMPRESSION)
+// ============================================================================
+async function fetchBinary(url, onDone) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status + ' loading ' + url);
+  const ab = await r.arrayBuffer();
+  if (onDone) onDone(ab.byteLength);
+  return new Uint8Array(ab);
+}
+
+async function fetchGunzip(url, onDone) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status + ' loading ' + url);
+  if (typeof DecompressionStream === 'undefined') {
+    throw new Error('This browser lacks DecompressionStream (requires Chrome 125+ / Edge 119+).');
+  }
+  const ds = new DecompressionStream('gzip');
+  const ab = await new Response(r.body.pipeThrough(ds)).arrayBuffer();
+  if (onDone) onDone(ab.byteLength);
+  return new Uint8Array(ab);
+}
+
+// ============================================================================
+// 5. ENGINE WORKER LIFECYCLE & INPUT FORWARDING
+// ============================================================================
+let engineWorker = null;
+let _mouseOverCanvas = false;
+const statusEl = document.getElementById('load-status');
+const progTrack = document.getElementById('progress-track');
+const progFill  = document.getElementById('progress-fill');
+
+function setStatus(msg, cls = '') {
+  statusEl.textContent = msg;
+  statusEl.className = cls;
+}
+
+function setProgress(pct) {
+  progTrack.classList.add('active');
+  progFill.style.width = Math.max(0, Math.min(100, pct)).toFixed(1) + '%';
+}
+
+function checkBrowserSupport() {
+  if (typeof OffscreenCanvas === 'undefined') {
+    return 'Browser missing OffscreenCanvas (Chrome 125+ / Edge 119+ required).';
+  }
+  if (typeof WebAssembly === 'undefined') {
+    return 'Browser missing WebAssembly support.';
+  }
+  // Check WebGL2 quickly on a throwaway canvas
+  try {
+    const c = document.createElement('canvas');
+    if (!c.getContext('webgl2')) return 'Browser missing WebGL2 support.';
+  } catch (_) {}
+  return null;
+}
+
+async function launchCowboyGame(mapName, missionTitle, skill, resStr) {
+  if (cowboyState.booted) return;
+  const unsupported = checkBrowserSupport();
+  if (unsupported) {
+    setStatus(unsupported, 'err');
+    cowboyState.errors.push(unsupported);
+    return;
+  }
+
+  cowboyState.booted = true;
+  cowboyState.map = mapName;
+  cowboyState.title = missionTitle;
+  document.getElementById('btn-launch').disabled = true;
+  ensureMainAudioContext();
+
+  const [cw, ch] = (resStr || '1280x720').split('x').map(n => parseInt(n, 10) || 0);
+  const resW = cw || 1280;
+  const resH = ch || 720;
+  cowboyState.resW = resW;
+  cowboyState.resH = resH;
+  document.documentElement.style.setProperty('--aspect-w', resW);
+  document.documentElement.style.setProperty('--aspect-h', resH);
+
+  try {
+    setStatus('Loading GZDoom 4.11.3 WASM & Frontier assets…');
+    setProgress(8);
+
+    const totalSteps = 10;
+    let doneSteps = 0;
+    const tick = (label) => () => {
+      doneSteps++;
+      setProgress(10 + (doneSteps / totalSteps) * 78);
+      setStatus(`Loaded ${doneSteps}/${totalSteps}: ${label}…`);
+    };
+
+    // Support optional remote CDN / GitHub Release asset base via ?assetBase=https://.../
+    const rawAssetBase = new URLSearchParams(location.search).get('assetBase') || 'cowboy/';
+    const assetBase = rawAssetBase.endsWith('/') ? rawAssetBase : (rawAssetBase + '/');
+
+    const [
+      wasmBinary,
+      freedoom2Wad,
+      gzdoomPk3,
+      gameSupportPk3,
+      brightmapsPk3,
+      lightsPk3,
+      fistfulPk3,
+      hndPk3,
+      expansionPk3,
+    ] = await Promise.all([
+      fetchGunzip(assetBase + 'gzdoom.wasm.gz', tick('GZDoom 4.11.3 WASM')),
+      fetchGunzip(assetBase + 'freedoom2_slim.wad.gz', tick('Freedoom2 Base IWAD')),
+      fetchBinary(assetBase + 'gzdoom.pk3', tick('gzdoom.pk3')),
+      fetchBinary(assetBase + 'game_support.pk3', tick('game_support.pk3')),
+      fetchBinary(assetBase + 'brightmaps.pk3', tick('brightmaps.pk3')),
+      fetchBinary(assetBase + 'lights.pk3', tick('lights.pk3')),
+      fetchBinary(assetBase + 'fistful_world.pk3', tick('A Fistful of GZDoom World')),
+      fetchBinary(assetBase + 'hnd_gunslinger.pk3', tick('High Noon Drifter Arsenal')),
+      fetchBinary(assetBase + 'cowboy_expansion.pk3', tick('Cowboy Expansion & Red Mesa')),
+    ]);
+    tick('Booting Engine')();
+
+    // Clean autoexec.cfg executed via `+exec /cowboy_autoexec.cfg` so GZDoom never splits `+bind` CLI tokens!
+    const autoexecCfg = new TextEncoder().encode([
+      'bind w +forward',
+      'bind s +back',
+      'bind a +moveleft',
+      'bind d +moveright',
+      'bind space +jump',
+      'bind e +use',
+      'bind r +reload',
+      'bind f +user1',
+      'bind c +crouch',
+      'bind q "slot 0"',
+      'bind g "use ReusableSpaghetti"',
+      'bind z "use ReusableSpaghetti"',
+      'bind x +zoom',
+      'bind v +altattack',
+      'bind mouse1 +attack',
+      'bind mouse2 +altattack',
+      'bind f5 quicksave',
+      'bind f6 quicksave',
+      'bind f9 quickload',
+      'bind p cowboy_diag',
+      'set el_sliding 2',
+      'set el_slidingbuttons 1',
+      'set el_whipstart 1',
+      'set el_holsterstart 1',
+      'set el_loadedrevolver 1',
+      'set el_autoreload 0',
+      'set el_noreload 0',
+      'set cl_run 1',
+      'set freelook 1',
+      'set crosshair 1',
+      '',
+    ].join('\n'));
+
+    const fsMap = {
+      '/freedoom2.wad':        freedoom2Wad,
+      '/gzdoom.pk3':           gzdoomPk3,
+      '/game_support.pk3':     gameSupportPk3,
+      '/brightmaps.pk3':       brightmapsPk3,
+      '/lights.pk3':           lightsPk3,
+      '/fistful_world.pk3':    fistfulPk3,
+      '/hnd_gunslinger.pk3':   hndPk3,
+      '/cowboy_expansion.pk3': expansionPk3,
+      '/cowboy_autoexec.cfg':  autoexecCfg,
+    };
+
+    const cv = document.getElementById('canvas');
+    cv.width = resW;
+    cv.height = resH;
+    const offscreen = cv.transferControlToOffscreen();
+
+    engineWorker = new Worker('cowboy/engine.worker.js');
+    window.__cowboyWorker = engineWorker;
+    engineWorker.onerror = (err) => {
+      const msg = 'Worker error: ' + (err.message || err);
+      cowboyState.errors.push(msg);
+      pushLog(msg, true);
+    };
+    engineWorker.onmessage = (e) => onWorkerMessage(e.data);
+
+    const args = [
+      '-iwad', '/freedoom2.wad',
+      '-file', '/brightmaps.pk3', '/lights.pk3', '/fistful_world.pk3', '/hnd_gunslinger.pk3', '/cowboy_expansion.pk3',
+      '-savedir', '/saves',
+      '+vid_rendermode', '4',
+      '+vid_preferbackend', '1',
+      '+gl_bloom', '0',
+      '+vid_fullscreen', '0',
+      '+vid_defwidth', String(resW),
+      '+vid_defheight', String(resH),
+      '+win_w', String(resW), '+win_h', String(resH),
+      '+vid_scalemode', '0',
+      '+vid_vsync', '0',
+      '+vid_maxfps', '120',
+      '+cl_capfps', '0',
+      '+gl_texture_filter', '0',
+      '+set', 'uiscale', '0',
+      '+set', 'st_scale', '0',
+      '+set', 'screenblocks', '10',
+      '+set', 'hud_althud', '0',
+      '+set', 'con_notifytime', '1.8',
+      '+set', 'con_notifylines', '2',
+      '+set', 'snd_mididevice', '0',
+      '+set', 'snd_musicvolume', '0.75',
+      '+set', 'snd_sfxvolume', '0.95',
+      '+exec', '/cowboy_autoexec.cfg',
+      '+skill', String(skill),
+      '+map', mapName,
+    ];
+
+    const transfers = [offscreen, wasmBinary.buffer, ...Object.values(fsMap).map(u => u.buffer)];
+    setStatus('Initializing WebGL2 & compiling Western ZScript…', 'ok');
+    setProgress(96);
+
+    engineWorker.postMessage({
+      type: 'boot',
+      canvas: offscreen,
+      wasmBinary,
+      pinW: resW,
+      pinH: resH,
+      args,
+      files: fsMap,
+      devMode: false,
+    }, transfers);
+
+    attachInputForwarders(cv);
+    document.getElementById('active-mission-pill').textContent = `${mapName} · ${missionTitle}`;
+    document.getElementById('launcher').hidden = true;
+    document.getElementById('topbar').classList.add('visible');
+    setTimeout(() => cv.focus(), 200);
+  } catch (e) {
+    cowboyState.booted = false;
+    cowboyState.errors.push(e.message || String(e));
+    document.getElementById('btn-launch').disabled = false;
+    setStatus('Launch failed: ' + (e.message || e), 'err');
+  }
+}
+
+function onWorkerMessage(m) {
+  if (m.audio) { handleAudioFromWorker(m); return; }
+  switch (m.type) {
+    case 'ready':
+      cowboyState.ready = true;
+      pushLog('[worker] GZDoom 4.11.3 WASM ready');
+      break;
+    case 'log':
+      pushLog(m.msg, m.stream === 'stderr');
+      break;
+    case 'abort':
+      cowboyState.aborted = m.reason;
+      cowboyState.errors.push('ABORT: ' + m.reason);
+      pushLog('[ABORT] ' + m.reason, true);
+      break;
+    case 'error':
+      cowboyState.errors.push(m.message);
+      pushLog('[worker error] ' + m.message, true);
+      break;
+    case 'frame-stats':
+      cowboyState.frames = m.totalFrames;
+      cowboyState.draws = m.drawCalls;
+      cowboyState.fps = m.win1s ? m.win1s.fps : 0;
+      if (cowboyState.frames > 0) {
+        document.getElementById('fps-pill').textContent =
+          `${cowboyState.fps.toFixed(0)} FPS · ${cowboyState.resW}×${cowboyState.resH}`;
+      }
+      break;
+    case 'snapshot':
+      cowboyState.lastSnapshot = m;
+      break;
+  }
+}
+
+// ============================================================================
+// 6. INPUT FORWARDING (SINGLE CLEAN DISPATCH — NO DOUBLE KEYSTROKES!)
+// ============================================================================
+const BROWSER_RESERVED = new Set(['F11', 'F12']);
+function forwardKey(evType) {
+  return (e) => {
+    if (!engineWorker || !document.getElementById('help-modal').hidden) return;
+    if (BROWSER_RESERVED.has(e.code)) return;
+    // Allow normal browser interactions if launcher is still visible
+    if (!document.getElementById('launcher').hidden) return;
+    if (evType === 'keydown') ensureMainAudioContext();
+    engineWorker.postMessage({
+      type: 'input',
+      target: 'window',
+      evType,
+      init: {
+        code: e.code, key: e.key, keyCode: e.keyCode, which: e.which,
+        charCode: e.charCode || 0, repeat: !!e.repeat,
+        shiftKey: !!e.shiftKey, ctrlKey: !!e.ctrlKey, altKey: !!e.altKey, metaKey: !!e.metaKey,
+        location: e.location, bubbles: true, cancelable: true,
+      },
+    });
+    if (_mouseOverCanvas || document.pointerLockElement || document.activeElement === document.getElementById('canvas')) {
+      e.preventDefault();
+    }
+  };
+}
+
+function forwardMouse(evType) {
+  return (e) => {
+    if (!engineWorker || !document.getElementById('help-modal').hidden) return;
+    if (!document.getElementById('launcher').hidden) return;
+    ensureMainAudioContext();
+    const cv = document.getElementById('canvas');
+    const rect = cv.getBoundingClientRect();
+    const sx = rect.width ? (cowboyState.resW / rect.width) : 1;
+    const sy = rect.height ? (cowboyState.resH / rect.height) : 1;
+    if (evType === 'mousedown' && (e.button === 2 || e.button === 1)) {
+      e.preventDefault();
+    }
+    engineWorker.postMessage({
+      type: 'input',
+      target: evType === 'mouseup' ? 'document' : 'canvas',
+      evType,
+      init: {
+        screenX: e.screenX || 0,
+        screenY: e.screenY || 0,
+        clientX: (e.clientX - rect.left) * sx,
+        clientY: (e.clientY - rect.top) * sy,
+        offsetX: (e.offsetX || 0) * sx,
+        offsetY: (e.offsetY || 0) * sy,
+        movementX: e.movementX || 0,
+        movementY: e.movementY || 0,
+        button: e.button,
+        buttons: e.buttons,
+        deltaX: e.deltaX || 0,
+        deltaY: e.deltaY || 0,
+        deltaZ: e.deltaZ || 0,
+        deltaMode: e.deltaMode || 0,
+        shiftKey: !!e.shiftKey, ctrlKey: !!e.ctrlKey, altKey: !!e.altKey, metaKey: !!e.metaKey,
+        bubbles: true, cancelable: true,
+      },
+    });
+    if (evType === 'wheel') e.preventDefault();
+  };
+}
+
+function attachInputForwarders(canvas) {
+  canvas.addEventListener('mouseenter', () => { _mouseOverCanvas = true; });
+  canvas.addEventListener('mouseleave', () => { _mouseOverCanvas = false; });
+
+  window.addEventListener('keydown', forwardKey('keydown'), true);
+  window.addEventListener('keyup',   forwardKey('keyup'),   true);
+
+  canvas.addEventListener('mousedown', forwardMouse('mousedown'));
+  window.addEventListener('mouseup',   forwardMouse('mouseup'));
+  canvas.addEventListener('mousemove', forwardMouse('mousemove'));
+  canvas.addEventListener('wheel',     forwardMouse('wheel'), { passive: false });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  canvas.addEventListener('click', () => {
+    ensureMainAudioContext();
+    canvas.focus();
+    if (document.pointerLockElement !== canvas) {
+      try { canvas.requestPointerLock(); } catch (_) {}
+    }
+  });
+
+  document.addEventListener('pointerlockchange', () => {
+    const locked = (document.pointerLockElement === canvas);
+    if (engineWorker) engineWorker.postMessage({ type: 'pointerlock', locked });
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (engineWorker) engineWorker.postMessage({ type: 'visibility', state: document.visibilityState });
+  });
+  window.addEventListener('blur', () => {
+    if (engineWorker) engineWorker.postMessage({ type: 'input', target: 'window', evType: 'blur', init: {} });
+  });
+  window.addEventListener('focus', () => {
+    if (engineWorker) engineWorker.postMessage({ type: 'input', target: 'window', evType: 'focus', init: {} });
+  });
+}
+
+// Helpers for automated verification
+cowboyState.requestSnapshot = function () {
+  return new Promise((resolve) => {
+    cowboyState.lastSnapshot = null;
+    if (!engineWorker) return resolve({ error: 'no worker' });
+    engineWorker.postMessage({ type: 'snapshot-request' });
+    const t0 = performance.now();
+    const poll = () => {
+      if (cowboyState.lastSnapshot) return resolve(cowboyState.lastSnapshot);
+      if (performance.now() - t0 > 3500) return resolve({ error: 'timeout' });
+      setTimeout(poll, 40);
+    };
+    poll();
+  });
+};
+cowboyState.setVisibility = function (state) {
+  if (engineWorker) engineWorker.postMessage({ type: 'visibility', state });
+};
+cowboyState.sendKey = function (evType, code, key, keyCode) {
+  if (!engineWorker) return;
+  engineWorker.postMessage({
+    type: 'input', target: 'window', evType,
+    init: { code, key, keyCode, which: keyCode, charCode: 0, repeat: false, bubbles: true, cancelable: true }
+  });
+};
+cowboyState.sendMouse = function (evType, button, buttons) {
+  if (!engineWorker) return;
+  engineWorker.postMessage({
+    type: 'input',
+    target: evType === 'mouseup' ? 'document' : 'canvas',
+    evType,
+    init: {
+      screenX: 480, screenY: 270, clientX: 480, clientY: 270, offsetX: 480, offsetY: 270,
+      movementX: 0, movementY: 0, button, buttons,
+      bubbles: true, cancelable: true,
+    }
+  });
+};
+
+// ============================================================================
+// 7. UI WIRING & AUTO-LAUNCH SUPPORT
+// ============================================================================
+let selectedMap = 'COW01';
+let selectedTitle = 'Red Mesa Showdown';
+
+document.querySelectorAll('.mission-card').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.mission-card').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    selectedMap = btn.dataset.map;
+    selectedTitle = btn.dataset.title;
+  });
+});
+
+document.getElementById('btn-launch').addEventListener('click', () => {
+  const skill = document.getElementById('skill-select').value;
+  const res = document.getElementById('res-select').value;
+  launchCowboyGame(selectedMap, selectedTitle, skill, res);
+});
+
+document.getElementById('btn-mute').addEventListener('click', () => {
+  cowboyState.muted = !cowboyState.muted;
+  if (masterGain) masterGain.gain.value = cowboyState.muted ? 0 : 0.85;
+  document.getElementById('btn-mute').textContent = cowboyState.muted ? 'Audio: MUTED' : 'Audio: ON';
+});
+
+document.getElementById('btn-help').addEventListener('click', () => {
+  try { document.exitPointerLock && document.exitPointerLock(); } catch (_) {}
+  document.getElementById('help-modal').hidden = false;
+});
+document.getElementById('btn-close-help').addEventListener('click', () => {
+  document.getElementById('help-modal').hidden = true;
+  document.getElementById('canvas').focus();
+});
+document.getElementById('btn-save').addEventListener('click', () => {
+  if (engineWorker) engineWorker.postMessage({ type: 'sync-saves' });
+  const btn = document.getElementById('btn-save');
+  btn.textContent = 'Saves Synced';
+  setTimeout(() => { btn.textContent = 'Sync Saves'; }, 1500);
+});
+document.getElementById('btn-menu').addEventListener('click', () => {
+  try { document.exitPointerLock && document.exitPointerLock(); } catch (_) {}
+  location.href = '/';
+});
+
+// Support direct query-param launch: ?autostart=1&map=COW01&res=960x540&skill=2
+(function checkAutoStart() {
+  const sp = new URLSearchParams(location.search);
+  const mapParam = sp.get('map');
+  if (mapParam) {
+    const match = [...document.querySelectorAll('.mission-card')].find(b => b.dataset.map.toUpperCase() === mapParam.toUpperCase());
+    if (match) {
+      match.click();
+    } else {
+      selectedMap = mapParam.toUpperCase();
+      selectedTitle = selectedMap;
+    }
+  }
+  const resParam = sp.get('res');
+  if (resParam) {
+    const sel = document.getElementById('res-select');
+    if ([...sel.options].some(o => o.value === resParam)) sel.value = resParam;
+  }
+  const skillParam = sp.get('skill');
+  if (skillParam !== null) document.getElementById('skill-select').value = skillParam;
+  if (sp.get('autostart') === '1') {
+    launchCowboyGame(selectedMap, selectedTitle, document.getElementById('skill-select').value, resParam || document.getElementById('res-select').value);
+  }
+})();
+</script>
+</body>
+</html>
