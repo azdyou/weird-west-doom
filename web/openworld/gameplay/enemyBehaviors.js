@@ -1,0 +1,229 @@
+// ============================================================================
+// THE WEIRD WEST — Per-Attack Definitions, 12 Distinct Enemy Archetypes &
+// DOOM Infinite Weighted Trait Modifiers (Minecraft Behavior + DOOM Infinite!)
+// Every attack explicitly defines its own animation, range, windup, cooldown,
+// recovery, sound effect, damage kind & counterplay — NEVER generic gunshots!
+// ============================================================================
+
+export const ATTACK_DEFS = Object.freeze({
+  rat_bite: {
+    id: 'rat_bite', kind: 'melee', anim: 'atk', damageKind: 'melee',
+    damage: 6, range: 2.35, windup: 0.22, cooldown: 1.05, recovery: 0.30,
+    sfx: 'rat_bite', counterplay: 'Sidestep or swing melee during lunge',
+  },
+  claw_swipe: {
+    id: 'claw_swipe', kind: 'melee', anim: 'atk', damageKind: 'melee',
+    damage: 11, range: 2.75, windup: 0.30, cooldown: 1.15, recovery: 0.32,
+    sfx: 'dog_bite', counterplay: 'Backpedal or whip stagger on windup',
+  },
+  heavy_stomp: {
+    id: 'heavy_stomp', kind: 'aoe_melee', anim: 'atk', damageKind: 'melee',
+    damage: 20, range: 4.4, aoeRadius: 4.8, windup: 0.65, cooldown: 2.5, recovery: 0.60,
+    sfx: 'melee_slam', windupSfx: 'dog_bark', counterplay: 'Slide away or jump during glowing slam windup',
+  },
+  revolver_shot: {
+    id: 'revolver_shot', kind: 'ranged', anim: 'atk', damageKind: 'gunfire',
+    damage: 10, range: 30, projSpeed: 30, projTex: 'fx_expl_1',
+    windup: 0.34, cooldown: 1.75, recovery: 0.28,
+    sfx: 'gun_enemy', counterplay: 'Use cover, strafe, or Bullwhip timed parry!',
+  },
+  gatling_volley: {
+    id: 'gatling_volley', kind: 'volley', anim: 'atk', damageKind: 'gunfire',
+    damage: 7, range: 32, projSpeed: 28, projCount: 3, spread: 0.14, projTex: 'fx_expl_1',
+    windup: 0.52, cooldown: 2.35, recovery: 0.45,
+    sfx: 'gun_enemy', counterplay: 'Break line of sight behind walls or parry volley',
+  },
+  tnt_fuse_blast: {
+    id: 'tnt_fuse_blast', kind: 'explode', anim: 'atk', damageKind: 'explosion',
+    damage: 28, range: 4.2, aoeRadius: 6.2, windup: 1.15, cooldown: 3.0, recovery: 0.5,
+    sfx: 'explosion', windupSfx: 'fuse_hiss', counterplay: 'Sprint/slide out of blast radius or shoot to stagger!',
+  },
+  void_blink_strike: {
+    id: 'void_blink_strike', kind: 'teleport_strike', anim: 'atk', damageKind: 'melee',
+    damage: 14, range: 18, windup: 0.42, cooldown: 3.4, recovery: 0.45,
+    sfx: 'void_warp', impactSfx: 'dog_bite', counterplay: 'Listen for shimmer cue and turn to counter flank',
+  },
+  hex_bolt: {
+    id: 'hex_bolt', kind: 'homing', anim: 'atk', damageKind: 'occult',
+    damage: 11, range: 28, projSpeed: 18, projTex: 'fx_flame',
+    windup: 0.46, cooldown: 2.25, recovery: 0.35,
+    sfx: 'hex_cast', counterplay: 'Bullwhip timed parry reflects guided hex bolt for 2.5x dmg!',
+  },
+  ally_heal_chant: {
+    id: 'ally_heal_chant', kind: 'support_heal', anim: 'atk', damageKind: 'occult',
+    damage: 0, healAmount: 28, range: 18, windup: 0.55, cooldown: 5.5, recovery: 0.4,
+    sfx: 'hex_cast', counterplay: 'Focus down the preacher before allies recover',
+  },
+  summon_vermin: {
+    id: 'summon_vermin', kind: 'summon', anim: 'atk', damageKind: 'occult',
+    damage: 0, range: 26, windup: 0.72, cooldown: 8.0, recovery: 0.5,
+    sfx: 'hex_cast', counterplay: 'Interrupt channeling or clear summoned rats fast',
+  },
+  lay_hex_trap: {
+    id: 'lay_hex_trap', kind: 'trap', anim: 'atk', damageKind: 'melee',
+    damage: 15, range: 14, windup: 0.35, cooldown: 5.5, recovery: 0.35,
+    sfx: 'trap_snap', counterplay: 'Spot glowing iron hex traps on ground and shoot/avoid them',
+  },
+  aerial_swoop: {
+    id: 'aerial_swoop', kind: 'dive', anim: 'atk', damageKind: 'melee',
+    damage: 12, range: 18, windup: 0.48, cooldown: 3.1, recovery: 0.55,
+    sfx: 'hawk_screech', impactSfx: 'dog_bite', counterplay: 'Look up on screech cue and shotgun/parry mid-dive',
+  },
+  shield_bash: {
+    id: 'shield_bash', kind: 'shield_melee', anim: 'atk', damageKind: 'melee',
+    damage: 14, range: 3.1, windup: 0.38, cooldown: 1.7, recovery: 0.4,
+    sfx: 'shield_clang', counterplay: 'Flank, throw dynamite, or whip-break frontal guard',
+  },
+  sound_lunge: {
+    id: 'sound_lunge', kind: 'charge', anim: 'atk', damageKind: 'melee',
+    damage: 18, range: 9.5, windup: 0.48, cooldown: 2.6, recovery: 0.55,
+    sfx: 'melee_slam', windupSfx: 'dog_bark', counterplay: 'Crouch quietly [C] to hide footsteps or sidestep rush',
+  },
+});
+
+// 12 Reusable Combat Archetypes (Minecraft Mob Behaviors + Weird West Identities)
+export const ARCHETYPE_DEFS = Object.freeze({
+  aggressive_melee: {
+    id: 'aggressive_melee', label: 'Aggressive Melee', clearance: 0.42,
+    preferredRange: 1.8, attacks: ['rat_bite', 'claw_swipe'], strafe: 0.45,
+  },
+  heavy_bruiser: {
+    id: 'heavy_bruiser', label: 'Heavy Bruiser', clearance: 1.05,
+    preferredRange: 3.0, attacks: ['heavy_stomp', 'claw_swipe'], strafe: 0.1,
+  },
+  ambusher: {
+    id: 'ambusher', label: 'Flank Ambusher', clearance: 0.62,
+    preferredRange: 10.5, attacks: ['revolver_shot', 'claw_swipe'], strafe: 0.85,
+  },
+  ranged_shooter: {
+    id: 'ranged_shooter', label: 'Ranged Gunslinger', clearance: 0.62,
+    preferredRange: 15.0, retreatDist: 7.5, attacks: ['revolver_shot'], strafe: 0.72,
+  },
+  exploder: {
+    id: 'exploder', label: 'TNT Sapper (Exploder)', clearance: 0.62,
+    preferredRange: 2.6, attacks: ['tnt_fuse_blast'], strafe: 0.2,
+  },
+  teleporter: {
+    id: 'teleporter', label: 'Void Teleporter', clearance: 0.62,
+    preferredRange: 8.0, attacks: ['void_blink_strike', 'hex_bolt'], strafe: 0.55,
+  },
+  support: {
+    id: 'support', label: 'Cult Support', clearance: 0.62,
+    preferredRange: 14.0, retreatDist: 8.5, attacks: ['ally_heal_chant', 'hex_bolt'], strafe: 0.5,
+  },
+  summoner: {
+    id: 'summoner', label: 'Necromancer Summoner', clearance: 0.68,
+    preferredRange: 15.0, retreatDist: 9.0, attacks: ['summon_vermin', 'hex_bolt'], strafe: 0.4,
+  },
+  trapper: {
+    id: 'trapper', label: 'Hex Trapper', clearance: 0.62,
+    preferredRange: 11.5, attacks: ['lay_hex_trap', 'revolver_shot'], strafe: 0.65,
+  },
+  aerial_attacker: {
+    id: 'aerial_attacker', label: 'Aerial Swooper', clearance: 0.50,
+    preferredRange: 12.0, flyAltitude: 5.8, attacks: ['aerial_swoop'], strafe: 0.9,
+  },
+  defender: {
+    id: 'defender', label: 'Shield Defender', clearance: 0.72,
+    preferredRange: 2.8, attacks: ['shield_bash', 'revolver_shot'], strafe: 0.25, hasShield: true,
+  },
+  stalker: {
+    id: 'stalker', label: 'Sound-Hunting Stalker', clearance: 0.75,
+    preferredRange: 2.6, soundSensitive: true, attacks: ['sound_lunge', 'claw_swipe'], strafe: 0.35,
+  },
+});
+
+// Map every unified Weird West enemy kind -> its genuine combat archetype & explicit attacks!
+export const ENEMY_ARCHETYPE_MAP = Object.freeze({
+  fist_rattler:     { archetype: 'aggressive_melee', attacks: ['rat_bite'], clearance: 0.35, displayName: 'Canyon Plague Rat' },
+  r667_ghoul:       { archetype: 'aggressive_melee', attacks: ['claw_swipe'], clearance: 0.58 },
+  r667_hound:       { archetype: 'stalker',          attacks: ['sound_lunge', 'claw_swipe'], clearance: 0.55 },
+  dbp_outlaw:       { archetype: 'ranged_shooter',   attacks: ['revolver_shot'], clearance: 0.62 },
+  dbp_deputy:       { archetype: 'defender',         attacks: ['shield_bash', 'revolver_shot'], clearance: 0.65 },
+  dbp_desperado:    { archetype: 'ambusher',         attacks: ['revolver_shot', 'claw_swipe'], clearance: 0.62 },
+  dbp_gatling:      { archetype: 'ranged_shooter',   attacks: ['gatling_volley'], clearance: 0.70 },
+  dbp_demon:        { archetype: 'heavy_bruiser',    attacks: ['heavy_stomp', 'claw_swipe'], clearance: 0.85 },
+  dbp_cannonier:    { archetype: 'heavy_bruiser',    attacks: ['heavy_stomp', 'gatling_volley'], clearance: 1.05 },
+  dbp_cursed:       { archetype: 'teleporter',       attacks: ['void_blink_strike', 'hex_bolt'], clearance: 0.62 },
+  dbp_burt:         { archetype: 'heavy_bruiser',    attacks: ['gatling_volley', 'heavy_stomp', 'lay_hex_trap'], clearance: 1.05 },
+  fist_bandito:     { archetype: 'trapper',          attacks: ['lay_hex_trap', 'revolver_shot'], clearance: 0.62 },
+  fist_rowdy:       { archetype: 'ambusher',         attacks: ['revolver_shot', 'claw_swipe'], clearance: 0.62 },
+  fist_gunslinger:  { archetype: 'ranged_shooter',   attacks: ['revolver_shot', 'gatling_volley'], clearance: 0.62 },
+  fist_zeke:        { archetype: 'exploder',         attacks: ['tnt_fuse_blast', 'revolver_shot'], clearance: 0.62 },
+  fist_wraith:      { archetype: 'aerial_attacker',  attacks: ['aerial_swoop', 'hex_bolt'], clearance: 0.55 },
+  fist_maulotaur:   { archetype: 'heavy_bruiser',    attacks: ['heavy_stomp', 'sound_lunge', 'gatling_volley'], clearance: 1.15 },
+  r667_cultist:     { archetype: 'support',          attacks: ['ally_heal_chant', 'hex_bolt'], clearance: 0.62 },
+  r667_shadow:      { archetype: 'teleporter',       attacks: ['void_blink_strike', 'hex_bolt'], clearance: 0.58 },
+  r667_priest:      { archetype: 'summoner',         attacks: ['summon_vermin', 'ally_heal_chant', 'hex_bolt'], clearance: 0.64 },
+  r667_incarnate:   { archetype: 'stalker',          attacks: ['sound_lunge', 'heavy_stomp', 'void_blink_strike'], clearance: 0.95 },
+});
+
+// DOOM Infinite Weighted Enemy Trait Pool (compatibility-checked per archetype!)
+export const DOOM_INFINITE_TRAITS = Object.freeze([
+  { id: 'swift',      tag: '[SWIFT]',      weight: 22, speedMult: 1.24, hpMult: 0.95, dmgMult: 1.0,  cdMult: 0.92, compat: null },
+  { id: 'armored',    tag: '[IRONCLAD]',   weight: 18, speedMult: 0.90, hpMult: 1.38, dmgMult: 1.0,  cdMult: 1.05, compat: null },
+  { id: 'berserk',    tag: '[BERSERK]',    weight: 16, speedMult: 1.18, hpMult: 1.12, dmgMult: 1.25, cdMult: 0.85, compat: ['aggressive_melee','heavy_bruiser','stalker','ambusher'] },
+  { id: 'volley',     tag: '[VOLLEY]',     weight: 14, speedMult: 1.00, hpMult: 1.10, dmgMult: 0.95, cdMult: 0.88, extraProj: 1, compat: ['ranged_shooter','ambusher','support','trapper'] },
+  { id: 'volatile',   tag: '[VOLATILE]',   weight: 12, speedMult: 1.08, hpMult: 1.05, dmgMult: 1.15, cdMult: 1.0,  deathBurst: true, compat: ['exploder','aggressive_melee','heavy_bruiser'] },
+  { id: 'shadowstep', tag: '[PHANTOM]',    weight: 10, speedMult: 1.12, hpMult: 1.08, dmgMult: 1.10, cdMult: 0.95, canBlink: true, compat: ['teleporter','ambusher','stalker'] },
+  { id: 'warden',     tag: '[KEEN-EAR]',   weight: 12, speedMult: 1.10, hpMult: 1.15, dmgMult: 1.12, cdMult: 0.95, soundRadiusMult: 1.65, compat: null },
+  { id: 'vampiric',   tag: '[LEECH]',      weight: 10, speedMult: 1.05, hpMult: 1.20, dmgMult: 1.12, cdMult: 1.0,  lifesteal: 0.30, compat: null },
+]);
+
+export function rollCompatibleTrait(archetypeId, curseRank = 0) {
+  const pool = DOOM_INFINITE_TRAITS.filter((t) => !t.compat || t.compat.includes(archetypeId));
+  const total = pool.reduce((s, t) => s + t.weight * (1 + curseRank * 0.1), 0);
+  let r = Math.random() * total;
+  for (const t of pool) {
+    r -= t.weight * (1 + curseRank * 0.1);
+    if (r <= 0) return t;
+  }
+  return pool[0];
+}
+
+// Context-aware multi-attack selector for enemies & bosses!
+export function chooseEnemyAttack(enemy, dist, hasLos, alliesNeedingHeal, activeSummons) {
+  const list = enemy.attacks || ['revolver_shot'];
+  if (list.length === 1) return ATTACK_DEFS[list[0]];
+
+  // Priority 1: Support heals injured ally if available and off-cooldown
+  if (list.includes('ally_heal_chant') && alliesNeedingHeal && (enemy.attackCds?.ally_heal_chant || 0) <= 0) {
+    return ATTACK_DEFS.ally_heal_chant;
+  }
+  // Priority 2: Summoner spawns vermin when below cap
+  if (list.includes('summon_vermin') && activeSummons < 2 && dist > 6 && (enemy.attackCds?.summon_vermin || 0) <= 0) {
+    return ATTACK_DEFS.summon_vermin;
+  }
+  // Priority 3: Trapper drops hex trap at mid-range
+  if (list.includes('lay_hex_trap') && dist > 5 && dist < 15 && (enemy.attackCds?.lay_hex_trap || 0) <= 0) {
+    return ATTACK_DEFS.lay_hex_trap;
+  }
+  // Priority 4: Close-range melee/stomp/shield bash/fuse when player closes in
+  for (const id of list) {
+    const def = ATTACK_DEFS[id];
+    if (!def) continue;
+    if ((enemy.attackCds?.[id] || 0) > 0) continue;
+    if ((def.kind === 'melee' || def.kind === 'aoe_melee' || def.kind === 'explode' || def.kind === 'shield_melee') && dist <= def.range) {
+      return def;
+    }
+  }
+  // Priority 5: Teleport flank or lunge or aerial dive when mid-range
+  for (const id of list) {
+    const def = ATTACK_DEFS[id];
+    if (!def || (enemy.attackCds?.[id] || 0) > 0) continue;
+    if ((def.kind === 'teleport_strike' || def.kind === 'charge' || def.kind === 'dive') && dist <= def.range) {
+      return def;
+    }
+  }
+  // Priority 6: Ranged / Volley / Homing when line of sight is clear!
+  if (hasLos) {
+    for (const id of list) {
+      const def = ATTACK_DEFS[id];
+      if (!def || (enemy.attackCds?.[id] || 0) > 0) continue;
+      if ((def.kind === 'ranged' || def.kind === 'volley' || def.kind === 'homing') && dist <= def.range) {
+        return def;
+      }
+    }
+  }
+  return null;
+}

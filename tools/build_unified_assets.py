@@ -805,17 +805,278 @@ with zipfile.ZipFile(WW_PK3) as zw, zipfile.ZipFile(FIST_PK3) as zf, zipfile.Zip
         if os.path.exists(lp):
             os.remove(lp)
 
-# Generate crisp tree_stump.png cleanly matching theSurvivalism timber palette (genuine gap: chopped stump)
-def make_stump():
-    im = Image.new("RGBA", (48, 36), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    d.polygon([(8, 34), (13, 14), (35, 14), (40, 34)], fill=(96, 60, 32, 255), outline=(36, 20, 10, 255))
-    d.ellipse([12, 10, 36, 19], fill=(182, 134, 80, 255), outline=(66, 38, 18, 255))
-    d.ellipse([18, 13, 30, 17], outline=(126, 84, 46, 255))
-    im.save(os.path.join(SPR_DIR, "tree_stump.png"), optimize=True)
-    spr_manifest["sprites"]["tree_stump"] = {"w": 48, "h": 36, "src": "GENERATED_GAP", "orig": "tree_stump.png"}
+# ==============================================================================
+# 3B. EXTRACT REAL MULTI-FRAME ANIMATED ANIMALS, SPECIES STUMPS, LOOT & TRAPS!
+# ==============================================================================
+def trim_bottom_alpha(im, alpha_thresh=16):
+    im = im.convert("RGBA")
+    bbox = im.getbbox()
+    if not bbox:
+        return im
+    # Trim excess transparent space below the lowest opaque pixel so feet/hooves touch y=0!
+    return im.crop((bbox[0], bbox[1], bbox[2], bbox[3]))
 
-make_stump()
+def extract_wad_lumps(wad_bytes):
+    if len(wad_bytes) < 12:
+        return {}
+    _, num, off = struct.unpack("<4sII", wad_bytes[:12])
+    out = {}
+    for i in range(num):
+        loff, lsz, lname = struct.unpack("<II8s", wad_bytes[off + i * 16 : off + i * 16 + 16])
+        nm = lname.rstrip(b"\x00").decode("ascii", "replace").upper()
+        out[nm] = wad_bytes[loff : loff + lsz]
+    return out
+
+FIST_ORIG_PK3 = "/opt/cowboy-work/originals/fistful/FISTFUL250519.pk3"
+FIST_FULL_SRC = FIST_ORIG_PK3 if os.path.exists(FIST_ORIG_PK3) else FIST_PK3
+
+with zipfile.ZipFile(FIST_FULL_SRC) as zf:
+    f_names = set(zf.namelist())
+    # 1. Real animated Horses (Bay + Pinto) with trimmed bottom + articulated Grazing, Walk & Gallop leg-stride frames!
+    def make_horse_gaits(base_im):
+        W, H = base_im.size
+        # Grazing: lower head/neck region (left 36% of horse) gracefully toward the grass
+        graze = Image.new("RGBA", (W, H + 12), (0, 0, 0, 0))
+        body = base_im.crop((int(W * 0.30), 0, W, H))
+        head = base_im.crop((0, 0, int(W * 0.35), int(H * 0.65))).rotate(26, resample=Image.Resampling.NEAREST, expand=True)
+        graze.alpha_composite(body, (int(W * 0.30), 8))
+        graze.alpha_composite(head, (0, int(H * 0.28)))
+
+        def stride_frame(front_shift, back_shift, body_bob, rear_lift=0):
+            out = Image.new("RGBA", (W + 18, H + 10), (0, 0, 0, 0))
+            split_y = int(H * 0.54)
+            split_x = int(W * 0.52)
+            torso = base_im.crop((0, 0, W, split_y + 4))
+            front_legs = base_im.crop((0, split_y, split_x, H)).rotate(front_shift, resample=Image.Resampling.NEAREST, expand=True)
+            hind_legs  = base_im.crop((split_x, split_y, W, H)).rotate(back_shift, resample=Image.Resampling.NEAREST, expand=True)
+            out.alpha_composite(front_legs, (max(0, 6 - front_shift // 2), split_y + body_bob))
+            out.alpha_composite(hind_legs,  (max(0, split_x + 4 - back_shift // 2), split_y + body_bob - rear_lift))
+            out.alpha_composite(torso, (9, max(0, 4 + body_bob)))
+            return trim_bottom_alpha(out)
+
+        return {
+            "graze": trim_bottom_alpha(graze),
+            "walk1": stride_frame(12, -10, 0),
+            "walk2": stride_frame(-10, 12, 1),
+            "gallop1": stride_frame(22, -22, -2, 3),
+            "gallop2": stride_frame(-18, 18, 2, 1),
+        }
+
+    for prefix, base in (("horse_bay", "HRS1"), ("horse_pinto", "HRS2")):
+        base_im = None
+        for idx, letter in enumerate(("A", "B", "C", "D"), start=1):
+            p = f"hires/horse/{base}{letter}0.png"
+            if p in f_names:
+                im = trim_bottom_alpha(Image.open(io.BytesIO(zf.read(p))))
+                if idx == 1:
+                    base_im = im
+                k = f"{prefix}_{idx}"
+                save_compact_rgba(im, os.path.join(SPR_DIR, k + ".png"), max_dim=144)
+                spr_manifest["sprites"][k] = {"w": im.width, "h": im.height, "src": "FISTFUL_HORSE", "orig": p}
+                if idx == 1:
+                    save_compact_rgba(im, os.path.join(SPR_DIR, prefix + ".png"), max_dim=144)
+                    spr_manifest["sprites"][prefix] = {"w": im.width, "h": im.height, "src": "FISTFUL_HORSE", "orig": p}
+        if base_im is not None:
+            for gname, gim in make_horse_gaits(base_im).items():
+                k = f"{prefix}_{gname}"
+                save_compact_rgba(gim, os.path.join(SPR_DIR, k + ".png"), max_dim=144)
+                spr_manifest["sprites"][k] = {"w": gim.width, "h": gim.height, "src": "FISTFUL_HORSE_GAIT", "orig": f"{base}A0:{gname}"}
+
+    # 1b. Friendly 3-frame animated town dogs (DGY3A0..C0)
+    for idx, letter in enumerate(("A", "B", "C"), start=1):
+        p = f"sprites/dog/DGY3{letter}0.png"
+        if p in f_names:
+            im, _, _ = load_any_sprite(zf.read(p))
+            im = trim_bottom_alpha(im)
+            k = f"town_dog_{idx}"
+            save_compact_rgba(im, os.path.join(SPR_DIR, k + ".png"), max_dim=96)
+            spr_manifest["sprites"][k] = {"w": im.width, "h": im.height, "src": "FISTFUL_DOG", "orig": p}
+            if idx == 1:
+                save_compact_rgba(im, os.path.join(SPR_DIR, "frontier_dog.png"), max_dim=96)
+                spr_manifest["sprites"]["frontier_dog"] = {"w": im.width, "h": im.height, "src": "FISTFUL_DOG", "orig": p}
+
+    # 2. Real animated Dogs from dogs.wad (walk/run/bark/bite/hurt/dead!)
+    if "dogs.wad" in f_names:
+        dog_lumps = extract_wad_lumps(zf.read("dogs.wad"))
+        dog_map = {
+            "dog_w1": "JACKA1", "dog_w2": "JACKB1", "dog_w3": "JACKC1", "dog_w4": "JACKD1",
+            "dog_side1": "JACKA3A7", "dog_side2": "JACKC3C7",
+            "dog_atk1": "JACKE1", "dog_atk2": "JACKF1",
+            "dog_hurt": "JACKG1", "dog_dead": "JACKK0",
+            "frontier_dog": "JACKA3A7",
+        }
+        for out_k, lump_k in dog_map.items():
+            raw = dog_lumps.get(lump_k)
+            if raw and raw[:4] == b"\x89PNG":
+                im = trim_bottom_alpha(Image.open(io.BytesIO(raw)))
+                save_compact_rgba(im, os.path.join(SPR_DIR, out_k + ".png"), max_dim=96)
+                spr_manifest["sprites"][out_k] = {"w": im.width, "h": im.height, "src": "FISTFUL_DOGS_WAD", "orig": lump_k}
+
+    # 3. Real animated Birds from Survivalism Crow sprites (strip non-standard grAb PNG chunk!) + Fistful sprites/bird/
+    def load_png_strip_grab(raw_bytes):
+        if raw_bytes[:8] != b"\x89PNG\r\n\x1a\n":
+            return load_any_sprite(raw_bytes)[0]
+        out = bytearray(raw_bytes[:8])
+        pos = 8
+        while pos + 8 <= len(raw_bytes):
+            clen = struct.unpack(">I", raw_bytes[pos:pos+4])[0]
+            ctype = raw_bytes[pos+4:pos+8]
+            chunk = raw_bytes[pos:pos+12+clen]
+            pos += 12 + clen
+            if ctype not in (b"grAb", b"alPh"):
+                out.extend(chunk)
+        return Image.open(io.BytesIO(bytes(out))).convert("RGBA")
+
+    crow_dir = os.path.join(SURV_SRC, "sprites/monsters/crow")
+    crow_map = {
+        "crow_idle": "CRW1A0B0.png", "crow_fly1": "CRW1C0D0.png", "crow_fly2": "CRW1E0F0.png",
+        "crow_fly3": "CRW1G0H0.png", "crow_fly4": "CRW1I0J0.png", "crow_glide": "CRW1K0L0.png",
+        "crow_bird": "CRW1A0B0.png",
+    }
+    for out_k, fn in crow_map.items():
+        cp = os.path.join(crow_dir, fn)
+        if os.path.exists(cp):
+            im = trim_bottom_alpha(load_png_strip_grab(open(cp, "rb").read()))
+            im = im.resize((im.width * 2, im.height * 2), Image.Resampling.NEAREST)
+            save_compact_rgba(im, os.path.join(SPR_DIR, out_k + ".png"), max_dim=96)
+            spr_manifest["sprites"][out_k] = {"w": im.width, "h": im.height, "src": "SURVIVALISM_CROW", "orig": fn}
+
+    hawk_map = {
+        "hawk_idle": "sprites/bird/BBRDA1.png", "hawk_fly1": "sprites/bird/BBRDB1.png",
+        "hawk_fly2": "sprites/bird/BBRDC1.png", "hawk_fly3": "sprites/bird/BBRDD1.png",
+        "hawk_dive": "sprites/bird/BBRDF1.png", "hawk_dead": "sprites/bird/BBRDH0.png",
+    }
+    for out_k, zp in hawk_map.items():
+        if zp in f_names:
+            im, _, _ = load_any_sprite(zf.read(zp))
+            im = trim_bottom_alpha(im)
+            save_compact_rgba(im, os.path.join(SPR_DIR, out_k + ".png"), max_dim=96)
+            spr_manifest["sprites"][out_k] = {"w": im.width, "h": im.height, "src": "FISTFUL_BIRD", "orig": zp}
+
+    # 4. Real multi-frame Rats (properly trimmed!)
+    rat_map = {
+        "fist_rattler_w1": "sprites/rat/RATTA1.png",
+        "fist_rattler_w2": "sprites/rat/RATTB1.png",
+        "fist_rattler_atk": "sprites/rat/RATTA2A8.png",
+        "fist_rattler_dead": "sprites/rat/RATTB5.png",
+    }
+    for out_k, zp in rat_map.items():
+        if zp in f_names:
+            im, _, _ = load_any_sprite(zf.read(zp))
+            im = trim_bottom_alpha(im)
+            # Upscale tiny 12x14 pixel art 2x nearest-neighbor so crisp detail shows clearly
+            im = im.resize((im.width * 2, im.height * 2), Image.Resampling.NEAREST)
+            save_compact_rgba(im, os.path.join(SPR_DIR, out_k + ".png"), max_dim=64)
+            spr_manifest["sprites"][out_k] = {"w": im.width, "h": im.height, "src": "FISTFUL_RAT", "orig": zp}
+
+    # 5. Trim occult_skull.png so jaw rests flush on ground (zero floating gap!)
+    skull_p = os.path.join(SPR_DIR, "occult_skull.png")
+    if os.path.exists(skull_p):
+        sk = trim_bottom_alpha(Image.open(skull_p))
+        save_compact_rgba(sk, skull_p, max_dim=96)
+        spr_manifest["sprites"]["occult_skull"] = {"w": sk.width, "h": sk.height, "src": "FISTFUL_TRIMMED", "orig": "occult_skull.png"}
+
+    # 6. Extract REAL Fistful bark textures & craft authentic species-matched tree stumps (flared roots + rough bark + growth rings!)
+    bark_srcs = {
+        "bark_pine": "hires/wood/bark1.jpg",
+        "bark_oak":  "hires/wood/treebark2.jpg",
+        "bark_dead": "hires/wood/brbark1.jpg",
+    }
+    bark_imgs = {}
+    for tk, zp in bark_srcs.items():
+        if zp in f_names:
+            bim = Image.open(io.BytesIO(zf.read(zp))).convert("RGB")
+            bark_imgs[tk] = bim
+            save_compact_tex(bim, os.path.join(TEX_DIR, tk + ".png"), size=128)
+
+    # Real concentric growth-ring heartwood top texture for 3D stumps!
+    stump_top = Image.new("RGB", (128, 128), (156, 114, 68))
+    std = ImageDraw.Draw(stump_top)
+    cx_s, cy_s = 64, 64
+    for r in range(62, 4, -4):
+        shade = 166 - (r % 12) * 3 if r < 52 else 82
+        col = (max(36, shade), max(24, int(shade * 0.72)), max(14, int(shade * 0.44)))
+        std.ellipse([cx_s - r, cy_s - r, cx_s + r, cy_s + r], fill=col, outline=(max(28, col[0]-28), max(18, col[1]-22), max(10, col[2]-16)))
+    # Radial wood checks/splits
+    for ang_deg in (18, 112, 235, 310):
+        ar = math.radians(ang_deg)
+        std.line([(cx_s, cy_s), (cx_s + int(math.cos(ar)*50), cy_s + int(math.sin(ar)*50))], fill=(58, 36, 20), width=2)
+    stump_top.save(os.path.join(TEX_DIR, "stump_top.png"), optimize=True)
+
+    def build_species_stump(out_name, bark_key, wood_tint=(176, 132, 78), splintered=False):
+        W, H = 72, 54
+        im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        bark = bark_imgs.get(bark_key)
+        if bark is not None:
+            bark_px = bark.resize((W, H), Image.Resampling.BILINEAR)
+        else:
+            bark_px = Image.new("RGB", (W, H), (92, 62, 36))
+        # Draw organic flared root silhouette mask
+        mask = Image.new("L", (W, H), 0)
+        md = ImageDraw.Draw(mask)
+        # Main trunk + flared buttress roots gripping the earth
+        poly = [(4, 52), (10, 44), (16, 36), (19, 17), (53, 17), (56, 36), (62, 44), (68, 52),
+                (54, 53), (46, 48), (36, 53), (26, 48), (18, 53)]
+        if splintered:
+            poly = [(6, 52), (13, 41), (18, 22), (24, 12), (31, 20), (41, 10), (49, 21), (55, 16), (59, 41), (66, 52)]
+        md.polygon(poly, fill=255)
+        # Paste real bark texture through organic mask + shade left/right cylindrical curvature
+        for y in range(H):
+            for x in range(W):
+                if mask.getpixel((x, y)) > 128:
+                    r, g, b = bark_px.getpixel((x, y))
+                    # Cylindrical light shading + dark root shadow at base
+                    nx = (x - W * 0.5) / (W * 0.42)
+                    cyl = max(0.45, min(1.15, 0.92 - nx * 0.35 - (nx * nx) * 0.18))
+                    root_ao = 0.72 + 0.28 * (1.0 - max(0, (y - 38) / 16.0))
+                    f = cyl * root_ao
+                    im.putpixel((x, y), (int(min(255, r * f)), int(min(255, g * f)), int(min(255, b * f)), 255))
+        dr = ImageDraw.Draw(im)
+        if not splintered:
+            # Elliptical freshly sawn heartwood top with concentric growth rings & bark rim!
+            dr.ellipse([18, 11, 54, 23], fill=(64, 42, 24, 255))
+            dr.ellipse([20, 12, 52, 22], fill=wood_tint + (255,))
+            for rr in (12, 8, 4):
+                dr.ellipse([36 - rr, 17 - max(1, rr // 3), 36 + rr, 17 + max(1, rr // 3)],
+                           outline=(max(30, wood_tint[0]-42), max(20, wood_tint[1]-36), max(10, wood_tint[2]-28), 255))
+            # Subtle wood chips & moss speckles at root base
+            for cx_c, cy_c in ((11, 50), (23, 51), (48, 50), (60, 51)):
+                dr.rectangle([cx_c, cy_c, cx_c + 3, cy_c + 1], fill=wood_tint + (255,))
+        im = trim_bottom_alpha(im)
+        save_compact_rgba(im, os.path.join(SPR_DIR, out_name + ".png"), max_dim=80)
+        spr_manifest["sprites"][out_name] = {"w": im.width, "h": im.height, "src": "FISTFUL_BARK_STUMP", "orig": bark_key}
+
+    build_species_stump("tree_stump",      "bark_oak",  (178, 134, 80), splintered=False)
+    build_species_stump("tree_stump_pine", "bark_pine", (196, 152, 96), splintered=False)
+    build_species_stump("tree_stump_dead", "bark_dead", (134, 118, 98), splintered=True)
+
+    # 7. Independent World Loot Satchel, Bear/Hex Trap & Rising Discovery Smoke Puff!
+    sat = Image.new("RGBA", (44, 38), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(sat)
+    sd.ellipse([6, 12, 38, 36], fill=(116, 72, 36, 255), outline=(38, 22, 10, 255))
+    sd.polygon([(15, 13), (22, 4), (29, 13)], fill=(138, 88, 46, 255), outline=(38, 22, 10, 255))
+    sd.rectangle([13, 12, 31, 16], fill=(224, 176, 62, 255), outline=(88, 58, 16, 255)) # Gold cinch cord!
+    sd.ellipse([19, 20, 25, 26], fill=(246, 204, 84, 255))
+    sat = trim_bottom_alpha(sat)
+    save_compact_rgba(sat, os.path.join(SPR_DIR, "loot_satchel.png"), max_dim=48)
+    spr_manifest["sprites"]["loot_satchel"] = {"w": sat.width, "h": sat.height, "src": "WEIRD_WEST_LOOT", "orig": "loot_satchel.png"}
+
+    trap = Image.new("RGBA", (48, 24), (0, 0, 0, 0))
+    td = ImageDraw.Draw(trap)
+    td.ellipse([4, 6, 44, 22], fill=(42, 38, 44, 255), outline=(218, 92, 48, 255))
+    for tx in range(8, 40, 5):
+        td.polygon([(tx, 10), (tx + 2, 4), (tx + 4, 10)], fill=(192, 186, 176, 255))
+    td.ellipse([18, 11, 30, 17], fill=(238, 116, 42, 255))
+    trap = trim_bottom_alpha(trap)
+    save_compact_rgba(trap, os.path.join(SPR_DIR, "hex_trap.png"), max_dim=48)
+    spr_manifest["sprites"]["hex_trap"] = {"w": trap.width, "h": trap.height, "src": "WEIRD_WEST_TRAP", "orig": "hex_trap.png"}
+
+    smoke = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
+    smd = ImageDraw.Draw(smoke)
+    for sx, sy, sr, a in ((24, 30, 14, 115), (18, 22, 12, 95), (30, 20, 11, 90), (24, 14, 10, 75)):
+        smd.ellipse([sx - sr, sy - sr, sx + sr, sy + sr], fill=(208, 198, 186, a))
+    save_compact_rgba(smoke, os.path.join(SPR_DIR, "smoke_puff.png"), max_dim=48)
+    spr_manifest["sprites"]["smoke_puff"] = {"w": 48, "h": 48, "src": "WEIRD_WEST_VFX", "orig": "smoke_puff.png"}
 
 # Keep clean compatibility aliases for any existing renderer keys
 with open(os.path.join(SPR_DIR, "spr_manifest.json"), "w") as f:
@@ -885,6 +1146,24 @@ for pk3_path, lump, out_key, max_sec in SFX_JOBS:
             sfx_ok += 1
 for z in z_cache.values():
     z.close()
+
+# Extract authentic Dog, Crow, Hawk & Rat Attack Audio directly from Fistful nested WADs!
+with zipfile.ZipFile(FIST_FULL_SRC) as zf:
+    if "dogs.wad" in zf.namelist():
+        dl = extract_wad_lumps(zf.read("dogs.wad"))
+        for lump_k, out_k in (("DSDOGSEE", "dog_bark"), ("DSDOGATK", "dog_bite"), ("DSDOGDIE", "dog_die"), ("DSDOGIDL", "dog_idle")):
+            if lump_k in dl and convert_audio_to_ogg(dl[lump_k], os.path.join(SFX_DIR, out_k + ".ogg"), max_sec=2.0):
+                sfx_ok += 1
+    if "Crow.wad" in zf.namelist():
+        cl = extract_wad_lumps(zf.read("Crow.wad"))
+        for lump_k, out_k in (("CRWCAW1", "crow_caw"), ("CRWFLP", "crow_flap")):
+            if lump_k in cl and convert_audio_to_ogg(cl[lump_k], os.path.join(SFX_DIR, out_k + ".ogg"), max_sec=2.0):
+                sfx_ok += 1
+    # Rat bite sound = DSRATACT (NEVER gunshot!), Hawk screech = BMSKLATK, Melee claw = CHICATK/DSDOGATK
+    for lump_k, out_k in (("DSRATACT", "rat_bite"), ("BMSKLATK", "hawk_screech"), ("BMSSDTH", "bird_die")):
+        entry = find_zip_entry(zf, lump_k)
+        if entry and convert_audio_to_ogg(zf.read(entry), os.path.join(SFX_DIR, out_k + ".ogg"), max_sec=2.0):
+            sfx_ok += 1
 
 # Survivalism Real Harvest, Construction & Nature Ambience Sounds
 SURV_SFX = {

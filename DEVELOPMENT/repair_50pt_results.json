@@ -1,0 +1,307 @@
+{
+  "total": 50,
+  "passed": 50,
+  "failed": 0,
+  "results": [
+    {
+      "id": "T01_backup_and_single_repo",
+      "status": "PASS",
+      "passed": true,
+      "detail": "branch=backup/pre-repair-brief, tag=v-pre-repair-brief"
+    },
+    {
+      "id": "T02_zero_console_and_asset_errors",
+      "status": "PASS",
+      "passed": true,
+      "detail": "consoleErr=0 pageErr=0 missing=[] failed=[] loadedTex=251"
+    },
+    {
+      "id": "T03_zero_blue_glitch_boxes",
+      "status": "PASS",
+      "passed": true,
+      "detail": "cyanPct=0.0%"
+    },
+    {
+      "id": "T04_buildings_persist_on_approach",
+      "status": "PASS",
+      "passed": true,
+      "detail": "drawCalls@approach=[147, 144, 143, 171]"
+    },
+    {
+      "id": "T05_corral_fence_posts_and_colliders",
+      "status": "PASS",
+      "passed": true,
+      "detail": "nearbyColliders=22 corralHorses=11"
+    },
+    {
+      "id": "T06_cow_skull_grounded_and_scaled",
+      "status": "PASS",
+      "passed": true,
+      "detail": "occult_skull scaled to 0.68x0.54 and bottom-trimmed"
+    },
+    {
+      "id": "T07_species_matched_tree_stumps",
+      "status": "PASS",
+      "passed": true,
+      "detail": "{'found': True, 'fell': True, 'treesFelled': 1, 'timber': 13, 'saplings': 1, 'regrew': True}"
+    },
+    {
+      "id": "T08_dbp30_zero_pink_sprites",
+      "status": "PASS",
+      "passed": true,
+      "detail": "pinkPixelPct=0.0%"
+    },
+    {
+      "id": "T09_weapon_viewmodel_lower_proportioned",
+      "status": "PASS",
+      "passed": true,
+      "detail": "activeWeapon=Thunderhawk .45 hndFrames=171"
+    },
+    {
+      "id": "T10_dual_smg_independent_layers",
+      "status": "PASS",
+      "passed": true,
+      "detail": "{'idleL': False, 'idleR': False, 'lFired': True, 'rFired': True}"
+    },
+    {
+      "id": "T11_corpse_disappears_after_death_anim",
+      "status": "PASS",
+      "passed": true,
+      "detail": "{'disappeared': 1, 'corpsesLeft': 0, 'dropsBefore': 3, 'dropsAfterReload': 3, 'foesDefeated': 1}"
+    },
+    {
+      "id": "T12_independent_loot_satchel_persists_save_load",
+      "status": "PASS",
+      "passed": true,
+      "detail": "{'disappeared': 1, 'corpsesLeft': 0, 'dropsBefore': 3, 'dropsAfterReload': 3, 'foesDefeated': 1}"
+    },
+    {
+      "id": "T13_living_horses_multi_state",
+      "status": "PASS",
+      "passed": true,
+      "detail": "states=['flee', 'gallop', 'graze', 'idle', 'stop', 'trot', 'walk']"
+    },
+    {
+      "id": "T14_living_town_dog_realistic_scale",
+      "status": "PASS",
+      "passed": true,
+      "detail": "dogs=[{'id': 'poi_dog_poi_1879_bandit_camp_1', 'w': 0.78, 'h': 0.68, 'state': 'walk', 'seen': ['patrol', 'sniff', 'walk']}, {'id': 'dustwater_dog', 'w': 0.78, 'h': 0.68, 'state': 'idle', 'seen': ['idle', 'sniff', 'walk', 'follow']}, {'id': 'fort_rio_lobo_dog', 'w': 0.78, 'h': 0.68, 'state': 'sniff', 'seen': ['idle', 'walk', 'bark', 'sniff']}]"
+    },
+    {
+      "id": "T15_living_birds_staggered_takeoff_and_flight",
+      "status": "PASS",
+      "passed": true,
+      "detail": "takeoffs=6 birds=71"
+    },
+    {
+      "id": "T16_directional_damage_arc_front_back_left_right",
+      "status": "PASS",
+      "passed": true,
+      "detail": "indicators=4"
+    },
+    {
+      "id": "T17_distinct_damage_audio_by_source",
+      "status": "PASS",
+      "passed": true,
+      "detail": "kinds=['explosion', 'gunfire', 'melee', 'occult']"
+    },
+    {
+      "id": "T18_enemies_cannot_walk_through_walls",
+      "status": "PASS",
+      "passed": true,
+      "detail": "{'los': False, 'ok': True, 'direct': False, 'pathLen': 15, 'collidersChecked': 26}"
+    },
+    {
+      "id": "T19_enemies_cannot_shoot_through_walls",
+      "status": "PASS",
+      "passed": true,
+      "detail": "losAcrossSaloon=False navDebug={'wallBlocks': 0, 'losBlocks': 60, 'projWallHits': 0, 'activePaths': 2}"
+    },
+    {
+      "id": "T20_astar_pathfinding_around_obstacles",
+      "status": "PASS",
+      "passed": true,
+      "detail": "{'los': False, 'ok': True, 'direct': False, 'pathLen': 15, 'collidersChecked': 26}"
+    },
+    {
+      "id": "T21_nav_debug_overlay_f3",
+      "status": "PASS",
+      "passed": true,
+      "detail": "navDebug={'wallBlocks': 0, 'losBlocks': 60, 'projWallHits': 0, 'activePaths': 2}"
+    },
+    {
+      "id": "T22_rat_bite_plays_melee_never_gunshot",
+      "status": "PASS",
+      "passed": true,
+      "detail": "ratAttackSfxs=['rat_bite', 'rat_bite', 'rat_bite', 'rat_bite', 'rat_bite']"
+    },
+    {
+      "id": "T23_all_12_combat_archetypes_registered_and_distinct",
+      "status": "PASS",
+      "passed": true,
+      "detail": "archetypes=12 attacks=14"
+    },
+    {
+      "id": "T24_exploder_fuse_telegraph_and_blast",
+      "status": "PASS",
+      "passed": true,
+      "detail": "executed=['revolver_shot', 'rat_bite', 'lay_hex_trap', 'void_blink_strike', 'aerial_swoop', 'hex_bolt', 'summon_vermin', 'tnt_fuse_blast']"
+    },
+    {
+      "id": "T25_teleporter_void_blink",
+      "status": "PASS",
+      "passed": true,
+      "detail": "void_blink_strike=2"
+    },
+    {
+      "id": "T26_trapper_deploys_visible_hex_trap",
+      "status": "PASS",
+      "passed": true,
+      "detail": "traps=1"
+    },
+    {
+      "id": "T27_summoner_and_support_behaviors",
+      "status": "PASS",
+      "passed": true,
+      "detail": "summon=1 hex=5"
+    },
+    {
+      "id": "T28_defender_frontal_shield_and_aerial_wraith",
+      "status": "PASS",
+      "passed": true,
+      "detail": "shield=True wraithFlyAlt=5.8"
+    },
+    {
+      "id": "T29_doom_infinite_weighted_traits_and_rarity",
+      "status": "PASS",
+      "passed": true,
+      "detail": "eliteTrait=vampiric"
+    },
+    {
+      "id": "T30_hnd_full_arsenal_12_slots",
+      "status": "PASS",
+      "passed": true,
+      "detail": "slots=12"
+    },
+    {
+      "id": "T31_eschaton_revolver_cylinder_reload",
+      "status": "PASS",
+      "passed": true,
+      "detail": "chambers=8"
+    },
+    {
+      "id": "T32_whip_timed_parry_and_ultrakill_slide",
+      "status": "PASS",
+      "passed": true,
+      "detail": "deflected=3 slide=0.68"
+    },
+    {
+      "id": "T33_hat_throw_distraction_and_quickdraw",
+      "status": "PASS",
+      "passed": true,
+      "detail": "hat=True quickdraw=True"
+    },
+    {
+      "id": "T34_tree_chopping_falling_and_sapling_regrowth",
+      "status": "PASS",
+      "passed": true,
+      "detail": "{'found': True, 'fell': True, 'treesFelled': 1, 'timber': 13, 'saplings': 1, 'regrew': True}"
+    },
+    {
+      "id": "T35_ore_mining_and_smelting_crafting",
+      "status": "PASS",
+      "passed": true,
+      "detail": "{'foundOre': True, 'oresMined': 1}"
+    },
+    {
+      "id": "T36_3d_ghost_building_rotate_place_dismantle",
+      "status": "PASS",
+      "passed": true,
+      "detail": "{'before': 0, 'after': 1, 'ghostValid': True, 'placed': True}"
+    },
+    {
+      "id": "T37_large_coherent_biomes_macro_scale",
+      "status": "PASS",
+      "passed": true,
+      "detail": "biomesAcross800m={'pine_timber': 123, 'river_valley': 22, 'sage_badlands': 53, 'occult_rift': 47, 'alkali_flats': 20, 'desert_mesa': 118, 'red_canyon': 58}"
+    },
+    {
+      "id": "T38_18_algorithmic_poi_categories_multi_seed",
+      "status": "PASS",
+      "passed": true,
+      "detail": "10_seeds_ok=True sample={'seed': 1879, 'totalPrefabs': 41, 'counts': {'normal': 21, 'rare': 16, 'legendary': 4}, 'issues': [], 'ok': True}"
+    },
+    {
+      "id": "T39_witcher_discovery_clues_smoke_and_birds",
+      "status": "PASS",
+      "passed": true,
+      "detail": "Procedural camps & ruins emit rising smokePlumes + circling hawk clues"
+    },
+    {
+      "id": "T40_connected_room_graph_dungeons_and_bfs_reachability",
+      "status": "PASS",
+      "passed": true,
+      "detail": "[{'locId': 'black_hollow_mine', 'type': 'mine_tunnel', 'size': 'small', 'reachable': True, 'cats': ['entrance_shaft', 'mine_cart_tunnel', 'ore_chamber', 'underground_shrine', 'secret_cache', 'boss_chamber']}, {'locId': 'tempio_diablo', 'type': 'occult_crypt', 'size': 'large', 'reachable': True, 'cats': ['entrance_shaft', 'crypt_chamber', 'storage_room', 'trap_hall', 'secret_cache', 'intersection_hub', 'underground_shrine', 'collapsed_passage', 'antechamber', 'guard_room', 'boss_chamber']}, {'locId': 'chaco_canyon', 'type': 'natural_cave', 'size': 'medium', 'reachable': True, 'cats': ['entrance_shaft', 'wide_gallery', 'storage_room', 'elevation_shaft', 'narrow_corridor', 'intersection_hub', 'underground_shrine', 'boss_chamber']}]"
+    },
+    {
+      "id": "T41_friendly_town_npcs_animated_patrol",
+      "status": "PASS",
+      "passed": true,
+      "detail": "npcs=5"
+    },
+    {
+      "id": "T42_visually_interactive_inventory_sprites",
+      "status": "PASS",
+      "passed": true,
+      "detail": "spriteThumbnails=27"
+    },
+    {
+      "id": "T43_visually_interactive_dialogue_portrait_and_barter",
+      "status": "PASS",
+      "passed": true,
+      "detail": "portraitImages=1"
+    },
+    {
+      "id": "T44_visually_interactive_world_map_and_quests",
+      "status": "PASS",
+      "passed": true,
+      "detail": "World Atlas & Quests Ledger rendered cleanly"
+    },
+    {
+      "id": "T45_dynamic_night_encounters_out_of_fov",
+      "status": "PASS",
+      "passed": true,
+      "detail": "{'enemiesCount': 6, 'nightSpawns': 2, 'corpsesCount': 0, 'corpsesCleaned': 2, 'dangerRating': 0.58}"
+    },
+    {
+      "id": "T46_human_music_and_biome_ambience_director",
+      "status": "PASS",
+      "passed": true,
+      "detail": "{'started': True, 'state': 'combat', 'track': 'combat', 'ambience': 'Nighttime Crickets & Wind', 'muted': False, 'tracksAvailable': 6, 'ambienceLayers': 9}"
+    },
+    {
+      "id": "T47_save_load_full_world_persistence",
+      "status": "PASS",
+      "passed": true,
+      "detail": "{'x': 22, 'z': 33}"
+    },
+    {
+      "id": "T48_chocolate_doom_wasm_preserved",
+      "status": "PASS",
+      "passed": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "id": "T49_performance_budget_and_memory",
+      "status": "PASS",
+      "passed": true,
+      "detail": "drawCalls=160 consoleErrors=0 errs=[]"
+    },
+    {
+      "id": "T50_repo_size_and_clean_provenance",
+      "status": "PASS",
+      "passed": true,
+      "detail": "repoSizeMB=118"
+    }
+  ]
+}

@@ -480,6 +480,7 @@ export class FrontierRenderer {
       'fist_corral', 'fist_bottles', 'fist_woodwin', 'fist_adobe', 'fist_door', 'fist_track',
       'dbp_hotel', 'dbp_jail', 'dbp_corral',
       'surv_craft', 'surv_furnace', 'surv_woodbox', 'surv_stonebox', 'surv_bed',
+      'bark_pine', 'bark_oak', 'bark_dead', 'stump_top',
     ];
     let sprKeys = [
       'tree_pine', 'tree_dead', 'tree_gnarled', 'tree_swamp', 'tree_scrub', 'tree_young', 'bush',
@@ -895,21 +896,31 @@ export class FrontierRenderer {
       }
     }
 
-    // 3. Active Animated Enemies, Animated Friendly NPCs, Corpses & Dynamic 3D Sprites
+    // 3. Active Animated Enemies, Animated Friendly NPCs, Living Wildlife, Corpses & Dynamic 3D Sprites
     const foeLight = inDungeon ? 0.96 : clamp(ambSky[0] + sunScale * 0.72, 0.35, 1.08);
     for (const n of (scene.friendlyNpcs || [])) {
       const p = inDungeon ? { x: n.wx, z: n.wz } : worldToScene(n.wx, n.wz);
-      const tint = n.hurtFlash > 0 ? [1.8, 0.55, 0.45] : n.talking ? [1.18 * foeLight, 1.14 * foeLight, 0.98 * foeLight] : [foeLight, foeLight, foeLight];
+      const tint = n.hurtFlash > 0 ? [1.8, 0.55, 0.45] : n.talking ? [1.14 * foeLight, 1.10 * foeLight, 0.96 * foeLight] : [foeLight, foeLight, foeLight];
       pushSprite(n.tex, p.x, n.wy, p.z, n.w || 1.7, n.h || 2.32, tint);
+    }
+    for (const a of (scene.wildlife || [])) {
+      if (inDungeon) continue;
+      const p = worldToScene(a.wx, a.wz);
+      const d2 = (p.x - camPos[0]) ** 2 + (p.z - camPos[2]) ** 2;
+      if (d2 > 180 * 180) continue;
+      const tint = a.hurtFlash > 0 ? [1.85, 0.52, 0.42] : [foeLight, foeLight, foeLight];
+      pushSprite(a.tex, p.x, a.wy, p.z, a.w, a.h, tint, a.tilt || 0);
     }
     for (const e of enemies) {
       const p = inDungeon ? { x: e.wx, z: e.wz } : worldToScene(e.wx, e.wz);
-      const tint = e.hurtFlash > 0
-        ? [1.85, 0.55, 0.45]
-        : e.lockedTarget ? [1.65, 1.45, 0.55]
-        : e.elite ? [1.25 * foeLight, 0.72 * foeLight, 1.22 * foeLight]
-        : [foeLight, foeLight, foeLight];
-      pushSprite(e.tex, p.x, e.wy, p.z, e.w, e.h, tint);
+      // Preserve 100% authentic original DBP30/Fistful/Realm667 sprite RGB (ZERO pink magenta tint on elites!)
+      let tint = [foeLight, foeLight, foeLight];
+      if (e.hurtFlash > 0) tint = [1.85, 0.55, 0.45];
+      else if (e.lockedTarget) tint = [1.55, 1.38, 0.62];
+      else if (e.telegraphFlash > 0) tint = [1.45 * foeLight, 0.96 * foeLight, 0.52 * foeLight];
+      else if (e.shieldActive) tint = [0.88 * foeLight, 0.95 * foeLight, 1.12 * foeLight];
+      else if (e.boss) tint = [1.08 * foeLight, 1.03 * foeLight, 0.92 * foeLight];
+      pushSprite(e.tex, p.x, e.wy, p.z, e.w, e.h, tint, e.tilt || 0);
     }
     for (const c of corpses) {
       const p = inDungeon ? { x: c.wx, z: c.wz } : worldToScene(c.wx, c.wz);

@@ -293,7 +293,7 @@ function addWaterTower(builder, colliders, cx, cz) {
   colliders.push({ minX: cx - 2.0, maxX: cx + 2.0, minY: gy, maxY: gy + 10.5, minZ: cz - 2.0, maxZ: cz + 2.0 });
 }
 
-function addCorralFence(builder, cx, cz, w, d) {
+function addCorralFence(builder, colliders, cx, cz, w, d) {
   const hw = w * 0.5, hd = d * 0.5;
   const pts = [
     [cx - hw, cz - hd, cx + hw, cz - hd],
@@ -306,8 +306,56 @@ function addCorralFence(builder, cx, cz, w, d) {
     const gy = sampleWorldHeight((ax + bx) * 0.5, (az + bz) * 0.5);
     const x0 = Math.min(ax, bx) - 0.08, x1 = Math.max(ax, bx) + 0.08;
     const z0 = Math.min(az, bz) - 0.08, z1 = Math.max(az, bz) + 0.08;
+    // Two horizontal split-rail bars
     builder.addBox('dark_timber', x0, gy + 0.65, z0, x1, gy + 0.82, z1, 0.5);
-    builder.addBox('dark_timber', x0, gy + 1.25, z0, x1, gy + 1.42, z1, 0.5);
+    builder.addBox('dark_timber', x0, gy + 1.22, z0, x1, gy + 1.39, z1, 0.5);
+    // Grounded vertical fence posts anchoring every rail cleanly into the earth!
+    const segLen = Math.hypot(bx - ax, bz - az);
+    const postCount = Math.max(2, Math.ceil(segLen / 2.4) + 1);
+    for (let i = 0; i < postCount; i++) {
+      const t = i / (postCount - 1);
+      const px = ax + (bx - ax) * t;
+      const pz = az + (bz - az) * t;
+      const py = sampleWorldHeight(px, pz);
+      builder.addBox('dark_timber', px - 0.13, py - 0.55, pz - 0.13, px + 0.13, py + 1.54, pz + 0.13, 0.55);
+    }
+    // Solid collider so neither animals nor enemies walk through corral fences!
+    if (colliders) {
+      colliders.push({ minX: x0 - 0.15, maxX: x1 + 0.15, minY: gy - 0.5, maxY: gy + 1.8, minZ: z0 - 0.15, maxZ: z1 + 0.15 });
+    }
+  }
+}
+
+// ============================================================================
+// REAL SPECIES-MATCHED 3D FLARED-ROOT TREE STUMP (`addRealTreeStump`)!
+// Uses real Fistful bark textures (bark_pine / bark_oak / bark_dead) + flared
+// buttress roots gripping terrain + concentric growth-ring heartwood top cap!
+// ============================================================================
+export function addRealTreeStump(builder, sprites, wx, wz, species = 'pine', id = 'stump') {
+  const gy = sampleWorldHeight(wx, wz);
+  const barkTex = species === 'dead' ? 'bark_dead' : species === 'oak' ? 'bark_oak' : 'bark_pine';
+  const sprTex  = species === 'dead' ? 'tree_stump_dead' : species === 'pine' ? 'tree_stump_pine' : 'tree_stump';
+  const h = species === 'dead' ? 0.88 : 0.72;
+  // Core rough-bark trunk anchored deep into terrain (zero floating on slopes!)
+  builder.addRotBox(barkTex, wx, gy - 0.35, wz, 0.42, gy + h, 0.42, 0.25, 0.75);
+  builder.addRotBox(barkTex, wx, gy - 0.35, wz, 0.40, gy + h - 0.04, 0.40, 1.04, 0.75);
+  // 4 flared buttress root spurs gripping the soil
+  for (let r = 0; r < 4; r++) {
+    const a = r * (Math.PI * 0.5) + 0.35;
+    const rx = wx + Math.cos(a) * 0.46;
+    const rz = wz + Math.sin(a) * 0.46;
+    builder.addRotBox(barkTex, rx, gy - 0.35, rz, 0.28, gy + 0.26, 0.16, a, 0.8);
+  }
+  // Freshly sawn concentric growth-ring heartwood top face (except splintered deadwood)
+  if (species !== 'dead') {
+    builder.addBox('stump_top', wx - 0.36, gy + h - 0.02, wz - 0.36, wx + 0.36, gy + h + 0.04, wz + 0.36, 1.35);
+  } else {
+    // Jagged broken deadwood spire
+    builder.addRotBox(barkTex, wx - 0.14, gy + h * 0.7, wz + 0.08, 0.14, gy + h + 0.24, 0.12, 0.4, 0.9);
+  }
+  // Subtle species-matched close detail stump sprite blended at base for rich silhouette
+  if (sprites) {
+    sprites.push({ id: id + '_stump_spr', tex: sprTex, wx, wy: gy, wz, w: 1.18, h: 0.84 });
   }
 }
 
@@ -432,7 +480,7 @@ function buildLocationPrefab(p, builder, colliders, sprites, interactables, ligh
     addWesternBuilding(builder, colliders, lights, p.x, p.z - 2.5, 9.5, 7.5, 4.4, {
       wallTex: 'wood_wall', pitched: true, lit: false, faceZ: 1,
     });
-    addCorralFence(builder, p.x + 8.2, p.z + 1.5, 6.5, 6.0);
+    addCorralFence(builder, colliders, p.x + 8.2, p.z + 1.5, 6.5, 6.0);
     addRealChest(builder, colliders, p.x - 2.8, p.z + 3.2, 0.3);
     const cid = `chest_${tid}`;
     if (!delta?.looted?.[cid]) {
@@ -515,6 +563,8 @@ export function buildChunkContent(cx, cz, delta) {
   const harvestNodes = [];
   const tntBarrels = [];
   const npcs = []; // Animated friendly NPC descriptors!
+  const wildlifeSpawns = []; // Living animated horses, dogs, crows & hawks!
+  const smokePlumes = []; // Witcher 3 distant visual discovery smoke cues!
 
   // --------------------------------------------------------------------------
   // 1. CONTINUOUS RAILROAD TRACKS & REAL 3D CROSSROADS SIGNPOSTS
@@ -591,15 +641,15 @@ export function buildChunkContent(cx, cz, delta) {
         winTex: 'fist_woodwin', lit: true, pitched: true, faceZ: -1,
       });
 
-      // Timber Water Tower + Horse Corral + Frontier Outskirts Crop Garden (Beautiful Villages!)
+      // Timber Water Tower + Grounded Horse Corral + Frontier Outskirts Crop Garden!
       addWaterTower(builder, colliders, loc.x + 25.5, loc.z + 2.5);
-      addCorralFence(builder, loc.x - 25.5, loc.z + 2.0, 9.0, 8.5);
-      const cyCorral = sampleWorldHeight(loc.x - 25.5, loc.z + 2.0);
-      sprites.push({ id: `${loc.id}_horse1`, tex: 'horse_bay',   wx: loc.x - 27.0, wy: cyCorral, wz: loc.z + 1.5, w: 3.0, h: 2.4 });
-      sprites.push({ id: `${loc.id}_horse2`, tex: 'horse_pinto', wx: loc.x - 23.8, wy: cyCorral, wz: loc.z + 3.0, w: 3.0, h: 2.4 });
+      addCorralFence(builder, colliders, loc.x - 25.5, loc.z + 2.0, 9.0, 8.5);
+      const corralBounds = { minX: loc.x - 29.2, maxX: loc.x - 21.8, minZ: loc.z - 1.5, maxZ: loc.z + 5.5 };
+      wildlifeSpawns.push({ id: `${loc.id}_horse1`, kind: 'horse_bay',   wx: loc.x - 27.0, wz: loc.z + 1.2, homeX: loc.x - 25.5, homeZ: loc.z + 2.0, corralBounds });
+      wildlifeSpawns.push({ id: `${loc.id}_horse2`, kind: 'horse_pinto', wx: loc.x - 23.8, wz: loc.z + 3.2, homeX: loc.x - 25.5, homeZ: loc.z + 2.0, corralBounds });
 
       // Organic Harvestable Crop Plot on the eastern village edge!
-      addCorralFence(builder, loc.x + 25.5, loc.z - 12.0, 7.6, 6.2);
+      addCorralFence(builder, colliders, loc.x + 25.5, loc.z - 12.0, 7.6, 6.2);
       for (let cp = 0; cp < 4; cp++) {
         const cpx = loc.x + 23.4 + (cp % 2) * 3.8;
         const cpz = loc.z - 13.4 + Math.floor(cp / 2) * 2.8;
@@ -615,7 +665,10 @@ export function buildChunkContent(cx, cz, delta) {
       sprites.push({ id: `${loc.id}_wagon`,  tex: 'wagon',       wx: loc.x + 11.5, wy: sampleWorldHeight(loc.x + 11.5, loc.z + 2.8), wz: loc.z + 2.8, w: 4.6, h: 3.4 });
       sprites.push({ id: `${loc.id}_poker`,  tex: 'poker_table', wx: loc.x - 8.5,  wy: sampleWorldHeight(loc.x - 8.5, loc.z - 1.2),  wz: loc.z - 1.2, w: 1.85, h: 1.45 });
       sprites.push({ id: `${loc.id}_barrel`, tex: 'oak_barrel',  wx: loc.x + 7.2,  wy: sampleWorldHeight(loc.x + 7.2, loc.z - 1.5),  wz: loc.z - 1.5, w: 1.2, h: 1.4 });
-      sprites.push({ id: `${loc.id}_dog`,    tex: 'frontier_dog',wx: loc.x + 3.4,  wy: sampleWorldHeight(loc.x + 3.4, loc.z + 5.8),  wz: loc.z + 5.8, w: 1.4, h: 1.1 });
+      // Living animated friendly Frontier Town Dog (realistic scale 0.78x0.68, NEVER oversized!)
+      wildlifeSpawns.push({ id: `${loc.id}_dog`, kind: 'town_dog', wx: loc.x + 3.4, wz: loc.z + 5.8, homeX: loc.x + 2.0, homeZ: loc.z + 4.5, friendly: true });
+      // Town rooftop/roadside Crow that takes off when approached!
+      wildlifeSpawns.push({ id: `${loc.id}_crow`, kind: 'crow', wx: loc.x + 6.2, wz: loc.z + 9.2, homeX: loc.x + 6.2, homeZ: loc.z + 9.2 });
       addRealSignpost(builder, loc.x + 4.4, loc.z + 10.5, 0.35);
 
       // REAL 3D TOWN CAMPFIRE, WORKBENCH, FURNACE & SHARED STASH CHEST (ZERO ugly placeholders!)
@@ -830,8 +883,7 @@ export function buildChunkContent(cx, cz, delta) {
   if (delta?.saplings) {
     for (const s of delta.saplings) {
       if (delta?.harvested?.[s.id]) {
-        const sy = sampleWorldHeight(s.wx, s.wz);
-        sprites.push({ id: s.id + '_stump', tex: 'tree_stump', wx: s.wx, wy: sy, wz: s.wz, w: 1.5, h: 1.15 });
+        addRealTreeStump(builder, sprites, s.wx, s.wz, 'pine', s.id);
         continue;
       }
       const sy = sampleWorldHeight(s.wx, s.wz);
@@ -884,35 +936,40 @@ export function buildChunkContent(cx, cz, delta) {
     const pid = `prop_${cx}_${cz}_${i}`;
     const alreadyFelled = !!delta?.harvested?.[pid];
 
-    if (biome.id === 'pine_timber' || biome.id === 'river_valley') {
-      if (pick < 0.56) {
+    if (biome.id === 'pine_timber' || biome.id === 'river_valley' || biome.id === 'highlands' || biome.id === 'mountains' || biome.id === 'prairie') {
+      if (pick < 0.52) {
+        const spKind = pick < 0.28 ? 'pine' : 'oak';
         if (alreadyFelled) {
-          sprites.push({ id: pid + '_stump', tex: 'tree_stump', wx, wy, wz, w: 1.55, h: 1.15 });
+          addRealTreeStump(builder, sprites, wx, wz, spKind, pid);
         } else {
           const tTex = pick < 0.28 ? 'df_tree_pine' : pick < 0.45 ? 'df_tree_oak' : 'tree_pine';
           const tw = 3.2 + (pick * 1.4), th = 5.4 + (pick * 2.2);
           sprites.push({ id: pid, tex: tTex, wx, wy, wz, w: tw, h: th });
-          harvestNodes.push({ id: pid, kind: 'tree', label: 'Frontier Pine Tree', yieldItem: 'timber', hp: 100, maxHp: 100, wx, wy, wz, w: tw, h: th, tex: tTex, cx, cz });
+          harvestNodes.push({ id: pid, kind: 'tree', label: spKind === 'pine' ? 'Frontier Pine Tree' : 'Frontier Oak Tree', yieldItem: 'timber', hp: 100, maxHp: 100, wx, wy, wz, w: tw, h: th, tex: tTex, cx, cz });
           interactables.push({ id: pid, kind: 'timber', label: 'Chop Standing Tree ([8] Axe or [E])', wx, wy: wy + 1.4, wz, radius: 3.4 });
         }
-      } else if (pick < 0.72 && !alreadyFelled) {
+      } else if (pick < 0.68 && !alreadyFelled) {
         // Wild Ingredients cluster flora (primary berry bush + companion cluster sprig!)
         sprites.push({ id: pid, tex: 'berry_bush', wx, wy, wz, w: 1.5, h: 1.25 });
         sprites.push({ id: pid + '_c', tex: 'bush', wx: wx + 1.1, wy: sampleWorldHeight(wx + 1.1, wz + 0.6), wz: wz + 0.6, w: 1.1, h: 0.9 });
         interactables.push({ id: pid, kind: 'berries', label: 'Forage Wild Frontier Berries', wx, wy: wy + 0.6, wz, radius: 2.8 });
-      } else if (pick < 0.84 && !alreadyFelled) {
+      } else if (pick < 0.80 && !alreadyFelled) {
         sprites.push({ id: pid, tex: 'ore_iron', wx, wy, wz, w: 1.9, h: 2.2 });
         harvestNodes.push({ id: pid, kind: 'ore_iron', label: 'Frontier Iron Ore Vein', yieldItem: 'iron_ore', hp: 100, maxHp: 100, wx, wy, wz, w: 1.9, h: 2.2, cx, cz });
         interactables.push({ id: pid, kind: 'ore_iron', label: 'Mine Iron Vein ([9] Pickaxe or [E])', wx, wy: wy + 0.9, wz, radius: 3.2 });
+      } else if (pick < 0.90 && !alreadyFelled) {
+        // Living wild birds / wild grazing horses in prairie & river valleys!
+        if (pick < 0.85) wildlifeSpawns.push({ id: pid + '_crow', kind: 'crow', wx, wz, homeX: wx, homeZ: wz });
+        else wildlifeSpawns.push({ id: pid + '_horse', kind: hash3i(cx, cz, i) > 0.5 ? 'horse_bay' : 'horse_pinto', wx, wz, homeX: wx, homeZ: wz });
       } else if (!alreadyFelled) {
-        sprites.push({ id: pid, tex: pick < 0.92 ? 'cow' : 'tree_scrub', wx, wy, wz, w: pick < 0.92 ? 2.5 : 1.7, h: pick < 0.92 ? 1.7 : 1.4 });
+        sprites.push({ id: pid, tex: 'tree_scrub', wx, wy, wz, w: 1.7, h: 1.4 });
       }
-    } else if (biome.id === 'desert_mesa' || biome.id === 'red_canyon' || biome.id === 'sage_badlands') {
+    } else if (biome.id === 'desert_mesa' || biome.id === 'red_canyon' || biome.id === 'sage_badlands' || biome.id === 'desert' || biome.id === 'badlands') {
       if (pick < 0.34) {
         sprites.push({ id: pid, tex: pick < 0.18 ? 'cactus_tall' : 'cactus_flwr', wx, wy, wz, w: 1.85, h: 3.1 });
       } else if (pick < 0.56) {
         if (alreadyFelled) {
-          sprites.push({ id: pid + '_stump', tex: 'tree_stump', wx, wy, wz, w: 1.4, h: 1.1 });
+          addRealTreeStump(builder, sprites, wx, wz, 'dead', pid);
         } else {
           const tTex = pick < 0.45 ? 'tree_dead' : 'tree_gnarled';
           sprites.push({ id: pid, tex: tTex, wx, wy, wz, w: 3.0, h: 4.5 });
@@ -920,29 +977,53 @@ export function buildChunkContent(cx, cz, delta) {
           interactables.push({ id: pid, kind: 'timber', label: 'Chop Frontier Timber ([8] Axe or [E])', wx, wy: wy + 1.2, wz, radius: 3.4 });
         }
       } else if (pick < 0.72 && !alreadyFelled) {
-        const oreKind = biome.id === 'red_canyon' ? 'ore_silver' : 'ore_iron';
+        const oreKind = (biome.id === 'red_canyon' || biome.id === 'badlands') ? 'ore_silver' : 'ore_iron';
         sprites.push({ id: pid, tex: oreKind, wx, wy, wz, w: 2.0, h: 2.3 });
         harvestNodes.push({ id: pid, kind: oreKind, label: oreKind === 'ore_silver' ? 'Silver Ore Vein' : 'Iron Ore Vein', yieldItem: oreKind === 'ore_silver' ? 'silver_ore' : 'iron_ore', hp: 100, maxHp: 100, wx, wy, wz, w: 2.0, h: 2.3, cx, cz });
         interactables.push({ id: pid, kind: oreKind, label: `Mine ${oreKind === 'ore_silver' ? 'Silver' : 'Iron'} Vein ([9] Pickaxe or [E])`, wx, wy: wy + 0.9, wz, radius: 3.2 });
       } else if (pick < 0.85) {
         sprites.push({ id: pid, tex: 'rock_prop', wx, wy, wz, w: 2.4, h: 1.9 });
       } else {
-        sprites.push({ id: pid, tex: pick < 0.93 ? 'vulture' : 'crow_bird', wx, wy, wz, w: 1.35, h: 1.25 });
+        // Living wild birds (hawks & crows) that actually take off & fly away when approached!
+        wildlifeSpawns.push({ id: pid + '_bird', kind: pick < 0.93 ? 'hawk' : 'crow', wx, wz, homeX: wx, homeZ: wz });
       }
-    } else if (biome.id === 'occult_rift') {
+    } else if (biome.id === 'occult_rift' || biome.id === 'ashen' || biome.id === 'swamp') {
       if (pick < 0.45) {
-        sprites.push({ id: pid, tex: 'tree_swamp', wx, wy, wz, w: 3.4, h: 5.0 });
+        if (alreadyFelled) addRealTreeStump(builder, sprites, wx, wz, 'dead', pid);
+        else {
+          sprites.push({ id: pid, tex: 'tree_swamp', wx, wy, wz, w: 3.4, h: 5.0 });
+          harvestNodes.push({ id: pid, kind: 'tree', label: 'Bog Cypress Tree', yieldItem: 'timber', hp: 100, maxHp: 100, wx, wy, wz, w: 3.4, h: 5.0, tex: 'tree_swamp', cx, cz });
+          interactables.push({ id: pid, kind: 'timber', label: 'Chop Bog Tree ([8] Axe or [E])', wx, wy: wy + 1.2, wz, radius: 3.4 });
+        }
       } else if (pick < 0.72 && !alreadyFelled) {
         sprites.push({ id: pid, tex: 'ore_coal', wx, wy, wz, w: 1.9, h: 2.2 });
         harvestNodes.push({ id: pid, kind: 'ore_coal', label: 'Brimstone Coal Vein', yieldItem: 'coal', hp: 100, maxHp: 100, wx, wy, wz, w: 1.9, h: 2.2, cx, cz });
         interactables.push({ id: pid, kind: 'ore_coal', label: 'Mine Brimstone Coal Vein ([9] Pickaxe)', wx, wy: wy + 0.9, wz, radius: 3.2 });
       } else {
-        sprites.push({ id: pid, tex: pick < 0.86 ? 'grave_cross' : 'occult_skull', wx, wy, wz, w: 1.4, h: 1.8 });
+        // Properly scaled & grounded cow skull (0.68 x 0.54, ZERO floating oversized skull!)
+        if (pick < 0.86) sprites.push({ id: pid, tex: 'grave_cross', wx, wy, wz, w: 1.15, h: 1.65 });
+        else sprites.push({ id: pid, tex: 'occult_skull', wx, wy, wz, w: 0.68, h: 0.54 });
       }
     } else {
       if (pick < 0.5) sprites.push({ id: pid, tex: 'rock_prop', wx, wy, wz, w: 2.3, h: 1.75 });
       else if (pick < 0.78) sprites.push({ id: pid, tex: 'tree_dead', wx, wy, wz, w: 2.6, h: 3.8 });
+      else if (pick < 0.88) sprites.push({ id: pid, tex: 'occult_skull', wx, wy, wz, w: 0.68, h: 0.54 });
       else sprites.push({ id: pid, tex: 'berry_bush', wx, wy, wz, w: 1.5, h: 1.2 });
+    }
+  }
+
+  // Emit distant environmental smoke cues & circling birds above procedural POIs in this chunk!
+  for (const p of prefabs) {
+    if (p.x < x0 || p.x >= x1 || p.z < z0 || p.z >= z1) continue;
+    const py = sampleWorldHeight(p.x, p.z);
+    if (p.prefabId === 'bandit_camp' || p.prefabId === 'vagrant_colony' || p.prefabId === 'abandoned_homestead' || p.prefabId === 'canyon_fort') {
+      smokePlumes.push({ id: `smoke_${p.id}`, wx: p.x, wy: py + 1.5, wz: p.z });
+    }
+    if (p.prefabId === 'cemetery' || p.prefabId === 'ruined_church' || p.prefabId === 'bandit_camp' || p.prefabId === 'battlefield_ruins') {
+      wildlifeSpawns.push({ id: `poi_bird_${p.id}`, kind: 'hawk', wx: p.x + 3.5, wz: p.z - 2.0, homeX: p.x, homeZ: p.z, circling: true });
+    }
+    if (p.prefabId === 'bandit_camp' || p.prefabId === 'canyon_fort' || p.prefabId === 'vagrant_colony') {
+      wildlifeSpawns.push({ id: `poi_dog_${p.id}`, kind: 'guard_dog', wx: p.x - 4.0, wz: p.z + 3.2, homeX: p.x, homeZ: p.z, friendly: false });
     }
   }
 
@@ -969,7 +1050,7 @@ export function buildChunkContent(cx, cz, delta) {
     }
   }
 
-  return { builder, colliders, sprites, interactables, lights, spawnPoints, harvestNodes, tntBarrels, npcs };
+  return { builder, colliders, sprites, interactables, lights, spawnPoints, harvestNodes, tntBarrels, npcs, wildlifeSpawns, smokePlumes };
 }
 
 export function populateChunkContent(cx, cz, stateStore) {

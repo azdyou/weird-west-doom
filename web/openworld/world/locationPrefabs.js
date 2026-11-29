@@ -20,62 +20,98 @@ export const LOCATION_TIERS = {
   legendary: { label: 'LEGENDARY', color: '#f5b041', lootBonus: 2,  foeBonus: 1.55, eliteChance: 0.85 },
 };
 
-// Reusable Modular Location Prefab Library (DFU-LocationLoader pattern!)
+// Reusable 18-Category Algorithmic Location Prefab Library (Section 11!)
+// Every category specifies biome rules, road/settlement spacing, rarity, faction & discovery clues!
 export const LOCATION_PREFABS = {
   bandit_camp: {
     id: 'bandit_camp', name: 'Outlaw Campfire Hold', tier: 'normal', radius: 13, minSpacing: 52,
-    biomes: ['desert_mesa', 'sage_badlands', 'red_canyon'], roadsidePref: true,
-    hasSmoke: true, dungeonType: null,
+    biomes: ['desert_mesa', 'sage_badlands', 'red_canyon'], roadsidePref: true, faction: 'syndicate',
+    hasSmoke: true, hasBirds: true, dungeonType: null,
+  },
+  crashed_wagon: {
+    id: 'crashed_wagon', name: 'Overturned Stagecoach', tier: 'normal', radius: 10, minSpacing: 54,
+    biomes: ['desert_mesa', 'sage_badlands', 'red_canyon', 'river_valley'], roadsidePref: true, faction: 'neutral',
+    hasSmoke: true, hasBirds: true, dungeonType: null,
   },
   watchtower: {
     id: 'watchtower', name: 'Frontier Watchtower', tier: 'normal', radius: 11, minSpacing: 65,
-    biomes: ['desert_mesa', 'red_canyon', 'pine_timber', 'sage_badlands'], roadsidePref: true,
-    hasSmoke: false, dungeonType: null,
+    biomes: ['desert_mesa', 'red_canyon', 'pine_timber', 'sage_badlands'], roadsidePref: true, faction: 'marshals',
+    hasSmoke: false, hasBirds: false, dungeonType: null,
   },
   abandoned_ranch: {
     id: 'abandoned_ranch', name: 'Abandoned Homestead', tier: 'normal', radius: 15, minSpacing: 68,
-    biomes: ['desert_mesa', 'sage_badlands', 'river_valley'], roadsidePref: true,
-    hasSmoke: false, dungeonType: null,
+    biomes: ['desert_mesa', 'sage_badlands', 'river_valley', 'pine_timber'], roadsidePref: true, faction: 'neutral',
+    hasSmoke: false, hasBirds: true, dungeonType: null,
+  },
+  hunter_shack: {
+    id: 'hunter_shack', name: 'Trapper Cabin', tier: 'normal', radius: 11, minSpacing: 62,
+    biomes: ['pine_timber', 'river_valley', 'sage_badlands'], roadsidePref: false, faction: 'neutral',
+    hasSmoke: true, hasBirds: false, dungeonType: null,
   },
   roadside_shrine: {
     id: 'roadside_shrine', name: 'Weathered Frontier Shrine', tier: 'normal', radius: 9, minSpacing: 60,
-    biomes: ['desert_mesa', 'red_canyon', 'alkali_flats', 'occult_rift'], roadsidePref: true,
-    hasSmoke: false, dungeonType: null,
+    biomes: ['desert_mesa', 'red_canyon', 'alkali_flats', 'occult_rift'], roadsidePref: true, faction: 'cult',
+    hasSmoke: false, hasBirds: false, dungeonType: null,
+  },
+  crossroads_gallows: {
+    id: 'crossroads_gallows', name: 'Crossroads Hanging Tree', tier: 'normal', radius: 10, minSpacing: 64,
+    biomes: ['desert_mesa', 'sage_badlands', 'alkali_flats'], roadsidePref: true, faction: 'syndicate',
+    hasSmoke: false, hasBirds: true, dungeonType: null,
+  },
+  prospector_claim: {
+    id: 'prospector_claim', name: 'Prospector Sluice Claim', tier: 'normal', radius: 12, minSpacing: 64,
+    biomes: ['red_canyon', 'river_valley', 'pine_timber'], roadsidePref: false, faction: 'miners',
+    hasSmoke: true, hasBirds: false, dungeonType: null,
+  },
+  smuggler_stash: {
+    id: 'smuggler_stash', name: 'Hidden Smuggler Cache', tier: 'rare', radius: 10, minSpacing: 70,
+    biomes: ['red_canyon', 'sage_badlands', 'pine_timber', 'river_valley'], roadsidePref: false, faction: 'syndicate',
+    hasSmoke: false, hasBirds: false, dungeonType: null,
+  },
+  battlefield_ruins: {
+    id: 'battlefield_ruins', name: 'Skirmish Trench & Ruins', tier: 'rare', radius: 14, minSpacing: 74,
+    biomes: ['desert_mesa', 'alkali_flats', 'red_canyon'], roadsidePref: false, faction: 'neutral',
+    hasSmoke: true, hasBirds: true, dungeonType: null,
   },
   frontier_cemetery: {
     id: 'frontier_cemetery', name: 'Forgotten Boot Hill', tier: 'rare', radius: 14, minSpacing: 75,
-    biomes: ['sage_badlands', 'alkali_flats', 'occult_rift', 'pine_timber'], roadsidePref: false,
-    hasSmoke: false, dungeonType: 'supernatural_sanctum',
+    biomes: ['sage_badlands', 'alkali_flats', 'occult_rift', 'pine_timber'], roadsidePref: false, faction: 'cult',
+    hasSmoke: false, hasBirds: true, dungeonType: 'supernatural_sanctum',
   },
   ruined_chapel: {
     id: 'ruined_chapel', name: 'Burned Adobe Mission', tier: 'rare', radius: 16, minSpacing: 85,
-    biomes: ['desert_mesa', 'red_canyon', 'occult_rift'], roadsidePref: false,
-    hasSmoke: true, dungeonType: 'occult_crypt',
+    biomes: ['desert_mesa', 'red_canyon', 'occult_rift'], roadsidePref: false, faction: 'cult',
+    hasSmoke: true, hasBirds: true, dungeonType: 'occult_crypt',
   },
   mine_headframe: {
     id: 'mine_headframe', name: 'Prospector Shaft & Headframe', tier: 'rare', radius: 16, minSpacing: 85,
-    biomes: ['red_canyon', 'pine_timber', 'sage_badlands'], roadsidePref: false,
-    hasSmoke: false, dungeonType: 'mine_tunnel',
+    biomes: ['red_canyon', 'pine_timber', 'sage_badlands'], roadsidePref: false, faction: 'miners',
+    hasSmoke: false, hasBirds: false, dungeonType: 'mine_tunnel',
   },
   smuggler_cave: {
     id: 'smuggler_cave', name: 'Redrock Smuggler Cavern', tier: 'rare', radius: 15, minSpacing: 82,
-    biomes: ['red_canyon', 'pine_timber', 'river_valley'], roadsidePref: false,
-    hasSmoke: true, dungeonType: 'natural_cave',
+    biomes: ['red_canyon', 'pine_timber', 'river_valley'], roadsidePref: false, faction: 'syndicate',
+    hasSmoke: true, hasBirds: false, dungeonType: 'natural_cave',
+  },
+  ritual_circle: {
+    id: 'ritual_circle', name: 'Hollow Sun Ritual Ring', tier: 'rare', radius: 13, minSpacing: 78,
+    biomes: ['occult_rift', 'alkali_flats', 'pine_timber'], roadsidePref: false, faction: 'cult',
+    hasSmoke: true, hasBirds: true, dungeonType: 'supernatural_sanctum',
   },
   vagrant_colony: {
     id: 'vagrant_colony', name: 'Vagrant Outlaw Colony', tier: 'rare', radius: 17, minSpacing: 92,
-    biomes: ['sage_badlands', 'desert_mesa', 'pine_timber', 'occult_rift'], roadsidePref: false,
-    hasSmoke: true, isColony: true, dungeonType: null,
+    biomes: ['sage_badlands', 'desert_mesa', 'pine_timber', 'occult_rift'], roadsidePref: false, faction: 'syndicate',
+    hasSmoke: true, hasBirds: true, isColony: true, dungeonType: null,
   },
   canyon_fort: {
     id: 'canyon_fort', name: 'Redrock Syndicate Bastion', tier: 'legendary', radius: 20, minSpacing: 115,
-    biomes: ['red_canyon', 'desert_mesa', 'sage_badlands'], roadsidePref: false,
-    hasSmoke: true, dungeonType: 'fort_basement',
+    biomes: ['red_canyon', 'desert_mesa', 'sage_badlands'], roadsidePref: false, faction: 'syndicate',
+    hasSmoke: true, hasBirds: true, dungeonType: 'fort_basement',
   },
   supernatural_monolith: {
     id: 'supernatural_monolith', name: 'Eschaton Relic Circle', tier: 'legendary', radius: 16, minSpacing: 120,
-    biomes: ['occult_rift', 'alkali_flats', 'red_canyon'], roadsidePref: false,
-    hasSmoke: false, dungeonType: 'ancient_ruins',
+    biomes: ['occult_rift', 'alkali_flats', 'red_canyon'], roadsidePref: false, faction: 'cult',
+    hasSmoke: false, hasBirds: true, dungeonType: 'ancient_ruins',
   },
 };
 
@@ -103,17 +139,24 @@ export function getWorldPrefabInstances(seed = getWorldSeed()) {
   const instances = [];
   const prefabKeys = Object.keys(LOCATION_PREFABS);
 
-  // Target mix: ~16 Normal, ~10 Rare, ~4 Legendary wilderness POIs across the 880x880m frontier
+  // Target mix: ~22 Normal, ~15 Rare, ~4 Legendary across ALL 18 algorithmic POI categories!
   const plan = [
-    ...Array(5).fill('bandit_camp'),
-    ...Array(4).fill('watchtower'),
-    ...Array(4).fill('abandoned_ranch'),
-    ...Array(3).fill('roadside_shrine'),
+    ...Array(4).fill('bandit_camp'),
+    ...Array(3).fill('crashed_wagon'),
+    ...Array(3).fill('watchtower'),
+    ...Array(3).fill('abandoned_ranch'),
+    ...Array(2).fill('hunter_shack'),
+    ...Array(2).fill('roadside_shrine'),
+    ...Array(2).fill('crossroads_gallows'),
+    ...Array(2).fill('prospector_claim'),
+    ...Array(2).fill('smuggler_stash'),
+    ...Array(2).fill('battlefield_ruins'),
     ...Array(2).fill('mine_headframe'),
     ...Array(2).fill('smuggler_cave'),
     ...Array(2).fill('ruined_chapel'),
     ...Array(2).fill('frontier_cemetery'),
-    ...Array(3).fill('vagrant_colony'),
+    ...Array(2).fill('ritual_circle'),
+    ...Array(2).fill('vagrant_colony'),
     ...Array(2).fill('canyon_fort'),
     ...Array(2).fill('supernatural_monolith'),
   ];

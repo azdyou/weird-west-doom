@@ -34,6 +34,9 @@ import { WorldStateStore } from './world/worldStateStore.js';
 import { ChunkStreamer } from './world/chunkStreamer.js';
 import { DungeonExpedition } from './world/dungeonGenerator.js';
 import { DoomInfiniteDirector, rollRarityTier } from './gameplay/doomInfiniteDirector.js';
+import { WildlifeDirector } from './gameplay/wildlifeDirector.js';
+import { segmentHitsSolidWall, findPathAStar, hasLineOfSight } from './gameplay/navPathfinder.js';
+import { ATTACK_DEFS, ARCHETYPE_DEFS } from './gameplay/enemyBehaviors.js';
 import { UnifiedInventory, ITEM_DEFS } from './gameplay/unifiedInventory.js';
 import { HndWeaponController, UNIFIED_WEAPONS } from './gameplay/hndWeapons.js';
 import { RpgWorldSimulation, CRAFTING_RECIPES, BUILD_STRUCTURES } from './gameplay/rpgSystems.js';
@@ -53,6 +56,8 @@ class UnifiedWeirdWestGame {
     this.stateStore = new WorldStateStore();
     this.streamer = new ChunkStreamer(this.renderer, this.stateStore);
     this.director = new DoomInfiniteDirector();
+    this.wildlife = new WildlifeDirector();
+    this.showNavDebug = false;
     this.inventory = new UnifiedInventory();
     this.weapons = new HndWeaponController();
     this.rpg = new RpgWorldSimulation();
@@ -213,6 +218,12 @@ class UnifiedWeirdWestGame {
       if (code === 'KeyN') {
         this.musicDirector.musicMuted = !this.musicDirector.musicMuted;
         this.hud.toast(this.musicDirector.musicMuted ? 'Music & Foley Muted [N]' : 'Music & Frontier Foley ON [N]');
+        return;
+      }
+      if (code === 'F3') {
+        e.preventDefault();
+        this.showNavDebug = !this.showNavDebug;
+        this.hud.toast(this.showNavDebug ? 'Nav & Collider Debug Overlay ON [F3]' : 'Nav & Collider Debug Overlay OFF [F3]');
         return;
       }
       if (this.hud.isModalOpen()) return;
@@ -472,6 +483,7 @@ class UnifiedWeirdWestGame {
     if (this.weapons.basilissaTimer > 0) dmg = Math.round(dmg * 1.6);
     if (mod.id === 'brimstone_choke') dmg += 12;
     this.director.addNoise(36); // Gunshots alert nearby wilderness & nighttime stalkers!
+    if (!this.inDungeon) this.wildlife.notifyLoudNoise(this.player.pos.x, this.player.pos.z, 44, this.audio);
     this._fireHitscan(eye, dir, dmg, res.pellets || 1, 75, res.spread || 0.015, res.ammoType === 'silver');
     this.rpg.skills.guns = Math.min(100, this.rpg.skills.guns + 0.15);
   }
@@ -488,7 +500,8 @@ class UnifiedWeirdWestGame {
       const hitBarrel = this._raycastTntBarrel(eye, rx, ry, rz, maxRange);
       if (hitBarrel) { this._detonateBarrel(hitBarrel); continue; }
 
-      // Raycast active enemies
+      // Raycast active enemies (blocked cleanly by solid building walls!)
+      const wallCols = this.inDungeon ? this.dungeon.colliders : this.streamer.getNearbyColliders(eye.x, eye.z, 40);
       let bestIdx = -1, bestT = maxRange;
       for (let i = 0; i < this.director.enemies.length; i++) {
         const e = this.director.enemies[i];
@@ -498,6 +511,7 @@ class UnifiedWeirdWestGame {
         const perpX = ex - rx * proj, perpY = ey - ry * proj, perpZ = ez - rz * proj;
         const hitR = Math.max(0.72, e.w * 0.48);
         if (Math.hypot(perpX, perpZ) <= hitR && Math.abs(perpY) <= e.h * 0.58) {
+          if (segmentHitsSolidWall(eye.x, eye.y, eye.z, e.wx, e.wy + e.h * 0.5, e.wz, wallCols)) continue;
           bestT = proj;
           bestIdx = i;
         }
@@ -516,18 +530,28 @@ class UnifiedWeirdWestGame {
     if (e.occult && (isSilver || mod.id === 'silver_barrel')) mult *= 1.45;
     if (e.occult && this.director.hasArtifact('preacher_rosary')) mult *= 1.35;
     if (this.player.crouching && !e.alerted) mult *= 1.75; // Blood West Stealth Ambush Crit!
+    // Shield Defender reduces frontal non-silver firearm hits unless staggered/flanked!
+    if (e.shieldActive && !isSilver && !e.windup) {
+      mult *= 0.48;
+      this.audio.playAttackSfx('shield_clang', 0.45);
+    }
 
     const finalDmg = Math.max(1, Math.round(baseDmg * mult));
     e.hp -= finalDmg;
     e.hurtFlash = 1.0;
     e.alerted = true;
+    // Shooting an exploder during its fuse stagger-interrupts if dealt heavy damage!
+    if (e.windup?.def?.kind === 'explode' && finalDmg >= 28) {
+      e.windup = null;
+      e.telegraphFlash = 0;
+    }
     this.director.hitMarker = 1.0;
     this.hud.spawnImpactParticles('blood', 7);
     this.audio.playReal('hnd_bullet_hit', 0.52);
 
     if (e.hp <= 0) {
-      const res = this.director.killEnemy(idx, this.stateStore, this.rpg, (wx, wy, wz, itemId, qty, tex) => {
-        this.worldDrops.push({ wx, wy, wz, itemId, qty, tex, bob: Math.random() * 6 });
+      const res = this.director.killEnemy(idx, this.stateStore, this.rpg, (wx, wy, wz, itemId, qty, tex, rarity) => {
+        this.worldDrops.push({ id: `drop_${Date.now()}_${Math.random()}`, wx, wy, wz, itemId, qty, tex, rarity: rarity?.id || 'common', bob: Math.random() * 6 });
       });
       if (res) {
         this.hud.toast(res.wildlife
@@ -621,20 +645,17 @@ class UnifiedWeirdWestGame {
           tex: node.tex, wx: node.wx, wy: node.wy, wz: node.wz,
           w: node.w, h: node.h, t: 0, dur: 1.05,
         });
-        // 2. Replace with permanent Tree Stump right in the world!
-        chunk.sprites.push({
-          id: `${node.id}_stump`, tex: 'tree_stump',
-          wx: node.wx, wy: node.wy, wz: node.wz, w: 1.25, h: 0.95,
-        });
-        // 3. Spawn 3 physical pickable Timber Logs on the ground (plus auto-harvest 1 log!)
-        this.inventory.add('wood', 2);
+        // 2. Rebuild chunk immediately so the REAL 3D flared-root species bark stump replaces the tree!
+        this.streamer.rebuildChunk(chunk.key);
+        // 3. Spawn physical pickable Timber Logs on the ground (plus auto-harvest 2 logs!)
+        this.inventory.add('timber', 2);
         for (let k = 0; k < 2; k++) {
           const ang = k * 2.1 + 0.4;
           this.worldDrops.push({
             wx: node.wx + Math.cos(ang) * 1.4,
             wy: sampleWorldHeight(node.wx + Math.cos(ang) * 1.4, node.wz + Math.sin(ang) * 1.4),
             wz: node.wz + Math.sin(ang) * 1.4,
-            itemId: 'wood', qty: 2, tex: 'timber_log', bob: k,
+            itemId: 'timber', qty: 2, tex: 'timber_log', bob: k,
           });
         }
         this.stateStore.stats.treesFelled = (this.stateStore.stats.treesFelled || 0) + 1;
@@ -1090,6 +1111,9 @@ class UnifiedWeirdWestGame {
       weapons: this.weapons.serialize(),
       rpg: this.rpg.serialize(),
       worldState: this.stateStore.serialize(),
+      worldDrops: this.worldDrops.slice(0, 64).map((dr) => ({
+        id: dr.id, wx: dr.wx, wy: dr.wy, wz: dr.wz, itemId: dr.itemId, qty: dr.qty, tex: dr.tex, rarity: dr.rarity || 'common',
+      })),
       waypointId: this.hud.waypointId,
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
@@ -1114,6 +1138,9 @@ class UnifiedWeirdWestGame {
       this.weapons.deserialize(d.weapons);
       this.rpg.deserialize(d.rpg);
       this.stateStore.deserialize(d.worldState);
+      if (Array.isArray(d.worldDrops)) {
+        this.worldDrops = d.worldDrops.map((dr) => ({ ...dr, bob: Math.random() * 6 }));
+      }
       if (d.waypointId) this.hud.waypointId = d.waypointId;
       this.friendlyNpcs.clear();
       this.streamer.initAtWorld(this.player.pos.x, this.player.pos.z);
@@ -1271,13 +1298,14 @@ class UnifiedWeirdWestGame {
       }
 
       this._syncAndUpdateFriendlyNpcs(dt);
+      this.wildlife.update(dt, this.player.pos, this.streamer, this.director, this.audio);
 
       const dDust = Math.hypot(this.player.pos.x - (-15), this.player.pos.z - (-15));
       const dElP = Math.hypot(this.player.pos.x - (-210), this.player.pos.z - 220);
       this.audio.updateSaloonMusic(Math.min(dDust, dElP));
     }
 
-    // Sync chunk spawns + Nighttime/Environmental Danger Encounter Director + Hakros Corpse Cleaner!
+    // Sync chunk spawns + Nighttime/Environmental Danger Encounter Director + Latest Corpse Rules!
     this.director.syncSpawnsFromChunks(
       this.streamer.chunks, this.player.pos, this.stateStore,
       this.inDungeon, this.dungeon?.spawnPoints || null
@@ -1289,6 +1317,15 @@ class UnifiedWeirdWestGame {
       timeScale,
       crouching: this.player.crouching,
       hatPos: this.activeHat,
+      getCollidersAt: (wx, wz) => this.inDungeon ? (this.dungeon?.colliders || []) : this.streamer.getNearbyColliders(wx, wz, 34),
+      onSelfDetonate: (eIdx) => {
+        const e = this.director.enemies[eIdx];
+        if (!e) return;
+        this.fxBursts.push({ wx: e.wx, wy: e.wy + 1.2, wz: e.wz, size: 5.5, t: 0, dur: 0.45 });
+        this.director.killEnemy(eIdx, this.stateStore, this.rpg, (wx, wy, wz, itemId, qty, tex, rarity) => {
+          this.worldDrops.push({ id: `drop_${Date.now()}_${Math.random()}`, wx, wy, wz, itemId, qty, tex, rarity: rarity?.id || 'common', bob: Math.random() * 6 });
+        });
+      },
     });
     this.director.updateEncounterDirector(dt, this.player.pos, fwdX, fwdZ, this.minuteOfDay, this.inDungeon, (m) => this.hud.toast(m));
     this.director.updateCorpses(dt, this.player.pos, fwdX, fwdZ);
@@ -1354,6 +1391,7 @@ class UnifiedWeirdWestGame {
       streamer: this.streamer,
       enemies: this.director.enemies,
       friendlyNpcs: this.inDungeon ? [] : Array.from(this.friendlyNpcs.values()),
+      wildlife: this.inDungeon ? [] : this.wildlife.getActiveList(),
       corpses: this.director.corpses,
       dynamicSprites,
       buildGhost: this.buildMode.active ? this.buildMode : null,
@@ -1362,6 +1400,9 @@ class UnifiedWeirdWestGame {
 
     if (this.running) {
       const bp = BUILD_STRUCTURES[this.buildMode.bpIdx] || BUILD_STRUCTURES[0];
+      const debugColliders = this.showNavDebug
+        ? (this.inDungeon ? (this.dungeon?.colliders || []) : this.streamer.getNearbyColliders(this.player.pos.x, this.player.pos.z, 42))
+        : null;
       this.hud.renderFrame(dt, {
         director: this.director,
         weapons: this.weapons,
@@ -1375,6 +1416,9 @@ class UnifiedWeirdWestGame {
         inDungeon: this.inDungeon,
         moveBob: this.player.moveBob,
         buildMode: this.buildMode.active ? { ...this.buildMode, blueprint: bp } : null,
+        showNavDebug: this.showNavDebug,
+        debugColliders,
+        wildlifeCount: this.wildlife.animals.size,
       });
     }
   }
@@ -1632,6 +1676,29 @@ class UnifiedWeirdWestGame {
         })),
         corpsesCount: this.director.corpses.length,
         corpsesCleaned: this.director.metrics.corpsesCleaned,
+        corpsesDisappearedAfterDeath: this.director.metrics.corpsesDisappearedAfterDeath || 0,
+        wildlifeCount: this.wildlife.animals.size,
+        wildlifeMetrics: { ...this.wildlife.metrics },
+        wildlifeList: this.wildlife.getActiveList().map((a) => ({
+          id: a.id, kind: a.kind, category: a.category, state: a.state, tex: a.tex,
+          w: a.w, h: a.h, wx: Math.round(a.wx * 10) / 10, wy: Math.round(a.wy * 10) / 10, wz: Math.round(a.wz * 10) / 10,
+          statesSeen: [...a.historyStates],
+        })),
+        navDebug: {
+          wallBlocks: this.director.navDebug?.wallBlocks || 0,
+          losBlocks: this.director.navDebug?.losBlocks || 0,
+          projWallHits: this.director.navDebug?.projWallHits || 0,
+          activePaths: (this.director.navDebug?.paths || []).length,
+        },
+        showNavDebug: this.showNavDebug,
+        damageIndicators: this.director.damageIndicators.map((d) => ({ ...d })),
+        attackAudioLog: this.director.attackAudioLog.slice(-20),
+        attacksExecuted: { ...(this.director.metrics.attacksExecuted || {}) },
+        archetypesDefined: Object.keys(ARCHETYPE_DEFS),
+        attacksDefined: Object.keys(ATTACK_DEFS),
+        trapsCount: (this.director.traps || []).length,
+        dungeonReachable: this.dungeon?.reachabilityVerified ?? null,
+        dungeonRoomCategories: this.dungeon?.roomCategoriesUsed ?? null,
         nightSpawns: this.director.metrics.nightSpawns,
         totalDynamicSpawns: this.director.metrics.totalDynamicSpawns,
         dangerRating: Math.round(this.director.metrics.dangerRating * 100) / 100,
@@ -1720,6 +1787,45 @@ class UnifiedWeirdWestGame {
           w: 1.75, h: 0.95, protected: isProtected, hasUnlootedDrop: false,
           cleanTimer: 32, graceRetries: 3, name: 'Test Outlaw',
         });
+      },
+      toggleNavDebug: (on) => {
+        this.showNavDebug = on !== undefined ? !!on : !this.showNavDebug;
+        return this.showNavDebug;
+      },
+      triggerTestDamage: (srcX, srcZ, amount = 12, kind = 'gunfire') => {
+        this.director.applyPlayerDamage(amount, srcX, srcZ, kind, this.audio);
+        return this.director.damageIndicators.slice(-1)[0];
+      },
+      spawnEnemyKind: (kind, wx, wz, elite = false) => {
+        const sp = { id: `test_${kind}_${Date.now()}_${Math.floor(Math.random() * 999)}`, wx, wy: sampleWorldHeight(wx, wz), wz, kind, tier: elite ? 'rare' : 'normal' };
+        this.director.enemies.push(this.director._enrichEnemyArchetype({
+          id: sp.id, spawnId: sp.id, chunkKey: 'test', kind,
+          name: kind, source: 'Test', tex: `${kind}_w1`,
+          wx, wy: this.inDungeon ? 0 : sampleWorldHeight(wx, wz), wz,
+          w: kind === 'fist_rattler' ? 0.72 : 1.8, h: kind === 'fist_rattler' ? 0.56 : 2.35,
+          hp: kind === 'fist_rattler' ? 26 : 85, maxHp: kind === 'fist_rattler' ? 26 : 85,
+          speed: 4.8, dmg: 8, range: kind === 'fist_rattler' ? 2.35 : 26, gold: 12,
+          ranged: kind !== 'fist_rattler' && kind !== 'r667_ghoul', occult: false, wildlife: false, boss: false,
+          faction: 'syndicate', loot: 'ammo_lead', tier: 'normal', elite,
+          atkTimer: 0.2, atkPoseTimer: 0, animTime: 0, hurtFlash: 0, alerted: true,
+        }, elite, 'normal'));
+        return this.director.enemies[this.director.enemies.length - 1];
+      },
+      testPathAndLOS: (ax, az, bx, bz, radius = 0.65) => {
+        const cols = this.inDungeon ? (this.dungeon?.colliders || []) : this.streamer.getNearbyColliders((ax + bx) * 0.5, (az + bz) * 0.5, 48);
+        const los = hasLineOfSight(ax, az, bx, bz, cols, 1.5);
+        const pathRes = findPathAStar(ax, az, bx, bz, radius, cols, { cellSize: 2.0, maxExpansions: 260 });
+        return { los, ok: pathRes.ok, direct: !!pathRes.direct, pathLen: pathRes.path.length, collidersChecked: cols.length };
+      },
+      sampleBiomeGrid: (step = 40) => {
+        const counts = {};
+        for (let x = -400; x <= 400; x += step) {
+          for (let z = -400; z <= 400; z += step) {
+            const b = sampleBiome(x, z).id;
+            counts[b] = (counts[b] || 0) + 1;
+          }
+        }
+        return counts;
       },
       validateSeeds: (seeds = [1879, 1880, 1881, 1882, 1883, 1884, 1885, 1886, 1887, 1888]) => {
         const orig = getWorldSeed();

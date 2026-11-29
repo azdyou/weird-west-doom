@@ -140,40 +140,50 @@ export function sampleRiverInfo(wx, wz) {
   const channelCarve = smoothstep(13.5, 4.2, rDist) * 4.4;
   const valleyCarve = smoothstep(36.0, 12.0, rDist) * 3.0;
   const isWater = rDist < 8.8 || lakeDepth > 0.7;
+  const waterDepth = isWater ? Math.max(0.25, lakeDepth + smoothstep(8.8, 2.0, rDist) * 1.45) : 0;
   return {
     rDist,
     carve: Math.max(channelCarve + valleyCarve, lakeDepth + valleyCarve * 0.5),
     bankFactor: smoothstep(18.0, 7.2, rDist),
     isWater,
+    waterDepth,
     lakeDepth,
   };
 }
 
-// ---- Pass 2: Distinct Heat/Humidity Macro Biome Field (7 Visual Biomes!) ----
+// ---- Pass 2: Large Continental Macro Biome Field (280m-600m+ Coherent Regions!) ----
+// Low-frequency domain-warped macro climate eliminates patchy micro-islands so
+// forests, deserts, canyons, badlands, alkali flats & swamps form vast frontier regions!
 export function sampleBiome(wx, wz) {
   const seed = getWorldSeed();
-  const wxWarp = wx + (fbm2D(wx * 0.003, wz * 0.003, 3, seed + 101) - 0.5) * 86;
-  const wzWarp = wz + (fbm2D(wx * 0.003 + 11, wz * 0.003 - 7, 3, seed + 211) - 0.5) * 86;
+  // Smooth large-scale domain warp (~240m organic coast/border curve, zero blotchy noise!)
+  const wxWarp = wx + (fbm2D(wx * 0.00085, wz * 0.00085, 2, seed + 101) - 0.5) * 135;
+  const wzWarp = wz + (fbm2D(wx * 0.00085 + 11, wz * 0.00085 - 7, 2, seed + 211) - 0.5) * 135;
 
   const river = sampleRiverInfo(wx, wz);
-  if (river.rDist < 20) return BIOMES.RIVERVAL;
+  if (river.rDist < 17) return BIOMES.RIVERVAL;
 
-  const temp = clamp(0.54 + (wzWarp / 600) * 0.35 + (wxWarp / 680) * 0.28 + (fbm2D(wx * 0.0024, wz * 0.0024, 3, seed + 7) - 0.5) * 0.44, 0, 1);
-  const moist = clamp(0.45 - (wxWarp / 740) * 0.35 + (fbm2D(wx * 0.0026 + 4, wz * 0.0026, 3, seed + 19) - 0.5) * 0.52, 0, 1);
-  const mountainMask = smoothstep(-88, -235, wzWarp) * smoothstep(135, -145, wxWarp);
-  const alkaliMask = smoothstep(-215, -310, wxWarp) * smoothstep(235, 330, wzWarp);
-  const ashMask = smoothstep(215, 315, wxWarp) * smoothstep(-150, -255, wzWarp);
-  const swampMask = smoothstep(-145, -240, wxWarp) * smoothstep(135, 225, wzWarp);
+  // Macro temperature & moisture fields (~0.00060 frequency -> ~400m+ coherent biomes!)
+  const macroNoiseT = (fbm2D(wx * 0.00062, wz * 0.00062, 2, seed + 7) - 0.5) * 0.24;
+  const macroNoiseM = (fbm2D(wx * 0.00065 + 4, wz * 0.00065, 2, seed + 19) - 0.5) * 0.26;
+  const temp = clamp(0.50 + (wzWarp / 760) * 0.42 + (wxWarp / 860) * 0.28 + macroNoiseT, 0, 1);
+  const moist = clamp(0.46 - (wxWarp / 820) * 0.36 - (wzWarp / 940) * 0.22 + macroNoiseM, 0, 1);
 
-  if (alkaliMask > 0.52) return BIOMES.ALKALI;
-  if (ashMask > 0.50) return BIOMES.ASHEN;
-  if (swampMask > 0.48) return BIOMES.SWAMP;
-  if (mountainMask > 0.50) return BIOMES.MOUNTAINS;
-  if (wzWarp < -108 && moist > 0.34) return BIOMES.HIGHLANDS;
-  if (wxWarp > 150 && wzWarp > 88) return BIOMES.BADLANDS;
-  if (temp > 0.55 && moist < 0.52) return BIOMES.DESERT;
-  if (moist > 0.52) return BIOMES.PRAIRIE;
-  return temp > 0.5 ? BIOMES.DESERT : BIOMES.PRAIRIE;
+  // Substantial named Frontier Macro-Regions (each ~320m-600m wide!)
+  const mountainMask = smoothstep(-105, -245, wzWarp) * smoothstep(145, -120, wxWarp);
+  const alkaliMask   = smoothstep(-195, -310, wxWarp) * smoothstep(195, 315, wzWarp);
+  const ashMask      = smoothstep(190, 310, wxWarp)   * smoothstep(-135, -255, wzWarp);
+  const swampMask    = smoothstep(-135, -250, wxWarp) * smoothstep(100, 210, wzWarp);
+
+  if (alkaliMask > 0.48) return BIOMES.ALKALI;
+  if (ashMask > 0.48) return BIOMES.ASHEN;
+  if (swampMask > 0.46) return BIOMES.SWAMP;
+  if (mountainMask > 0.46) return BIOMES.MOUNTAINS;
+  if (wzWarp < -95 && moist > 0.30) return BIOMES.HIGHLANDS;
+  if (wxWarp > 135 && wzWarp > 65) return BIOMES.BADLANDS;
+  if (temp > 0.54 && moist < 0.50) return BIOMES.DESERT;
+  if (moist > 0.48) return BIOMES.PRAIRIE;
+  return temp > 0.50 ? BIOMES.DESERT : BIOMES.PRAIRIE;
 }
 
 // ---- Pass 1: Eroded Landforms & Valley Carving (Luanti mapgen_valleys inspired!) ----

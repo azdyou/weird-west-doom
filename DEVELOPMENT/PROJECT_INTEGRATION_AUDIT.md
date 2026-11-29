@@ -33,3 +33,7 @@ A full automated audit of all 15 JS modules in `web/openworld/` vs `web/openworl
 | **Static Friendly NPCs** | Town NPCs were rendered as stationary single-frame billboard props. | Upgraded to animated NPC actors with idle, boardwalk patrol walk cycle, player-facing turn, talking gesture, hurt/death states, and Hakros protection. |
 | **Single-Layer Dual Wield & Missing Parry** | Dual SMGs played a single shared sprite layer; Whip lacked timed ULTRAKILL parry freeze/deflect feedback. | Implemented independent left/right ZScript-style PSprite overlay layers and real timed `220ms` Whip Parry with hitstop, flash, chime, heal, and `2x` reticle-aimed projectile reflection! |
 | **Broken Building Preview & Safe Nighttime** | Building placed items instantly with no 3D preview/rotation/dismantle; nighttime wilderness spawning was too sparse. | Added live WebGL2 translucent 3D Ghost Blueprint Preview (`[B]` build mode, `[R]` rotate, valid green/invalid red check, `[X]` dismantle, sapling planting/growth) and upgraded Nighttime Encounter Director + Warm Ashes + Vagrant Colonies! |
+---
+## Repair Brief Integration Audit Update (2026-11-26)
+- Added 3 core gameplay modules integrated directly into the single unified open world (`web/openworld/`): `gameplay/navPathfinder.js`, `gameplay/wildlifeDirector.js`, and `gameplay/enemyBehaviors.js`.
+- Verified single-source launch (`/` HTTP 200, `/classic.html` HTTP 200), zero external CDN/runtime asset fetches, and `50/50` live Playwright acceptance checks.

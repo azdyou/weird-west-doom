@@ -320,11 +320,24 @@ export class ChunkStreamer {
       if (WATER_LEVEL > maxY) maxY = WATER_LEVEL;
     }
 
-    // Populate modular buildings, railroad, props, interactables, lights & candidate spawns
+    // Populate modular buildings, railroad, props, interactables, lights, wildlife & candidate spawns
     const content = populateChunkContent(cx, cz, this.stateStore);
     const propMeshes = [];
+    // Compute EXACT geometry bounds across ALL emitted vertices AND sprites so settlements
+    // overlapping chunk edges NEVER vanish when approached or viewed from oblique angles!
+    let bMinX = 0, bMinY = minY - 2, bMinZ = 0;
+    let bMaxX = CHUNK_SIZE, bMaxY = maxY + 18, bMaxZ = CHUNK_SIZE;
     for (const [texKey, b] of content.builder.buckets.entries()) {
       if (b.indices.length === 0) continue;
+      for (let i = 0; i < b.verts.length; i += 9) {
+        const vx = b.verts[i], vy = b.verts[i + 1], vz = b.verts[i + 2];
+        if (vx < bMinX) bMinX = vx;
+        if (vx > bMaxX) bMaxX = vx;
+        if (vy < bMinY) bMinY = vy;
+        if (vy > bMaxY) bMaxY = vy;
+        if (vz < bMinZ) bMinZ = vz;
+        if (vz > bMaxZ) bMaxZ = vz;
+      }
       const mesh = this.renderer.createBuildingMesh(
         new Float32Array(b.verts),
         new Uint16Array(b.indices),
@@ -332,9 +345,19 @@ export class ChunkStreamer {
       );
       propMeshes.push(mesh);
     }
+    for (const sp of (content.sprites || [])) {
+      const lx = sp.wx - cx0, lz = sp.wz - cz0;
+      const hw = (sp.w || 2) * 0.6;
+      if (lx - hw < bMinX) bMinX = lx - hw;
+      if (lx + hw > bMaxX) bMaxX = lx + hw;
+      if (sp.wy < bMinY) bMinY = sp.wy;
+      if (sp.wy + (sp.h || 2) > bMaxY) bMaxY = sp.wy + (sp.h || 2);
+      if (lz - hw < bMinZ) bMinZ = lz - hw;
+      if (lz + hw > bMaxZ) bMaxZ = lz + hw;
+    }
 
-    // Conservative local AABB for Gribb/Hartmann frustum culling (padded generously above roofs/trees)
-    const aabb = [0, minY - 2, 0, CHUNK_SIZE, maxY + 18, CHUNK_SIZE];
+    // Exact conservative local AABB for Gribb/Hartmann frustum culling (never drops overhanging towns!)
+    const aabb = [bMinX - 2, bMinY - 2, bMinZ - 2, bMaxX + 2, bMaxY + 4, bMaxZ + 2];
 
     const record = {
       key, cx, cz, lod, segs, heights, aabb,
@@ -347,6 +370,8 @@ export class ChunkStreamer {
       harvestNodes: content.harvestNodes || [],
       tntBarrels: content.tntBarrels || [],
       npcs: content.npcs || [],
+      wildlifeSpawns: content.wildlifeSpawns || [],
+      smokePlumes: content.smokePlumes || [],
     };
     this.chunks.set(key, record);
 

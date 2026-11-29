@@ -361,28 +361,28 @@
    "orig": "CHKNN0.png"
   },
   "fist_rattler_w1": {
-   "w": 12,
-   "h": 14,
-   "src": "FISTFUL",
-   "orig": "RATTA1.png"
+   "w": 24,
+   "h": 28,
+   "src": "FISTFUL_RAT",
+   "orig": "sprites/rat/RATTA1.png"
   },
   "fist_rattler_w2": {
-   "w": 12,
-   "h": 14,
-   "src": "FISTFUL",
-   "orig": "RATTB1.png"
+   "w": 24,
+   "h": 28,
+   "src": "FISTFUL_RAT",
+   "orig": "sprites/rat/RATTB1.png"
   },
   "fist_rattler_atk": {
-   "w": 12,
-   "h": 14,
-   "src": "FISTFUL",
-   "orig": "RATTB1.png"
+   "w": 32,
+   "h": 30,
+   "src": "FISTFUL_RAT",
+   "orig": "sprites/rat/RATTA2A8.png"
   },
   "fist_rattler_dead": {
-   "w": 12,
-   "h": 14,
-   "src": "FISTFUL",
-   "orig": "RATTA1.png"
+   "w": 26,
+   "h": 26,
+   "src": "FISTFUL_RAT",
+   "orig": "sprites/rat/RATTB5.png"
   },
   "fist_wraith_w1": {
    "w": 54,
@@ -583,16 +583,16 @@
    "orig": "MFWGA0.lmp"
   },
   "horse_bay": {
-   "w": 96,
-   "h": 85,
-   "src": "DBP30",
-   "orig": "MFH1A0.lmp"
+   "w": 144,
+   "h": 130,
+   "src": "FISTFUL_HORSE",
+   "orig": "hires/horse/HRS1A0.png"
   },
   "horse_pinto": {
-   "w": 91,
-   "h": 85,
-   "src": "DBP30",
-   "orig": "MFH2A0.lmp"
+   "w": 144,
+   "h": 132,
+   "src": "FISTFUL_HORSE",
+   "orig": "hires/horse/HRS2A0.png"
   },
   "poker_table": {
    "w": 66,
@@ -613,10 +613,10 @@
    "orig": "MFVTA0.lmp"
   },
   "frontier_dog": {
-   "w": 40,
-   "h": 40,
-   "src": "DBP30",
-   "orig": "MFDGA0.lmp"
+   "w": 52,
+   "h": 43,
+   "src": "FISTFUL_DOGS_WAD",
+   "orig": "JACKA3A7"
   },
   "tnt_barrel": {
    "w": 32,
@@ -703,10 +703,10 @@
    "orig": "MFBKA0.lmp"
   },
   "occult_skull": {
-   "w": 63,
-   "h": 36,
-   "src": "DBP30",
-   "orig": "MFSKA0.lmp"
+   "w": 59,
+   "h": 33,
+   "src": "FISTFUL_TRIMMED",
+   "orig": "occult_skull.png"
   },
   "gravestone": {
    "w": 34,
@@ -895,10 +895,10 @@
    "orig": "BOX1A0"
   },
   "crow_bird": {
-   "w": 47,
-   "h": 30,
-   "src": "FISTFUL",
-   "orig": "BBRDA1.png"
+   "w": 32,
+   "h": 32,
+   "src": "SURVIVALISM_CROW",
+   "orig": "CRW1A0B0.png"
   },
   "cactus": {
    "w": 46,
@@ -936,11 +936,299 @@
    "src": "SURVIVALISM_CCBY",
    "orig": "bed.jpg"
   },
-  "tree_stump": {
-   "w": 48,
+  "horse_bay_1": {
+   "w": 144,
+   "h": 130,
+   "src": "FISTFUL_HORSE",
+   "orig": "hires/horse/HRS1A0.png"
+  },
+  "horse_bay_2": {
+   "w": 144,
+   "h": 128,
+   "src": "FISTFUL_HORSE",
+   "orig": "hires/horse/HRS1B0.png"
+  },
+  "horse_bay_3": {
+   "w": 144,
+   "h": 128,
+   "src": "FISTFUL_HORSE",
+   "orig": "hires/horse/HRS1C0.png"
+  },
+  "horse_bay_4": {
+   "w": 144,
+   "h": 128,
+   "src": "FISTFUL_HORSE",
+   "orig": "hires/horse/HRS1D0.png"
+  },
+  "horse_bay_graze": {
+   "w": 131,
+   "h": 116,
+   "src": "FISTFUL_HORSE_GAIT",
+   "orig": "HRS1A0:graze"
+  },
+  "horse_bay_walk1": {
+   "w": 144,
+   "h": 127,
+   "src": "FISTFUL_HORSE_GAIT",
+   "orig": "HRS1A0:walk1"
+  },
+  "horse_bay_walk2": {
+   "w": 142,
+   "h": 132,
+   "src": "FISTFUL_HORSE_GAIT",
+   "orig": "HRS1A0:walk2"
+  },
+  "horse_bay_gallop1": {
+   "w": 144,
+   "h": 128,
+   "src": "FISTFUL_HORSE_GAIT",
+   "orig": "HRS1A0:gallop1"
+  },
+  "horse_bay_gallop2": {
+   "w": 142,
+   "h": 132,
+   "src": "FISTFUL_HORSE_GAIT",
+   "orig": "HRS1A0:gallop2"
+  },
+  "horse_pinto_1": {
+   "w": 144,
+   "h": 132,
+   "src": "FISTFUL_HORSE",
+   "orig": "hires/horse/HRS2A0.png"
+  },
+  "horse_pinto_2": {
+   "w": 144,
+   "h": 132,
+   "src": "FISTFUL_HORSE",
+   "orig": "hires/horse/HRS2B0.png"
+  },
+  "horse_pinto_3": {
+   "w": 144,
+   "h": 134,
+   "src": "FISTFUL_HORSE",
+   "orig": "hires/horse/HRS2C0.png"
+  },
+  "horse_pinto_4": {
+   "w": 144,
+   "h": 132,
+   "src": "FISTFUL_HORSE",
+   "orig": "hires/horse/HRS2D0.png"
+  },
+  "horse_pinto_graze": {
+   "w": 130,
+   "h": 119,
+   "src": "FISTFUL_HORSE_GAIT",
+   "orig": "HRS2A0:graze"
+  },
+  "horse_pinto_walk1": {
+   "w": 144,
+   "h": 132,
+   "src": "FISTFUL_HORSE_GAIT",
+   "orig": "HRS2A0:walk1"
+  },
+  "horse_pinto_walk2": {
+   "w": 138,
+   "h": 132,
+   "src": "FISTFUL_HORSE_GAIT",
+   "orig": "HRS2A0:walk2"
+  },
+  "horse_pinto_gallop1": {
+   "w": 144,
+   "h": 132,
+   "src": "FISTFUL_HORSE_GAIT",
+   "orig": "HRS2A0:gallop1"
+  },
+  "horse_pinto_gallop2": {
+   "w": 138,
+   "h": 136,
+   "src": "FISTFUL_HORSE_GAIT",
+   "orig": "HRS2A0:gallop2"
+  },
+  "town_dog_1": {
+   "w": 33,
+   "h": 39,
+   "src": "FISTFUL_DOG",
+   "orig": "sprites/dog/DGY3A0.png"
+  },
+  "town_dog_2": {
+   "w": 30,
+   "h": 39,
+   "src": "FISTFUL_DOG",
+   "orig": "sprites/dog/DGY3B0.png"
+  },
+  "town_dog_3": {
+   "w": 31,
+   "h": 39,
+   "src": "FISTFUL_DOG",
+   "orig": "sprites/dog/DGY3C0.png"
+  },
+  "dog_w1": {
+   "w": 14,
+   "h": 42,
+   "src": "FISTFUL_DOGS_WAD",
+   "orig": "JACKA1"
+  },
+  "dog_w2": {
+   "w": 14,
+   "h": 40,
+   "src": "FISTFUL_DOGS_WAD",
+   "orig": "JACKB1"
+  },
+  "dog_w3": {
+   "w": 14,
    "h": 36,
-   "src": "GENERATED_GAP",
-   "orig": "tree_stump.png"
+   "src": "FISTFUL_DOGS_WAD",
+   "orig": "JACKC1"
+  },
+  "dog_w4": {
+   "w": 14,
+   "h": 40,
+   "src": "FISTFUL_DOGS_WAD",
+   "orig": "JACKD1"
+  },
+  "dog_side1": {
+   "w": 52,
+   "h": 43,
+   "src": "FISTFUL_DOGS_WAD",
+   "orig": "JACKA3A7"
+  },
+  "dog_side2": {
+   "w": 54,
+   "h": 37,
+   "src": "FISTFUL_DOGS_WAD",
+   "orig": "JACKC3C7"
+  },
+  "dog_atk1": {
+   "w": 14,
+   "h": 42,
+   "src": "FISTFUL_DOGS_WAD",
+   "orig": "JACKE1"
+  },
+  "dog_atk2": {
+   "w": 14,
+   "h": 47,
+   "src": "FISTFUL_DOGS_WAD",
+   "orig": "JACKF1"
+  },
+  "dog_hurt": {
+   "w": 14,
+   "h": 47,
+   "src": "FISTFUL_DOGS_WAD",
+   "orig": "JACKG1"
+  },
+  "dog_dead": {
+   "w": 56,
+   "h": 14,
+   "src": "FISTFUL_DOGS_WAD",
+   "orig": "JACKK0"
+  },
+  "crow_idle": {
+   "w": 32,
+   "h": 32,
+   "src": "SURVIVALISM_CROW",
+   "orig": "CRW1A0B0.png"
+  },
+  "crow_fly1": {
+   "w": 32,
+   "h": 26,
+   "src": "SURVIVALISM_CROW",
+   "orig": "CRW1C0D0.png"
+  },
+  "crow_fly2": {
+   "w": 32,
+   "h": 24,
+   "src": "SURVIVALISM_CROW",
+   "orig": "CRW1E0F0.png"
+  },
+  "crow_fly3": {
+   "w": 26,
+   "h": 32,
+   "src": "SURVIVALISM_CROW",
+   "orig": "CRW1G0H0.png"
+  },
+  "crow_fly4": {
+   "w": 42,
+   "h": 42,
+   "src": "SURVIVALISM_CROW",
+   "orig": "CRW1I0J0.png"
+  },
+  "crow_glide": {
+   "w": 40,
+   "h": 30,
+   "src": "SURVIVALISM_CROW",
+   "orig": "CRW1K0L0.png"
+  },
+  "hawk_idle": {
+   "w": 47,
+   "h": 30,
+   "src": "FISTFUL_BIRD",
+   "orig": "sprites/bird/BBRDA1.png"
+  },
+  "hawk_fly1": {
+   "w": 61,
+   "h": 13,
+   "src": "FISTFUL_BIRD",
+   "orig": "sprites/bird/BBRDB1.png"
+  },
+  "hawk_fly2": {
+   "w": 51,
+   "h": 24,
+   "src": "FISTFUL_BIRD",
+   "orig": "sprites/bird/BBRDC1.png"
+  },
+  "hawk_fly3": {
+   "w": 53,
+   "h": 21,
+   "src": "FISTFUL_BIRD",
+   "orig": "sprites/bird/BBRDD1.png"
+  },
+  "hawk_dive": {
+   "w": 61,
+   "h": 32,
+   "src": "FISTFUL_BIRD",
+   "orig": "sprites/bird/BBRDF1.png"
+  },
+  "hawk_dead": {
+   "w": 53,
+   "h": 17,
+   "src": "FISTFUL_BIRD",
+   "orig": "sprites/bird/BBRDH0.png"
+  },
+  "tree_stump": {
+   "w": 65,
+   "h": 43,
+   "src": "FISTFUL_BARK_STUMP",
+   "orig": "bark_oak"
+  },
+  "tree_stump_pine": {
+   "w": 65,
+   "h": 43,
+   "src": "FISTFUL_BARK_STUMP",
+   "orig": "bark_pine"
+  },
+  "tree_stump_dead": {
+   "w": 61,
+   "h": 43,
+   "src": "FISTFUL_BARK_STUMP",
+   "orig": "bark_dead"
+  },
+  "loot_satchel": {
+   "w": 33,
+   "h": 33,
+   "src": "WEIRD_WEST_LOOT",
+   "orig": "loot_satchel.png"
+  },
+  "hex_trap": {
+   "w": 41,
+   "h": 19,
+   "src": "WEIRD_WEST_TRAP",
+   "orig": "hex_trap.png"
+  },
+  "smoke_puff": {
+   "w": 48,
+   "h": 48,
+   "src": "WEIRD_WEST_VFX",
+   "orig": "smoke_puff.png"
   }
  },
  "actors": {

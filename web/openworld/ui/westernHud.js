@@ -11,6 +11,51 @@ import { UNIFIED_WEAPONS, AMMO_TYPES } from '../gameplay/hndWeapons.js';
 import { ITEM_DEFS } from '../gameplay/unifiedInventory.js';
 import { FACTIONS, CRAFTING_RECIPES, BUILD_STRUCTURES, BARTER_STOCK, NPC_DIALOGUES } from '../gameplay/rpgSystems.js';
 
+function itemSpriteUrl(id) {
+  const map = {
+    wep_whip: '/openworld/assets/hnd/whp1a0.png',
+    wep_revolver: '/openworld/assets/hnd/revia0.png',
+    wep_winchester: '/openworld/assets/hnd/wssga0.png',
+    wep_coachgun: '/openworld/assets/hnd/dbsga0.png',
+    wep_smgs: '/openworld/assets/hnd/smg0a0.png',
+    wep_boomerang: '/openworld/assets/hnd/bomra0.png',
+    wep_bow: '/openworld/assets/hnd/bowaa0.png',
+    wep_axe: '/openworld/assets/hnd/axega0.png',
+    wep_pickaxe: '/openworld/assets/hnd/pkxga0.png',
+    wep_grenade: '/openworld/assets/hnd/hbmaa0.png',
+    wep_staff: '/openworld/assets/hnd/dstfa0.png',
+    wep_basilissa: '/openworld/assets/hnd/clwra0.png',
+    whiskey: '/openworld/assets/spr/whiskey_btl.png',
+    snake_oil: '/openworld/assets/spr/snake_oil.png',
+    raw_meat: '/openworld/assets/spr/turkey_food.png',
+    cooked_meat: '/openworld/assets/spr/turkey_food.png',
+    wild_berries: '/openworld/assets/spr/berry_bush.png',
+    frontier_stew: '/openworld/assets/spr/carrots_food.png',
+    timber: '/openworld/assets/spr/timber_log.png',
+    iron_ore: '/openworld/assets/spr/ore_iron.png',
+    silver_ore: '/openworld/assets/spr/ore_silver.png',
+    coal: '/openworld/assets/spr/ore_coal.png',
+    pelt: '/openworld/assets/spr/loot_satchel.png',
+    burt_badge: '/openworld/assets/spr/gold_bag.png',
+    ammo_lead: '/openworld/assets/spr/loot_satchel.png',
+    ammo_silver: '/openworld/assets/spr/loot_satchel.png',
+    ammo_salt: '/openworld/assets/spr/loot_satchel.png',
+    ammo_shells: '/openworld/assets/spr/loot_satchel.png',
+    ammo_smg: '/openworld/assets/spr/loot_satchel.png',
+    ammo_grenades: '/openworld/assets/spr/tnt_barrel.png',
+    ammo_fuel: '/openworld/assets/spr/fx_flame.png',
+  };
+  return map[id] || '/openworld/assets/spr/loot_satchel.png';
+}
+
+function npcPortraitUrl(npcId) {
+  if (npcId.includes('sheriff') || npcId.includes('marshal') || npcId.includes('vance')) return '/openworld/assets/spr/fist_sheriff_w1.png';
+  if (npcId.includes('saloon') || npcId.includes('mae') || npcId.includes('bartend') || npcId.includes('clara')) return '/openworld/assets/spr/siesta_npc.png';
+  if (npcId.includes('preacher') || npcId.includes('father')) return '/openworld/assets/spr/r667_priest_w1.png';
+  if (npcId.includes('miner') || npcId.includes('cole') || npcId.includes('prospect')) return '/openworld/assets/spr/fist_gunslinger_w1.png';
+  return '/openworld/assets/spr/dbp_deputy_w1.png';
+}
+
 export class WesternHud {
   constructor(callbacks) {
     this.cb = callbacks;
@@ -160,6 +205,7 @@ export class WesternHud {
               const wt = ((def.slots || 1) * 0.45 * Math.min(10, s.qty)).toFixed(1);
               return `
                 <div class="inv-row">
+                  <img class="inv-thumb" src="${itemSpriteUrl(s.id)}" alt="" style="width:34px;height:34px;object-fit:contain;image-rendering:pixelated;background:rgba(12,8,5,0.75);border:1px solid #8a6230;border-radius:3px;padding:2px;margin-right:8px;flex-shrink:0;" />
                   <div class="inv-main">
                     <span class="inv-name">${def.name} ${s.qty > 1 ? `×${s.qty}` : ''}</span>
                     <span class="inv-meta">${def.slots || 1} slot · ${wt} lb · $${def.value}</span>
@@ -569,8 +615,15 @@ export class WesternHud {
     const hasCloseOpt = nodeOpts.some((o) => o.close);
     this.ledgerBodyEl.innerHTML = `
       <div class="dlg-box" data-dlg-node="${nodeId}" data-dlg-turns="${this.activeDialogue.turns || 0}">
-        <div class="dlg-header"><b>${npc.name}</b> — <span>${npc.role}</span> <span style="opacity:.65;font-size:11px">[Topic: ${nodeId}]</span></div>
-        <p class="dlg-text">"${bodyText}"</p>
+        <div style="display:flex;gap:14px;align-items:flex-start;margin-bottom:10px;">
+          <div style="width:82px;height:96px;flex-shrink:0;background:radial-gradient(circle at 50% 35%, #3a2617, #160d07);border:2px solid #b58038;border-radius:4px;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+            <img src="${npcPortraitUrl(npcId)}" alt="${npc.name}" style="max-width:74px;max-height:90px;image-rendering:pixelated;object-fit:contain;" />
+          </div>
+          <div style="flex:1;">
+            <div class="dlg-header"><b>${npc.name}</b> — <span>${npc.role}</span> <span style="opacity:.65;font-size:11px">[Topic: ${nodeId}]</span></div>
+            <p class="dlg-text">"${bodyText}"</p>
+          </div>
+        </div>
         <div class="dlg-choices">
           ${nodeOpts.map((opt, idx) => {
             const sc = opt.skillCheck;
@@ -642,20 +695,21 @@ export class WesternHud {
       ctx.lineWidth = 10;
       ctx.strokeRect(5, 5, W - 10, H - 10);
     }
-    if (director.damageFlash > 0) {
-      ctx.fillStyle = `rgba(185, 20, 15, ${director.damageFlash * 0.35})`;
-      ctx.fillRect(0, 0, W, H);
+    // 1B. SUBTLE DIRECTIONAL DAMAGE INDICATOR (Section 5 — Replaces generic red screen flash!)
+    // Curved edge arc positioned accurately relative to player facing & attacker world coords!
+    if (director.damageIndicators && director.damageIndicators.length > 0) {
+      this._drawDirectionalDamage(ctx, W, H, yaw, playerPos, director.damageIndicators);
     }
 
     // 2. REAL HIGH NOON DRIFTER + SURVIVALISM MULTI-FRAME FIRST-PERSON WEAPON
-    //    Slightly smaller (0.85x) & lowered (+18px) preserving crisp aspect proportions,
+    //    Slightly smaller (0.78x) & lowered (+26px) preserving crisp original aspect proportions,
     //    PLUS Independent Left/Right ZScript-Style PSprite Overlays for Dual Bandito SMGs!
     const dualDraw = weapons.getDualDrawInfo ? weapons.getDualDrawInfo() : null;
     const draw = dualDraw ? null : weapons.getDrawInfo();
 
     const slideRoll = weapons.slideTimer > 0 ? -0.15 : 0;
-    const bobX = Math.sin(moveBob * 0.5) * 8;
-    const bobY = Math.abs(Math.cos(moveBob * 0.5)) * 7 + (weapons.drawProgress < 1 ? (1 - weapons.drawProgress) * 150 : 0);
+    const bobX = Math.sin(moveBob * 0.5) * 7;
+    const bobY = Math.abs(Math.cos(moveBob * 0.5)) * 6 + (weapons.drawProgress < 1 ? (1 - weapons.drawProgress) * 150 : 0);
 
     if (dualDraw) {
       // INDEPENDENT LEFT & RIGHT DUAL-WIELD PSPRITE OVERLAY LAYERS (Grasa M-12!)
@@ -664,18 +718,18 @@ export class WesternHud {
       if (slideRoll !== 0) {
         ctx.translate(W * 0.5, H * 0.68); ctx.rotate(slideRoll); ctx.translate(-W * 0.5, -H * 0.68);
       }
-      const smgScale = (H / 200) * 0.84;
+      const smgScale = (H / 200) * 0.77;
       const drawHand = (hand, cxFrac, mirror) => {
         const w = hand.w * smgScale;
         const h = hand.h * smgScale;
         const hx = W * cxFrac + bobX * (mirror ? 0.8 : 1.0);
-        const hy = H - h + 20 + bobY + hand.recoil * 26;
+        const hy = H - h + 28 + bobY + hand.recoil * 24;
         if (hand.muzzleFlash > 0.15) {
-          const mg = ctx.createRadialGradient(hx, hy + h * 0.16, 4, hx, hy + h * 0.16, 70 * hand.muzzleFlash);
+          const mg = ctx.createRadialGradient(hx, hy + h * 0.16, 4, hx, hy + h * 0.16, 65 * hand.muzzleFlash);
           mg.addColorStop(0, `rgba(255, 245, 190, ${0.72 * hand.muzzleFlash})`);
           mg.addColorStop(1, 'rgba(255, 140, 20, 0)');
           ctx.fillStyle = mg;
-          ctx.beginPath(); ctx.arc(hx, hy + h * 0.16, 72 * hand.muzzleFlash, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(hx, hy + h * 0.16, 68 * hand.muzzleFlash, 0, Math.PI * 2); ctx.fill();
         }
         ctx.save();
         ctx.translate(hx, hy);
@@ -683,13 +737,13 @@ export class WesternHud {
         ctx.drawImage(hand.img, -w * 0.5, 0, w, h);
         ctx.restore();
       };
-      drawHand(dualDraw.left, 0.32, true);
-      drawHand(dualDraw.right, 0.68, false);
+      drawHand(dualDraw.left, 0.31, true);
+      drawHand(dualDraw.right, 0.69, false);
       ctx.restore();
     } else if (draw && draw.img) {
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      const scale = (H / 200) * 0.85; // Lowered & slightly smaller preserving authentic proportions!
+      const scale = (H / 200) * 0.78; // Slightly lower & smaller while keeping 100% original proportions!
 
       if (slideRoll !== 0) {
         ctx.translate(W * 0.5, H * 0.68);
@@ -702,25 +756,25 @@ export class WesternHud {
         const dx = doomLeft + (-draw.xoff) * scale + bobX;
         const rawDy = (-draw.yoff) * scale;
         const bottomGap = H - (rawDy + draw.h * scale);
-        const statusbarShift = bottomGap > 0 ? Math.min(bottomGap + 22, 46 * scale) : 18;
-        const dy = rawDy + statusbarShift + bobY + (weapons.recoilKick * 18);
+        const statusbarShift = bottomGap > 0 ? Math.min(bottomGap + 30, 52 * scale) : 26;
+        const dy = rawDy + statusbarShift + bobY + (weapons.recoilKick * 16);
         if (weapons.muzzleFlash > 0.25 && weapons.getWeaponDef().kind === 'gun') {
           const mx = dx + draw.w * scale * 0.48;
           const my = dy + draw.h * scale * 0.18;
-          const mg = ctx.createRadialGradient(mx, my, 4, mx, my, 85 * weapons.muzzleFlash);
+          const mg = ctx.createRadialGradient(mx, my, 4, mx, my, 78 * weapons.muzzleFlash);
           mg.addColorStop(0, `rgba(255, 242, 185, ${0.65 * weapons.muzzleFlash})`);
           mg.addColorStop(1, 'rgba(255, 130, 25, 0)');
           ctx.fillStyle = mg;
-          ctx.beginPath(); ctx.arc(mx, my, 85 * weapons.muzzleFlash, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(mx, my, 78 * weapons.muzzleFlash, 0, Math.PI * 2); ctx.fill();
         }
         ctx.drawImage(draw.img, dx, dy, draw.w * scale, draw.h * scale);
       } else {
         // Hi-res / wide frames (Bow, Mask of Basilissa, Dark Staff, Axe, Pickaxe, 2x Reloads)
-        const targetH = Math.min(H * 0.54, draw.h * (H / 385));
+        const targetH = Math.min(H * 0.48, draw.h * (H / 415));
         const aspect = draw.w / Math.max(1, draw.h);
         const targetW = targetH * aspect;
         const dx = (W - targetW) * 0.5 + bobX;
-        const dy = H - targetH + 22 + bobY + (weapons.recoilKick * 20);
+        const dy = H - targetH + 30 + bobY + (weapons.recoilKick * 18);
         ctx.drawImage(draw.img, dx, dy, targetW, targetH);
       }
       ctx.restore();
@@ -794,6 +848,11 @@ export class WesternHud {
 
     // 6. Top Compass Ribbon (Minimal Red Dead + Skyrim Frontier Compass)
     this._drawCompass(ctx, W, yaw, playerPos);
+
+    // 6B. Developer Navigation & Collider Debug Overlay ([F3] toggle!)
+    if (state.showNavDebug) {
+      this._drawNavDebug(ctx, W, H, state);
+    }
 
     // 7. Center Toast Banner
     if (this.toastTimer > 0) {
@@ -907,6 +966,119 @@ export class WesternHud {
       ctx.moveTo(sx, y - 6); ctx.lineTo(sx + 5, y); ctx.lineTo(sx, y + 6); ctx.lineTo(sx - 5, y);
       ctx.closePath(); ctx.fill();
     }
+    ctx.restore();
+  }
+
+  // SUBTLE DIRECTIONAL DAMAGE INDICATOR (Section 5!)
+  // Draws a clean translucent curved edge arc oriented directly toward the damage source
+  // relative to the player's camera forward vector — NEVER obscures center combat view!
+  _drawDirectionalDamage(ctx, W, H, yaw, playerPos, indicators) {
+    const cx = W * 0.5, cy = H * 0.5;
+    const radius = Math.min(W, H) * 0.36;
+    const forwardAng = yaw - Math.PI * 0.5;
+    const normAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+    ctx.save();
+    for (const ind of indicators) {
+      const alpha = Math.max(0, Math.min(1, ind.timer / Math.max(0.1, ind.maxTimer)));
+      const worldAng = Math.atan2((ind.srcZ ?? playerPos.z) - playerPos.z, (ind.srcX ?? playerPos.x) - playerPos.x);
+      const rel = normAng(worldAng - forwardAng);
+      // On screen: -PI/2 is TOP (ahead), 0 is RIGHT, +PI/2 is BOTTOM (behind), PI is LEFT
+      const screenAng = -Math.PI * 0.5 + rel;
+      const severity = Math.min(1.0, 0.35 + (ind.amount || 8) / 30);
+      const arcSpan = 0.24 + severity * 0.16;
+      const rgb = ind.kind === 'explosion' ? '245, 160, 45'
+        : ind.kind === 'occult' ? '185, 90, 235'
+        : '215, 42, 32';
+
+      ctx.strokeStyle = `rgba(${rgb}, ${(alpha * (0.48 + severity * 0.32)).toFixed(3)})`;
+      ctx.lineWidth = 6 + severity * 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, screenAng - arcSpan, screenAng + arcSpan);
+      ctx.stroke();
+
+      // Subtle inner directional chevron tip pointing straight toward the threat!
+      const tipR = radius + 12;
+      const tx = cx + Math.cos(screenAng) * tipR;
+      const ty = cy + Math.sin(screenAng) * tipR;
+      ctx.fillStyle = `rgba(${rgb}, ${(alpha * 0.85).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(tx, ty, 3.5 + severity * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // [F3] DEVELOPER NAVIGATION, COLLIDER & WILDLIFE DEBUG RADAR (Section 6!)
+  _drawNavDebug(ctx, W, H, state) {
+    const { playerPos, yaw, director, debugColliders, wildlifeCount } = state;
+    const size = 210;
+    const x0 = W - size - 16;
+    const y0 = 16;
+    const cx = x0 + size * 0.5;
+    const cy = y0 + size * 0.5;
+    const scale = 2.4; // 1m = 2.4px -> ~42m radius view
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(10, 14, 18, 0.84)';
+    ctx.fillRect(x0, y0, size, size + 36);
+    ctx.strokeStyle = '#4ad2ff';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(x0, y0, size, size + 36);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0 + 2, y0 + 2, size - 4, size - 4);
+    ctx.clip();
+
+    // Solid building / fence colliders in cyan
+    ctx.strokeStyle = 'rgba(74, 210, 255, 0.72)';
+    ctx.fillStyle = 'rgba(74, 210, 255, 0.16)';
+    for (const c of (debugColliders || [])) {
+      const rx0 = cx + (c.minX - playerPos.x) * scale;
+      const rz0 = cy + (c.minZ - playerPos.z) * scale;
+      const rw = (c.maxX - c.minX) * scale;
+      const rh = (c.maxZ - c.minZ) * scale;
+      ctx.fillRect(rx0, rz0, rw, rh);
+      ctx.strokeRect(rx0, rz0, rw, rh);
+    }
+
+    // Active A* Enemy Paths in amber + Enemy dots colored by LOS
+    for (const p of (director.navDebug?.paths || [])) {
+      ctx.strokeStyle = p.blocked ? '#ff5555' : '#ffbf40';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + (p.x - playerPos.x) * scale, cy + (p.z - playerPos.z) * scale);
+      for (const pt of p.pts) {
+        ctx.lineTo(cx + (pt.x - playerPos.x) * scale, cy + (pt.z - playerPos.z) * scale);
+      }
+      ctx.stroke();
+      ctx.fillStyle = p.los ? '#ff4444' : '#66dd66';
+      ctx.beginPath();
+      ctx.arc(cx + (p.x - playerPos.x) * scale, cy + (p.z - playerPos.z) * scale, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Player arrow
+    const fwdAng = yaw - Math.PI * 0.5;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(fwdAng) * 12, cy + Math.sin(fwdAng) * 12);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = '#bfefff';
+    ctx.font = '10px monospace';
+    ctx.textAlign = 'left';
+    const nd = director.navDebug || {};
+    ctx.fillText(`[F3] NAV · Cols:${(debugColliders || []).length} · Paths:${(nd.paths || []).length}`, x0 + 6, y0 + size + 13);
+    ctx.fillText(`Blk:${nd.wallBlocks || 0} LOS:${nd.losBlocks || 0} PWall:${nd.projWallHits || 0} Wild:${wildlifeCount || 0}`, x0 + 6, y0 + size + 27);
     ctx.restore();
   }
 }

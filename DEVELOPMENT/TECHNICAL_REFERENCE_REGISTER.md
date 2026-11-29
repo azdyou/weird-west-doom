@@ -35,3 +35,10 @@ This register records the exact files inspected in local repositories and archiv
 - **`HakrosEnemyCleaner` (`hakros.itch.io`):** Random `30–60s` staggered timer per corpse, immediate cleanup if out-of-sight AND far away, up to 3 grace-period retries if still inside player's view, and explicit skip for named/quest/unlooted corpses.
 - **`ZScript_Basics/12_Weapons_Overlays_PSprite.html`:** Independent PSprite overlay layers (`PSP_Weapon`, `PSP_Left`, `PSP_Right`, `PSP_Flash`) allowing simultaneous independent left/right weapon animation, offset, recoil, muzzle flash, and firing sound without blocking each other.
 - **`gzdoom/src/playsim/p_conversation.cpp`:** Linked Strife/GZDoom dialogue node graph (`FStrifeDialogueNode` -> replies with `NextNode`, conditional item/skill/reputation checks, give/take actions, and explicit close).
+---
+## Repair Brief Architecture & Reference Implementation Register (2026-11-26)
+- `gameplay/navPathfinder.js`: Swept axis-separated AABB movement, slab ray-AABB LOS/projectile wall blocking, bounded 8-directional Grid A* pathfinder with per-agent clearance (`0.35m` / `0.65m` / `1.15m`) + `[F3]` radar telemetry.
+- `gameplay/wildlifeDirector.js`: Multi-state Horses, Dogs & Birds with speed-matched gait animation, corral containment, and staggered acoustic takeoffs.
+- `gameplay/enemyBehaviors.js`: Explicit `ATTACK_DEFS` (14 attacks), `ARCHETYPE_DEFS` (12 combat archetypes), `DOOM_INFINITE_TRAITS`, and context-aware multi-attack selection.
+- `world/locationPrefabs.js`: 18 algorithmic POI categories validated across 10 seeds (`1879..1888`) with `0` overlaps.
+- `world/dungeonGenerator.js`: 17 modular room categories with branching/looping room graphs and guaranteed BFS reachability validation.

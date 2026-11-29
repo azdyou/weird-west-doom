@@ -14,6 +14,8 @@
 import { clamp } from '../engine/math.js';
 import { isInSafeTown, sampleWorldHeight, sampleBiome, sampleTerrainSlope, sampleRiverInfo } from '../world/worldGen.js';
 import { WATER_LEVEL } from '../world/worldConfig.js';
+import { resolveMovementWithColliders, hasLineOfSight, segmentHitsSolidWall, findPathAStar, pointBlockedByColliders } from './navPathfinder.js';
+import { ATTACK_DEFS, ARCHETYPE_DEFS, ENEMY_ARCHETYPE_MAP, rollCompatibleTrait, chooseEnemyAttack } from './enemyBehaviors.js';
 
 export const BUDGETS = {
   MAX_ACTIVE_ENEMIES: 12,
@@ -73,7 +75,7 @@ export const ENEMY_TYPES = {
   fist_wraith:     { name: 'Canyon Wraith (Fistful)',       source: 'Fistful',  hp: 105, speed: 5.4, dmg: 13, range: 22, gold: 22, w: 1.9,  h: 2.55, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_fuel' },
   fist_maulotaur:  { name: 'Iron Maulotaur (Fistful Boss)', source: 'Fistful',  hp: 340, speed: 4.4, dmg: 22, range: 28, gold: 85, w: 3.0,  h: 3.7,  ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_silver', boss: true },
   fist_chicken:    { name: 'Frontier Prairie Hen (Hunt)',   source: 'Fistful',  hp: 18,  speed: 3.4, dmg: 0,  range: 0,  gold: 0,  w: 1.0,  h: 0.95, ranged: false, occult: false, wildlife: true,  loot: 'raw_meat' },
-  fist_rattler:    { name: 'Desert Rattlesnake (Hunt)',     source: 'Fistful',  hp: 26,  speed: 3.8, dmg: 5,  range: 3,  gold: 0,  w: 1.15, h: 0.7,  ranged: false, occult: false, wildlife: true,  loot: 'pelt' },
+  fist_rattler:    { name: 'Canyon Plague Rat (Fistful)',   source: 'Fistful',  hp: 26,  speed: 4.5, dmg: 6,  range: 2.35, gold: 4,  w: 0.72, h: 0.56, ranged: false, occult: false, wildlife: false, loot: 'raw_meat' },
 
   // --- REALM667 WEIRD WEST SUPERNATURAL HORRORS ---
   r667_ghoul:      { name: 'Alkali Ghoul (Realm667)',       source: 'Realm667', hp: 82,  speed: 5.5, dmg: 11, range: 3.2, gold: 15, w: 1.8,  h: 2.35, ranged: false, occult: true,  faction: 'cult',      loot: 'ammo_salt' },
@@ -138,6 +140,10 @@ export class DoomInfiniteDirector {
     this.enemies = [];
     this.corpses = [];
     this.enemyProjectiles = []; // Live visible 3D enemy projectiles (deflectable by Corzo's Bullwhip!)
+    this.traps = [];            // Live enemy-laid hex traps (`hex_trap` sprite!)
+    this.damageIndicators = []; // Subtle directional damage edge arcs!
+    this.attackAudioLog = [];   // Live telemetry proving exact per-attack SFX (rat_bite vs gun_enemy!)
+    this.navDebug = { paths: [], wallBlocks: 0, losBlocks: 0, projWallHits: 0 };
     this.spawnedIds = new Set();
     this.damageFlash = 0;
     this.hitMarker = 0;
@@ -147,11 +153,70 @@ export class DoomInfiniteDirector {
       aiCulled: 0,
       projectilesDeflected: 0,
       corpsesCleaned: 0,
+      corpsesDisappearedAfterDeath: 0,
       nightSpawns: 0,
       totalDynamicSpawns: 0,
       dangerRating: 0,
       lastSpawnReason: 'none',
+      archetypesObserved: new Set(),
+      attacksExecuted: {},
     };
+  }
+
+  applyPlayerDamage(dmg, srcX, srcZ, damageKind = 'gunfire', audio = null) {
+    const amount = Math.max(1, Math.round(dmg));
+    this.hp = Math.max(1, this.hp - amount);
+    // Subtle directional edge indicator (NEVER a blind blanket red flash!)
+    this.damageIndicators.push({
+      srcX,
+      srcZ,
+      kind: damageKind,
+      amount,
+      timer: 1.15,
+      maxTimer: 1.15,
+    });
+    if (this.damageIndicators.length > 8) this.damageIndicators.shift();
+    // Distinct damage-type audio (melee / explosion / gunfire / occult)
+    if (damageKind === 'melee') audio?.playAttackSfx('rat_bite', 0.48);
+    else if (damageKind === 'explosion') audio?.playReal('hnd_dynamite', 0.55);
+    else audio?.playReal('hnd_bullet_hit', 0.55);
+  }
+
+  _enrichEnemyArchetype(enemy, elite, locTier) {
+    const map = ENEMY_ARCHETYPE_MAP[enemy.kind] || { archetype: enemy.ranged ? 'ranged_shooter' : 'aggressive_melee', attacks: [enemy.ranged ? 'revolver_shot' : 'claw_swipe'], clearance: 0.62 };
+    const arch = ARCHETYPE_DEFS[map.archetype] || ARCHETYPE_DEFS.ranged_shooter;
+    const trait = (elite && !enemy.boss && !enemy.wildlife) ? rollCompatibleTrait(arch.id, this.curseRank) : null;
+    enemy.archetype = arch.id;
+    enemy.archetypeLabel = arch.label;
+    enemy.attacks = [...(map.attacks || arch.attacks)];
+    enemy.clearance = map.clearance ?? arch.clearance ?? 0.62;
+    enemy.preferredRange = arch.preferredRange ?? (enemy.ranged ? 14 : 2.2);
+    enemy.retreatDist = arch.retreatDist || 0;
+    enemy.strafeDir = Math.random() < 0.5 ? 1 : -1;
+    enemy.strafeWeight = arch.strafe || 0.35;
+    enemy.flyAltitude = arch.flyAltitude || 0;
+    enemy.shieldActive = !!arch.hasShield;
+    enemy.soundSensitive = !!arch.soundSensitive || trait?.id === 'warden';
+    enemy.trait = trait;
+    if (trait) {
+      enemy.hp = Math.round(enemy.hp * (trait.hpMult || 1));
+      enemy.maxHp = enemy.hp;
+      enemy.speed *= (trait.speedMult || 1);
+      enemy.dmg = Math.round(enemy.dmg * (trait.dmgMult || 1));
+      if (!enemy.name.includes('[')) enemy.name = `${trait.tag} ${enemy.name}`;
+    }
+    enemy.attackCds = {};
+    enemy.windup = null; // { def, timer, maxTimer }
+    enemy.recoveryTimer = 0;
+    enemy.telegraphFlash = 0;
+    enemy.navPath = [];
+    enemy.navReplanTimer = Math.random() * 0.4;
+    enemy.navBlocked = false;
+    enemy.searchTimer = 0;
+    enemy.lastHeardPos = null;
+    if (enemy.flyAltitude > 0) enemy.wy += enemy.flyAltitude;
+    this.metrics.archetypesObserved.add(arch.id);
+    return enemy;
   }
 
   addNoise(amount) {
@@ -293,7 +358,7 @@ export class DoomInfiniteDirector {
         ? CHAMPION_AFFIXES[Math.floor(Math.random() * CHAMPION_AFFIXES.length)]
         : null;
       const hpScale = (spec.wildlife ? 1.0 : tier.foeMult) * (sp.boss ? 1.35 : elite ? 1.35 : 1.0) * (affix?.hpMult || 1.0);
-      this.enemies.push({
+      this.enemies.push(this._enrichEnemyArchetype({
         id: `e_${sp.id}`,
         spawnId: sp.id,
         chunkKey,
@@ -327,7 +392,7 @@ export class DoomInfiniteDirector {
         hurtFlash: 0,
         alerted: false,
         lockedTarget: false,
-      });
+      }, elite, locTier));
       this.spawnedIds.add(sp.id);
     }
   }
@@ -420,7 +485,7 @@ export class DoomInfiniteDirector {
       const elite = isNight && Math.random() < (0.18 + this.curseRank * 0.12);
       const affix = elite ? CHAMPION_AFFIXES[Math.floor(Math.random() * CHAMPION_AFFIXES.length)] : null;
       const id = `dyn_${Date.now()}_${Math.floor(Math.random() * 9999)}_${k}`;
-      this.enemies.push({
+      this.enemies.push(this._enrichEnemyArchetype({
         id,
         spawnId: id,
         chunkKey: 'dynamic_encounter',
@@ -452,7 +517,7 @@ export class DoomInfiniteDirector {
         hurtFlash: 0,
         alerted: true, // Night stalkers actively hunt the player's scent/noise!
         lockedTarget: false,
-      });
+      }, elite, isNight ? 'rare' : 'normal'));
       spawnedNames.push(spec.name);
       this.metrics.totalDynamicSpawns++;
       if (isNight) this.metrics.nightSpawns++;
@@ -468,35 +533,166 @@ export class DoomInfiniteDirector {
   }
 
   // ============================================================================
-  // HAKROS ENEMY CLEANER STAGGERED CORPSE CLEANUP!
-  // Each corpse gets a 30..60s random timer + 3 visibility grace retries.
-  // Never removes protected/boss/unlooted bodies or pops bodies while stared at!
+  // LATEST CORPSE BEHAVIOR (Master Repair Brief Section 3):
+  //   1. Enemy dies -> AI, collision & attacks immediately disabled.
+  //   2. Death animation plays cleanly (`dyingAnimTimer: 0.95s`).
+  //   3. After death animation completes, ordinary enemy visible body DISAPPEARS!
+  //   4. Collectible loot remains as an INDEPENDENT persistent `loot_satchel`
+  //      world drop (serialized in save data, NOT tied to the corpse sprite!).
+  //   5. Quest-critical story NPCs / major bosses preserve quest flags cleanly.
   // ============================================================================
   updateCorpses(dt, playerPos, camFwdX, camFwdZ) {
-    const fLen = Math.hypot(camFwdX, camFwdZ) || 1;
-    const fx = camFwdX / fLen, fz = camFwdZ / fLen;
-
     for (let i = this.corpses.length - 1; i >= 0; i--) {
       const c = this.corpses[i];
-      if (c.protected || c.hasUnlootedDrop) continue;
-      c.cleanTimer = (c.cleanTimer ?? (30 + Math.random() * 30)) - dt;
-      if (c.cleanTimer > 0) continue;
-
-      const dx = c.wx - playerPos.x;
-      const dz = c.wz - playerPos.z;
-      const dist = Math.hypot(dx, dz);
-      const dot = dist > 0.1 ? (dx * fx + dz * fz) / dist : 1.0;
-      const inSight = dot > 0.35 && dist < 70;
-
-      if (!inSight || dist > 70) {
+      if (c.questImportant) continue;
+      c.dyingAnimTimer = (c.dyingAnimTimer ?? 0.95) - dt;
+      // Subtle dissolve/settle during final 0.25s of death animation
+      if (c.dyingAnimTimer <= 0) {
         this.corpses.splice(i, 1);
         this.metrics.corpsesCleaned++;
-      } else if ((c.graceRetries ?? 3) > 0) {
-        c.graceRetries = (c.graceRetries ?? 3) - 1;
-        c.cleanTimer = 30 + Math.random() * 30; // Staggered 30..60s grace retry!
-      } else {
-        // After 3 retries, wait quietly until player looks away (never pop while watched!)
-        c.cleanTimer = 4.0;
+        this.metrics.corpsesDisappearedAfterDeath++;
+      }
+    }
+  }
+
+  _executeEnemyAttack(e, def, playerPos, dist, hasLos, inTown, inDungeon, colliders, audio, opts) {
+    if (!def) return;
+    e.atkPoseTimer = 0.34;
+    e.recoveryTimer = def.recovery || 0.3;
+    const cdMult = e.trait?.cdMult || 1.0;
+    e.attackCds[def.id] = (def.cooldown || 1.6) * cdMult;
+    this.metrics.attacksExecuted[def.id] = (this.metrics.attacksExecuted[def.id] || 0) + 1;
+
+    // Record exact attack SFX in telemetry log (verifies rats NEVER emit gunfire!)
+    const sfxKey = def.sfx || 'rat_bite';
+    this.attackAudioLog.push({ t: performance.now(), enemyKind: e.kind, attackId: def.id, sfx: sfxKey });
+    if (this.attackAudioLog.length > 60) this.attackAudioLog.shift();
+    audio?.playAttackSfx(sfxKey, def.kind === 'explode' ? 0.85 : 0.62);
+
+    const dxP = playerPos.x - e.wx;
+    const dzP = playerPos.z - e.wz;
+    const dNorm = Math.max(0.1, dist);
+    const dmgVal = Math.round((def.damage || e.dmg) * (e.trait?.dmgMult || 1));
+
+    if (def.kind === 'melee' || def.kind === 'shield_melee') {
+      if (dist <= (def.range + 0.85) && !inTown && hasLos) {
+        this.applyPlayerDamage(dmgVal, e.wx, e.wz, 'melee', audio);
+        if (e.trait?.lifesteal) e.hp = Math.min(e.maxHp, e.hp + Math.round(dmgVal * e.trait.lifesteal));
+      }
+    } else if (def.kind === 'aoe_melee') {
+      if (dist <= (def.aoeRadius || 4.8) && !inTown) {
+        this.applyPlayerDamage(dmgVal, e.wx, e.wz, 'melee', audio);
+      }
+    } else if (def.kind === 'explode') {
+      if (dist <= (def.aoeRadius || 6.2) && !inTown) {
+        const falloff = Math.max(0.4, 1 - dist / ((def.aoeRadius || 6.2) * 1.15));
+        this.applyPlayerDamage(Math.round(dmgVal * falloff), e.wx, e.wz, 'explosion', audio);
+      }
+      // Creeper-style TNT sapper blast consumes the sapper!
+      e.hp = 0;
+      e.selfDetonated = true;
+    } else if (def.kind === 'ranged' || def.kind === 'volley' || def.kind === 'homing') {
+      if (!hasLos || inTown) return;
+      const count = (def.projCount || 1) + (e.trait?.extraProj || 0);
+      const spread = def.spread || (count > 1 ? 0.14 : 0);
+      const baseAng = Math.atan2(dzP, dxP);
+      const pSpd = def.projSpeed || 28;
+      for (let k = 0; k < count; k++) {
+        const off = count > 1 ? (k - (count - 1) * 0.5) * spread : 0;
+        const ang = baseAng + off;
+        this.enemyProjectiles.push({
+          wx: e.wx, wy: e.wy + e.h * 0.62, wz: e.wz,
+          vx: Math.cos(ang) * pSpd,
+          vy: ((playerPos.y + 1.3 - (e.wy + e.h * 0.62)) / dNorm) * pSpd,
+          vz: Math.sin(ang) * pSpd,
+          dmg: dmgVal,
+          occult: def.kind === 'homing' || e.occult,
+          homing: def.kind === 'homing',
+          reflected: false,
+          ownerId: e.id,
+          srcX: e.wx, srcZ: e.wz,
+          damageKind: def.damageKind || 'gunfire',
+          tex: def.projTex || 'fx_expl_1',
+          life: 3.0,
+        });
+      }
+    } else if (def.kind === 'teleport_strike') {
+      // Enderman-style blink to a VALID collider-free flank behind/beside the player!
+      const baseAng = Math.atan2(dzP, dxP) + (Math.random() < 0.5 ? 1.9 : -1.9);
+      for (let t = 0; t < 8; t++) {
+        const a = baseAng + t * 0.45;
+        const tx = playerPos.x + Math.cos(a) * 3.6;
+        const tz = playerPos.z + Math.sin(a) * 3.6;
+        if (!inDungeon && isInSafeTown(tx, tz)) continue;
+        if (!pointBlockedByColliders(tx, tz, e.clearance, colliders)) {
+          e.wx = tx;
+          e.wz = tz;
+          e.wy = inDungeon ? e.wy : sampleWorldHeight(tx, tz);
+          if (!inTown) this.applyPlayerDamage(dmgVal, tx, tz, 'melee', audio);
+          break;
+        }
+      }
+    } else if (def.kind === 'support_heal') {
+      // Heal most injured ally within 18m
+      let best = null, bestRatio = 0.88;
+      for (const ally of this.enemies) {
+        if (ally === e || ally.hp <= 0) continue;
+        const da = Math.hypot(ally.wx - e.wx, ally.wz - e.wz);
+        if (da < 18 && ally.hp / ally.maxHp < bestRatio) {
+          best = ally; bestRatio = ally.hp / ally.maxHp;
+        }
+      }
+      if (best) {
+        best.hp = Math.min(best.maxHp, best.hp + (def.healAmount || 26));
+        best.hurtFlash = 0.6;
+      }
+    } else if (def.kind === 'summon') {
+      // Summoner spawns up to 2 Canyon Plague Rats at valid ground spots!
+      if (this.enemies.length < BUDGETS.MAX_ACTIVE_ENEMIES) {
+        const ang = Math.random() * Math.PI * 2;
+        const sx = e.wx + Math.cos(ang) * 2.8;
+        const sz = e.wz + Math.sin(ang) * 2.8;
+        if (!pointBlockedByColliders(sx, sz, 0.38, colliders)) {
+          const spec = ENEMY_TYPES.fist_rattler;
+          const sid = `sum_${Date.now()}_${Math.floor(Math.random() * 999)}`;
+          this.enemies.push(this._enrichEnemyArchetype({
+            id: sid, spawnId: sid, chunkKey: e.chunkKey, kind: 'fist_rattler',
+            name: 'Summoned Canyon Rat', source: 'Fistful', tex: 'fist_rattler_w1',
+            wx: sx, wy: inDungeon ? e.wy : sampleWorldHeight(sx, sz), wz: sz,
+            w: spec.w, h: spec.h, hp: spec.hp, maxHp: spec.hp, speed: spec.speed,
+            dmg: spec.dmg, range: spec.range, gold: 2, ranged: false, occult: false,
+            wildlife: false, boss: false, faction: 'cult', loot: 'raw_meat',
+            tier: 'normal', elite: false, summonedBy: e.id,
+            atkTimer: 0.6, atkPoseTimer: 0, animTime: 0, hurtFlash: 0, alerted: true,
+          }, false, 'normal'));
+        }
+      }
+    } else if (def.kind === 'trap') {
+      // Hex Trapper lays a visible armed iron hex trap on the ground!
+      if (this.traps.length < 10) {
+        const tx = e.wx + (dxP / dNorm) * 2.2;
+        const tz = e.wz + (dzP / dNorm) * 2.2;
+        this.traps.push({
+          id: `trap_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+          wx: tx, wy: inDungeon ? e.wy : sampleWorldHeight(tx, tz), wz: tz,
+          dmg: dmgVal, life: 24, ownerId: e.id, tex: 'hex_trap', w: 1.05, h: 0.62,
+        });
+      }
+    } else if (def.kind === 'dive') {
+      // Aerial Wraith swoops down cleanly towards player then climbs back up!
+      const move = resolveMovementWithColliders(e.wx, e.wz, e.wx + (dxP / dNorm) * 6.5, e.wz + (dzP / dNorm) * 6.5, e.clearance, colliders);
+      e.wx = move.x; e.wz = move.z;
+      e.wy = (inDungeon ? playerPos.y : sampleWorldHeight(e.wx, e.wz)) + 1.2;
+      if (Math.hypot(playerPos.x - e.wx, playerPos.z - e.wz) < 3.4 && !inTown) {
+        this.applyPlayerDamage(dmgVal, e.wx, e.wz, 'melee', audio);
+      }
+    } else if (def.kind === 'charge') {
+      // Sound-Hunting Stalker high-speed collision-checked lunge!
+      const move = resolveMovementWithColliders(e.wx, e.wz, e.wx + (dxP / dNorm) * 5.8, e.wz + (dzP / dNorm) * 5.8, e.clearance, colliders);
+      e.wx = move.x; e.wz = move.z;
+      if (!inDungeon) e.wy = sampleWorldHeight(e.wx, e.wz);
+      if (Math.hypot(playerPos.x - e.wx, playerPos.z - e.wz) < 3.2 && !inTown && hasLos) {
+        this.applyPlayerDamage(dmgVal, e.wx, e.wz, 'melee', audio);
       }
     }
   }
@@ -506,9 +702,16 @@ export class DoomInfiniteDirector {
     const simDt = dt * timeScale;
     const stealthMult = opts.crouching ? 0.52 : 1.0;
     const hatTarget = opts.hatPos || null;
+    const getCollidersAt = opts.getCollidersAt || null;
 
     this.damageFlash = Math.max(0, this.damageFlash - dt * 2.5);
     this.hitMarker = Math.max(0, this.hitMarker - dt * 4.5);
+
+    // Tick directional damage edge indicators!
+    for (let i = this.damageIndicators.length - 1; i >= 0; i--) {
+      this.damageIndicators[i].timer -= dt;
+      if (this.damageIndicators[i].timer <= 0) this.damageIndicators.splice(i, 1);
+    }
 
     // Survivalism Gentle Hunger Drain (100 -> 0 over ~28 minutes of active riding)
     const inTown = !inDungeon && isInSafeTown(playerPos.x, playerPos.z);
@@ -525,13 +728,33 @@ export class DoomInfiniteDirector {
       this.hp = Math.min(this.maxHp, this.hp + dt * 2.8);
     }
 
-    // Budgeted AI Loop + Multi-Frame Animation + Hat Distraction + Live Projectiles
+    // Update enemy-laid Hex Traps!
+    for (let i = this.traps.length - 1; i >= 0; i--) {
+      const tr = this.traps[i];
+      tr.life -= simDt;
+      if (tr.life <= 0) { this.traps.splice(i, 1); continue; }
+      if (!inTown && Math.hypot(playerPos.x - tr.wx, playerPos.z - tr.wz) < 1.35) {
+        audio?.playAttackSfx('trap_snap', 0.7);
+        this.applyPlayerDamage(tr.dmg, tr.wx, tr.wz, 'melee', audio);
+        this.traps.splice(i, 1);
+      }
+    }
+
+    // Budgeted AI Loop + Real A* Navigation + Solid Wall Collision + Separate LOS + 12 Archetypes!
     let ticked = 0, culled = 0;
     const detectBase = (this.hasArtifact('brimstone_lantern') ? 44 : 36) * stealthMult;
+    this.navDebug.paths = [];
 
-    for (const e of this.enemies) {
+    for (let eIdx = this.enemies.length - 1; eIdx >= 0; eIdx--) {
+      const e = this.enemies[eIdx];
+      if (!e.archetype) this._enrichEnemyArchetype(e, e.elite, e.tier);
+
       e.hurtFlash = Math.max(0, e.hurtFlash - dt * 4);
       e.atkPoseTimer = Math.max(0, e.atkPoseTimer - simDt);
+      e.recoveryTimer = Math.max(0, (e.recoveryTimer || 0) - simDt);
+      for (const k of Object.keys(e.attackCds || {})) {
+        if (e.attackCds[k] > 0) e.attackCds[k] = Math.max(0, e.attackCds[k] - simDt);
+      }
 
       const dxP = playerPos.x - e.wx;
       const dzP = playerPos.z - e.wz;
@@ -539,91 +762,185 @@ export class DoomInfiniteDirector {
       if (!inDungeon && dist > BUDGETS.AI_ACTIVE_RADIUS) { culled++; continue; }
       ticked++;
 
+      const colliders = getCollidersAt ? getCollidersAt(e.wx, e.wz) : [];
+      const los = hasLineOfSight(e.wx, e.wz, playerPos.x, playerPos.z, colliders, (e.wy || 0) + e.h * 0.55);
+      if (!los && e.alerted) this.navDebug.losBlocks++;
+
       // Animate Walk-1 / Walk-2 / Attack frames smoothly!
-      e.animTime += simDt * 5.2;
-      if (e.atkPoseTimer > 0) {
+      e.animTime += simDt * (e.kind === 'fist_rattler' ? 8.5 : 5.2);
+      if (e.atkPoseTimer > 0 || e.windup) {
         e.tex = `${e.kind}_atk`;
       } else {
         e.tex = (Math.floor(e.animTime) % 2 === 0) ? `${e.kind}_w1` : `${e.kind}_w2`;
       }
 
-      // Wildlife (Chickens wander / flee; Rattlesnakes strike only at close range!)
-      if (e.wildlife) {
-        if (e.kind === 'fist_chicken') {
-          const flee = dist < 10 ? -1 : 0.4;
-          const ang = flee < 0 ? Math.atan2(dzP, dxP) + Math.PI : Math.sin(e.animTime * 0.2 + e.wx) * Math.PI;
-          e.wx += Math.cos(ang) * e.speed * 0.55 * simDt;
-          e.wz += Math.sin(ang) * e.speed * 0.55 * simDt;
-          if (!inDungeon) e.wy = sampleWorldHeight(e.wx, e.wz);
-          continue;
-        }
+      // Passive chickens wander/flee with solid wall collision
+      if (e.wildlife && e.kind === 'fist_chicken') {
+        const flee = dist < 10 ? -1 : 0.4;
+        const ang = flee < 0 ? Math.atan2(dzP, dxP) + Math.PI : Math.sin(e.animTime * 0.2 + e.wx) * Math.PI;
+        const mv = resolveMovementWithColliders(e.wx, e.wz, e.wx + Math.cos(ang) * e.speed * 0.55 * simDt, e.wz + Math.sin(ang) * e.speed * 0.55 * simDt, 0.35, colliders);
+        e.wx = mv.x; e.wz = mv.z;
+        if (!inDungeon) e.wy = sampleWorldHeight(e.wx, e.wz);
+        continue;
       }
 
-      // High Noon Drifter HAT THROW DISTRACTION! Enemies within 26m turn & investigate Corzo's hat!
+      // High Noon Drifter HAT THROW DISTRACTION (collision-checked!)
       if (hatTarget && Math.hypot(hatTarget.wx - e.wx, hatTarget.wz - e.wz) < 26) {
-        const hdx = hatTarget.wx - e.wx;
-        const hdz = hatTarget.wz - e.wz;
-        const hd = Math.hypot(hdx, hdz);
+        const hdx = hatTarget.wx - e.wx, hdz = hatTarget.wz - e.wz, hd = Math.hypot(hdx, hdz);
         if (hd > 2.2) {
-          e.wx += (hdx / hd) * e.speed * 0.72 * simDt;
-          e.wz += (hdz / hd) * e.speed * 0.72 * simDt;
+          const mv = resolveMovementWithColliders(e.wx, e.wz, e.wx + (hdx / hd) * e.speed * 0.72 * simDt, e.wz + (hdz / hd) * e.speed * 0.72 * simDt, e.clearance, colliders);
+          e.wx = mv.x; e.wz = mv.z;
           if (!inDungeon) e.wy = sampleWorldHeight(e.wx, e.wz);
         }
         continue;
       }
 
-      if (dist < detectBase) e.alerted = true;
+      // Detection: Visual LOS OR Sound-Hunting Stalker hearing gunfire/sprinting!
+      const soundHearDist = e.soundSensitive ? (34 * (e.trait?.soundRadiusMult || 1.0)) : 20;
+      const hearsPlayer = (this.noiseLevel > 22 || isSprinting) && dist < soundHearDist && !opts.crouching;
+      if ((dist < detectBase && los) || hearsPlayer) {
+        e.alerted = true;
+        e.lastHeardPos = { x: playerPos.x, z: playerPos.z };
+      }
       if (!e.alerted) continue;
 
-      // Never walk into a safe Frontier town!
-      const nx = e.wx + (dxP / Math.max(0.1, dist)) * e.speed * simDt;
-      const nz = e.wz + (dzP / Math.max(0.1, dist)) * e.speed * simDt;
-      const stopDist = e.ranged ? 13 : 2.5;
-      if (dist > stopDist && (inDungeon || !isInSafeTown(nx, nz))) {
-        e.wx = nx;
-        e.wz = nz;
-        if (!inDungeon) e.wy = sampleWorldHeight(e.wx, e.wz);
+      // Active Attack Windup (Telegraph -> Impact!)
+      if (e.windup) {
+        e.windup.timer -= simDt;
+        e.telegraphFlash = 1.0 - Math.max(0, e.windup.timer / Math.max(0.05, e.windup.maxTimer));
+        // Creeper/exploder cancels fuse if player escapes far outside blast zone
+        if (e.windup.def.kind === 'explode' && dist > (e.windup.def.aoeRadius || 6.2) * 1.35) {
+          e.windup = null;
+          e.telegraphFlash = 0;
+        } else if (e.windup.timer <= 0) {
+          const finishedDef = e.windup.def;
+          e.windup = null;
+          e.telegraphFlash = 0;
+          this._executeEnemyAttack(e, finishedDef, playerPos, dist, los, inTown, inDungeon, colliders, audio, opts);
+          if (e.selfDetonated && opts.onSelfDetonate) opts.onSelfDetonate(eIdx);
+        }
+        continue;
+      }
+      e.telegraphFlash = Math.max(0, (e.telegraphFlash || 0) - dt * 4);
+
+      if (e.recoveryTimer > 0) continue;
+
+      // Real A* Navigation around solid buildings, walls & fences (per-agent clearance!)
+      const goalX = los ? playerPos.x : (e.lastHeardPos?.x ?? playerPos.x);
+      const goalZ = los ? playerPos.z : (e.lastHeardPos?.z ?? playerPos.z);
+      e.navReplanTimer = (e.navReplanTimer ?? 0) - simDt;
+      if (e.navReplanTimer <= 0 && e.flyAltitude <= 0) {
+        e.navReplanTimer = 0.55 + Math.random() * 0.35;
+        const pathRes = findPathAStar(e.wx, e.wz, goalX, goalZ, e.clearance, colliders, { cellSize: 2.0, maxExpansions: 220 });
+        e.navPath = pathRes.path;
+        e.navBlocked = !pathRes.ok;
+      }
+      if (e.navPath && e.navPath.length > 0 && this.navDebug.paths.length < 16) {
+        this.navDebug.paths.push({ id: e.id, kind: e.kind, x: e.wx, z: e.wz, clearance: e.clearance, blocked: e.navBlocked, los, pts: e.navPath.slice(0, 8) });
       }
 
-      // Attack / Launch Deflectable Enemy Projectile!
-      e.atkTimer -= simDt;
-      if (e.atkTimer <= 0 && dist <= Math.max(3.2, e.range) && !inTown) {
-        e.atkTimer = e.ranged ? (1.65 + Math.random() * 0.9) : (1.1 + Math.random() * 0.4);
-        e.atkPoseTimer = 0.28;
-        if (e.ranged && dist > 3.5) {
-          // Spawn a real 3D moving projectile so Corzo's Bullwhip [1 / RMB] can physically swat it back!
-          const pSpd = e.occult ? 24 : 30;
-          this.enemyProjectiles.push({
-            wx: e.wx, wy: e.wy + e.h * 0.62, wz: e.wz,
-            vx: (dxP / dist) * pSpd, vy: ((playerPos.y + 1.3 - (e.wy + e.h * 0.62)) / dist) * pSpd, vz: (dzP / dist) * pSpd,
-            dmg: e.dmg, occult: e.occult, reflected: false, ownerId: e.id,
-            tex: e.occult ? 'fx_flame' : 'fx_expl_1', life: 3.0,
-          });
-          audio?.playGunshot('enemy');
-        } else if (dist <= 3.5) {
-          this.hp = Math.max(1, this.hp - e.dmg);
-          this.damageFlash = 0.8;
-          audio?.playReal('hnd_bullet_hit', 0.55);
+      // Compute movement velocity honoring preferred combat distance, strafing, retreat & path waypoints!
+      let moveX = 0, moveZ = 0;
+      if (e.flyAltitude > 0) {
+        // Aerial Swooper orbits high above player!
+        const orbAng = Math.atan2(e.wz - playerPos.z, e.wx - playerPos.x) + simDt * 1.1;
+        const targetX = playerPos.x + Math.cos(orbAng) * 10.5;
+        const targetZ = playerPos.z + Math.sin(orbAng) * 10.5;
+        const adx = targetX - e.wx, adz = targetZ - e.wz, ad = Math.hypot(adx, adz) || 1;
+        e.wx += (adx / ad) * e.speed * simDt;
+        e.wz += (adz / ad) * e.speed * simDt;
+        const desiredY = (inDungeon ? playerPos.y : sampleWorldHeight(e.wx, e.wz)) + e.flyAltitude;
+        e.wy += (desiredY - e.wy) * Math.min(1, simDt * 2.2);
+      } else {
+        const pref = e.preferredRange || 2.2;
+        if (e.retreatDist && dist < e.retreatDist && los) {
+          // Ranged / Support / Summoner backs up to maintain tactical spacing
+          moveX = -(dxP / Math.max(0.1, dist)) * e.speed * 0.78;
+          moveZ = -(dzP / Math.max(0.1, dist)) * e.speed * 0.78;
+        } else if (!los || dist > pref + 0.8) {
+          // Follow A* path waypoint around buildings/obstacles!
+          while (e.navPath && e.navPath.length > 1 && Math.hypot(e.navPath[0].x - e.wx, e.navPath[0].z - e.wz) < 1.2) {
+            e.navPath.shift();
+          }
+          const wp = (e.navPath && e.navPath.length > 0) ? e.navPath[0] : (e.navBlocked ? null : { x: goalX, z: goalZ });
+          if (wp) {
+            const wdx = wp.x - e.wx, wdz = wp.z - e.wz, wd = Math.hypot(wdx, wdz);
+            if (wd > 0.35) {
+              moveX = (wdx / wd) * e.speed;
+              moveZ = (wdz / wd) * e.speed;
+            }
+          }
+        } else if (e.strafeWeight > 0.25 && los) {
+          // Tactical flank / strafe around player!
+          const sx = -(dzP / Math.max(0.1, dist)) * e.strafeDir;
+          const sz = (dxP / Math.max(0.1, dist)) * e.strafeDir;
+          moveX = sx * e.speed * e.strafeWeight;
+          moveZ = sz * e.speed * e.strafeWeight;
+        }
+
+        if (Math.abs(moveX) > 0.01 || Math.abs(moveZ) > 0.01) {
+          const tx = e.wx + moveX * simDt;
+          const tz = e.wz + moveZ * simDt;
+          if (inDungeon || !isInSafeTown(tx, tz)) {
+            const mv = resolveMovementWithColliders(e.wx, e.wz, tx, tz, e.clearance, colliders);
+            if (mv.blocked) {
+              this.navDebug.wallBlocks++;
+              e.strafeDir *= -1;
+              e.navReplanTimer = 0; // Immediately replan around wall!
+            }
+            e.wx = mv.x;
+            e.wz = mv.z;
+            if (!inDungeon) e.wy = sampleWorldHeight(e.wx, e.wz);
+          }
+        }
+      }
+
+      // Context-aware Attack Selection & Telegraphed Windup Start!
+      if (!inTown) {
+        const alliesHurt = e.attacks.includes('ally_heal_chant') && this.enemies.some((a) => a !== e && a.hp < a.maxHp * 0.85 && Math.hypot(a.wx - e.wx, a.wz - e.wz) < 18);
+        const summonsCount = e.attacks.includes('summon_vermin') ? this.enemies.filter((a) => a.summonedBy === e.id).length : 0;
+        const chosen = chooseEnemyAttack(e, dist, los, alliesHurt, summonsCount);
+        if (chosen) {
+          // Ranged/melee checks MUST respect solid walls!
+          const needsLos = chosen.kind === 'ranged' || chosen.kind === 'volley' || chosen.kind === 'homing' || chosen.kind === 'melee' || chosen.kind === 'shield_melee';
+          if (!needsLos || los) {
+            e.windup = { def: chosen, timer: chosen.windup || 0.25, maxTimer: chosen.windup || 0.25 };
+            if (chosen.windupSfx) audio?.playAttackSfx(chosen.windupSfx, 0.55);
+          }
         }
       }
     }
 
-    // Update live Enemy / Reflected Projectiles
+    // Update live Enemy / Reflected Projectiles (NOW BLOCKED BY SOLID WALLS!)
     for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
       const pr = this.enemyProjectiles[i];
       pr.life -= simDt;
-      pr.wx += pr.vx * simDt;
-      pr.wy += pr.vy * simDt;
-      pr.wz += pr.vz * simDt;
+      if (pr.homing && !pr.reflected) {
+        const hdx = playerPos.x - pr.wx, hdz = playerPos.z - pr.wz, hd = Math.hypot(hdx, hdz) || 1;
+        const spd = Math.hypot(pr.vx, pr.vz) || 18;
+        pr.vx += ((hdx / hd) * spd - pr.vx) * Math.min(1, simDt * 1.9);
+        pr.vz += ((hdz / hd) * spd - pr.vz) * Math.min(1, simDt * 1.9);
+      }
+      const nextX = pr.wx + pr.vx * simDt;
+      const nextY = pr.wy + pr.vy * simDt;
+      const nextZ = pr.wz + pr.vz * simDt;
+
+      // Solid wall check — projectiles NEVER travel through solid buildings/walls!
+      const pCols = getCollidersAt ? getCollidersAt(pr.wx, pr.wz) : [];
+      if (segmentHitsSolidWall(pr.wx, pr.wy, pr.wz, nextX, nextY, nextZ, pCols)) {
+        this.navDebug.projWallHits++;
+        this.enemyProjectiles.splice(i, 1);
+        continue;
+      }
+
+      pr.wx = nextX; pr.wy = nextY; pr.wz = nextZ;
       if (pr.life <= 0) { this.enemyProjectiles.splice(i, 1); continue; }
 
       if (!pr.reflected) {
         const dp = Math.hypot(pr.wx - playerPos.x, pr.wz - playerPos.z);
         if (dp < 1.25 && Math.abs(pr.wy - (playerPos.y + 1.3)) < 1.6) {
           if (!inTown) {
-            this.hp = Math.max(1, this.hp - pr.dmg);
-            this.damageFlash = 0.78;
-            audio?.playReal('hnd_bullet_hit', 0.6);
+            this.applyPlayerDamage(pr.dmg, pr.srcX ?? pr.wx, pr.srcZ ?? pr.wz, pr.damageKind || 'gunfire', audio);
           }
           this.enemyProjectiles.splice(i, 1);
         }
@@ -676,21 +993,18 @@ export class DoomInfiniteDirector {
     if (!e) return null;
     this.enemies.splice(index, 1);
 
-    // Hakros Enemy Cleaner staggered corpse registration (30..60s timer, 3 retries, protects bosses!)
+    // LATEST CORPSE BEHAVIOR: play death animation cleanly (0.95s) then REMOVE body!
+    // Collectible loot spawns below as an INDEPENDENT persistent `loot_satchel` world drop!
     this.corpses.push({
       id: `corpse_${e.id}`,
       tex: `${e.kind}_dead`, wx: e.wx, wy: e.wy, wz: e.wz,
-      w: e.boss ? 2.8 : 1.75, h: e.boss ? 1.5 : 0.95,
-      lootable: e.wildlife, lootItem: e.loot, name: e.name,
-      protected: !!e.boss,
-      hasUnlootedDrop: false,
-      cleanTimer: 30 + Math.random() * 30,
-      graceRetries: 3,
+      w: e.boss ? 2.6 : 1.65, h: e.boss ? 1.4 : 0.9,
+      name: e.name,
+      questImportant: false, // Ordinary enemies & even ordinary bosses dissolve after death anim; quest NPCs stay preserved!
+      dyingAnimTimer: 0.95,
     });
     while (this.corpses.length > BUDGETS.MAX_CORPSES) {
-      const idxRem = this.corpses.findIndex((c) => !c.protected);
-      if (idxRem >= 0) this.corpses.splice(idxRem, 1);
-      else break;
+      this.corpses.shift();
     }
 
     // DOOMablo 6-tier rarity loot roll + DOOM Infinite Soul Shards!
@@ -724,12 +1038,12 @@ export class DoomInfiniteDirector {
       }
     }
 
-    // Spawn real pickable 3D world loot drop scaled by DOOMablo Rarity Tier!
-    if (spawnDropFn && e.loot) {
-      const spr = e.loot === 'raw_meat' ? 'turkey_food' : e.loot === 'whiskey' ? 'whiskey_btl'
-        : e.loot === 'snake_oil' ? 'snake_oil' : e.loot === 'burt_badge' ? 'gold_bag' : 'gold_bag';
-      const qty = (e.loot.startsWith('ammo_') ? 6 : 1) + rarity.bonusQty;
-      spawnDropFn(e.wx, e.wy, e.wz, e.loot, qty, spr, rarity);
+    // Independent collectible persistent world loot satchel (remains AFTER body disappears!)
+    if (spawnDropFn) {
+      const lootItem = e.loot || 'ammo_lead';
+      const spr = 'loot_satchel';
+      const qty = (lootItem.startsWith('ammo_') ? 6 : 1) + rarity.bonusQty;
+      spawnDropFn(e.wx, e.wy, e.wz, lootItem, qty, spr, rarity);
     }
 
     return { name: e.name, gold: reward, boss: e.boss, wildlife: e.wildlife, loot: e.loot, rarity };

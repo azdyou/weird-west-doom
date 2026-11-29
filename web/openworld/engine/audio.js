@@ -22,6 +22,9 @@ const REAL_SFX_LIST = [
   'fist_chicken', 'fist_rattler', 'fist_enemy_shot',
   'surv_axe_swing', 'surv_axe_chop', 'surv_pick_clang',
   'surv_wood_fall', 'surv_build_plank', 'surv_loot',
+  'rat_bite', 'dog_bark', 'dog_bite', 'dog_die', 'dog_idle',
+  'crow_caw', 'crow_flap', 'hawk_screech', 'bird_die',
+  'amb_horse', 'amb_bird', 'amb_drip',
 ];
 
 export class FrontierAudio {
@@ -147,8 +150,11 @@ export class FrontierAudio {
       hnd_boom: 'hnd_grenade_boom',
       hnd_slide: 'hnd_combat_slide',
       hnd_bullet_hit: 'hnd_whip_hit',
-      hnd_pickup: 'hnd_coin',
-      surv_eat: 'hnd_coin',
+      hnd_pickup: 'surv_loot',
+      surv_eat: 'surv_loot',
+      hnd_coin: 'surv_loot',
+      melee_bite: 'rat_bite',
+      melee_claw: 'dog_bite',
     };
     const resolved = aliases[key] || key;
     this.unlock();
@@ -190,6 +196,36 @@ export class FrontierAudio {
     src.connect(f).connect(g).connect(this.masterGain);
     src.start(now);
     this.stats.synthPlays++;
+  }
+
+  // Explicit Per-Attack & Wildlife Audio Dispatcher (GUARANTEES rat bites NEVER play gunshots!)
+  playAttackSfx(sfxKey, vol = 0.7) {
+    this.unlock();
+    if (!this.ctx || this.muted) return;
+    this.stats.lastAttackSfx = sfxKey;
+    if (sfxKey === 'gun_enemy') { this.playGunshot('enemy'); return; }
+    if (sfxKey === 'explosion') { if (!this.playReal('hnd_grenade_boom', vol)) this._noiseBurst(0.55, 140, 0.8, vol); return; }
+    if (sfxKey === 'rat_bite') {
+      if (!this.playReal('rat_bite', vol, 1.18)) this._noiseBurst(0.09, 1450, 3.5, vol * 0.65);
+      return;
+    }
+    if (sfxKey === 'dog_bite' || sfxKey === 'melee_claw') {
+      if (!this.playReal('dog_bite', vol, 1.0)) this._noiseBurst(0.11, 680, 2.0, vol * 0.7);
+      return;
+    }
+    if (sfxKey === 'dog_bark') { if (!this.playReal('dog_bark', vol, 0.95 + Math.random() * 0.15)) this._noiseBurst(0.12, 520, 2.2, vol * 0.6); return; }
+    if (sfxKey === 'crow_caw') { if (!this.playReal('crow_caw', vol, 0.92 + Math.random() * 0.16)) this._noiseBurst(0.16, 1280, 4.0, vol * 0.45); return; }
+    if (sfxKey === 'crow_flap') { if (!this.playReal('crow_flap', vol, 1.0)) this._noiseBurst(0.14, 340, 1.2, vol * 0.4); return; }
+    if (sfxKey === 'hawk_screech') { if (!this.playReal('hawk_screech', vol, 1.0)) this._noiseBurst(0.22, 1850, 4.5, vol * 0.55); return; }
+    if (sfxKey === 'horse_whinny') { if (!this.playReal('amb_horse', vol, 0.95 + Math.random() * 0.1)) this._noiseBurst(0.26, 780, 3.0, vol * 0.45); return; }
+    if (sfxKey === 'fuse_hiss') { this._noiseBurst(0.32, 3400, 1.8, vol * 0.52); return; }
+    if (sfxKey === 'void_warp') { this._noiseBurst(0.22, 2100, 5.2, vol * 0.6); return; }
+    if (sfxKey === 'melee_slam') { this._noiseBurst(0.34, 110, 0.9, vol * 0.9); return; }
+    if (sfxKey === 'shield_clang') { if (!this.playReal('surv_pick_clang', vol, 1.25)) this._noiseBurst(0.14, 2400, 6.0, vol * 0.6); return; }
+    if (sfxKey === 'hex_cast') { if (!this.playReal('hnd_staff_fire', vol * 0.85, 1.15)) this._noiseBurst(0.22, 920, 3.0, vol * 0.5); return; }
+    if (sfxKey === 'trap_snap') { if (!this.playReal('surv_pick_clang', vol, 0.85)) this._noiseBurst(0.10, 1600, 3.0, vol * 0.7); return; }
+    if (sfxKey === 'wind_gust') { this._noiseBurst(0.28, 720, 1.4, vol * 0.65); return; }
+    if (!this.playReal(sfxKey, vol)) this._noiseBurst(0.12, 520, 1.8, vol * 0.55);
   }
 
   playGunshot(type = 'revolver') {
