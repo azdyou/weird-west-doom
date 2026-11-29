@@ -1,6 +1,7 @@
 // ============================================================================
-// THE WEIRD WEST — Kenshi World States, Fallout: New Vegas Dialogue/Barter/
-// Skill Checks/Quests, and Survivalism Workbench Crafting & Construction.
+// THE WEIRD WEST — Linked Multi-Node Branching NPC Conversations
+// (GZDoom p_conversation.cpp + Fallout: New Vegas Skill/Rep/Quest Checks),
+// Kenshi World States, Barter Economy & Full Survivalism 3D Construction!
 // ============================================================================
 
 import { ITEM_CATALOG } from './unifiedInventory.js';
@@ -24,192 +25,344 @@ export const CRAFTING_RECIPES = [
   { id: 'craft_berries',   name: 'Mash Survivalism Berry Mash',       in: { wild_berries: 2 },              out: { berry_mash: 1 },      desc: 'Restores +32 Hunger & +18 HP.' },
 ];
 
+// Full Survivalism 3D Ghost Blueprint Construction Catalog (Rotatable, Validated, Dismantlable!)
 export const BUILD_STRUCTURES = [
-  { id: 'campfire',   name: 'Frontier Campfire',    cost: { timber: 2 },              desc: 'Warm light, rest point, cooking fire & safe camp marker.' },
-  { id: 'bedroll',    name: 'Frontier Bedroll',     cost: { timber: 2, pelt: 1 },     desc: 'Sleep through night to restore full HP, Stamina & calm Pressure.' },
-  { id: 'stash',      name: 'Shared Stash Chest',   cost: { timber: 3, iron_ore: 2 }, desc: 'Build an accessible Blood West shared storage chest anywhere.' },
-  { id: 'barricade',  name: 'Timber Barricade',     cost: { timber: 3 },              desc: 'Solid wooden frontier cover blocking outlaw movement & fire.' },
-  { id: 'lantern',    name: 'Brass Lantern Post',   cost: { timber: 1, iron_ore: 1 }, desc: 'Permanent glowing frontier post lighting camp at night.' },
+  { id: 'campfire',   name: 'Frontier Campfire',    radius: 1.4, cost: { timber: 2 },                         desc: 'Stone-ring fire pit for warmth, cooking & safe resting.' },
+  { id: 'bedroll',    name: 'Frontier Bedroll',     radius: 1.4, cost: { timber: 2, pelt: 1 },                desc: 'Quilted canvas bedroll to sleep through night & restore vitals.' },
+  { id: 'workbench',  name: 'Frontier Workbench',   radius: 1.6, cost: { timber: 4, iron_ore: 1 },            desc: 'Real 3D carpentry bench to craft ammo, tonics & gear anywhere.' },
+  { id: 'furnace',    name: 'Smelter Furnace',      radius: 1.5, cost: { iron_ore: 3, coal: 2 },              desc: 'Stone frontier forge smelting ore & radiating warm firelight.' },
+  { id: 'stash',      name: 'Shared Stash Chest',   radius: 1.4, cost: { timber: 3, iron_ore: 2 },            desc: 'Banded wooden Blood West shared storage trunk.' },
+  { id: 'barricade',  name: 'Timber Barricade',     radius: 1.8, cost: { timber: 3 },                         desc: 'Solid rotatable wooden breastwork blocking outlaw advance.' },
+  { id: 'lantern',    name: 'Brass Lantern Post',   radius: 1.0, cost: { timber: 1, iron_ore: 1 },            desc: 'Tall frontier timber post with warm night lantern.' },
+  { id: 'cabin',      name: 'Timber Frontier Cabin',radius: 2.8, cost: { timber: 6, iron_ore: 2 },            desc: 'Walk-in roofed timber shelter complete with bedroll & porch light!' },
+  { id: 'watchtower', name: 'Frontier Watchtower',  radius: 2.6, cost: { timber: 7, iron_ore: 2 },            desc: 'Elevated 4-leg timber lookout tower with beacon light.' },
+  { id: 'sapling',    name: 'Plant Pine Sapling',   radius: 1.0, cost: { timber: 1 },                         desc: 'Plants a living Survivalism sapling that grows into a choppable pine!' },
 ];
 
+// ============================================================================
+// LINKED MULTI-NODE BRANCHING NPC DIALOGUES (GZDoom p_conversation.cpp pattern!)
+// Each NPC defines a graph of `nodes` with `text(rpg, inv, director)` & `options`.
+// Selecting any option transitions cleanly to `nextNode` (NEVER closes early!)
+// until the player explicitly selects `[Goodbye]` or clicks Close/Esc!
+// ============================================================================
 export const NPC_DIALOGUES = {
   sheriff_vance: {
     name: 'Sheriff Silas Vance',
     role: 'Dustwater Crossing Marshal (Fistful)',
     faction: 'marshals',
-    greeting: (rpg) => {
-      const ws = rpg.worldStates;
-      if (ws.corbucciCleared) {
-        return "You actually brought down Black Hand Burt out at Corbucci! Dustwater's streets are safe again—every trader in the county owes you a drink.";
-      }
-      if (ws.mineCleared) {
-        return "Word came down from Black Hollow—you drove those horrors back into the deep rock. Now Black Hand Burt's outlaws at Corbucci and Rio Lobo are our last big headache.";
-      }
-      return "Easy on that Thunderhawk iron, drifter. Dustwater Crossing is the last peaceful stretch between El Passo and the Redrock Badlands. Black Hollow Silver Mine went dark, and Burt's syndicate is squeezing Fort Rio Lobo.";
+    nodes: {
+      root: {
+        text: (rpg) => {
+          const ws = rpg.worldStates;
+          if (ws.corbucciCleared) {
+            return "You actually brought down Black Hand Burt out at Corbucci! Dustwater's streets are safe again—every trader in the county owes you a drink.";
+          }
+          if (ws.mineCleared) {
+            return "Word came down from Black Hollow—you drove those horrors back into the deep rock. Now Black Hand Burt's outlaws at Corbucci and Rio Lobo are our last big headache.";
+          }
+          return "Easy on that Thunderhawk iron, drifter. Dustwater Crossing is the last peaceful stretch between El Passo and the Redrock Badlands. Black Hollow Silver Mine went dark, and Burt's syndicate is squeezing Fort Rio Lobo.";
+        },
+        options: [
+          { id: 'ask_bounty', label: 'Tell me about Black Hand Burt and the syndicate.', nextNode: 'burt_intel', effect: (rpg) => { rpg.acceptQuest('hunt_burt'); return null; } },
+          { id: 'ask_frontier', label: 'What else is threatening the county right now?', nextNode: 'frontier_briefing' },
+          {
+            id: 'skill_guns',
+            label: '[Guns 40] I can drill a silver dollar at fifty paces—spare any Silver rounds?',
+            skillCheck: { skill: 'guns', req: 40 },
+            nextNode: 'root',
+            effect: (rpg, inv, passed) => {
+              if (rpg.flags.vanceSilverGiven) return "Already handed you my last reserve box, deadeye. Check the workbench if you need more.";
+              if (passed) {
+                rpg.flags.vanceSilverGiven = true;
+                inv.addItem('ammo_silver', 12);
+                inv.addItem('ammo_salt', 8);
+                rpg.adjustRep('marshals', 8);
+                return "[Guns Check PASSED] Steady eyes and faster hands—take 12 .45 Silver Rounds and 8 Consecrated Salt loads from the Sheriff's lockbox.";
+              }
+              return "[Guns Check FAILED (Need 40)] Talk's cheap in Redrock country. Drop a few outlaws or clear a mine drift first, then we'll talk.";
+            },
+          },
+          {
+            id: 'claim_rewards',
+            label: 'Collect Bounties & Report Frontier Progress',
+            nextNode: 'root',
+            effect: (rpg, inv, _, director) => {
+              let paid = 0;
+              if (rpg.worldStates.mineCleared && !rpg.flags.paidMine) { rpg.flags.paidMine = true; paid += 95; rpg.completeQuest('clear_mine'); }
+              if (rpg.worldStates.corbucciCleared && !rpg.flags.paidBurt) { rpg.flags.paidBurt = true; paid += 150; rpg.completeQuest('hunt_burt'); }
+              if (rpg.worldStates.tempioSealed && !rpg.flags.paidTempio) { rpg.flags.paidTempio = true; paid += 120; rpg.completeQuest('seal_tempio'); }
+              if (paid > 0) {
+                director.gold += paid;
+                rpg.adjustRep('marshals', 15);
+                return `Marshal's Office pays out $${paid} in hard frontier coin! Dustwater Crossing grows stronger under your watch.`;
+              }
+              return "No unclaimed warrants right now. Clear Black Hollow Mine, liberate Fort Rio Lobo, seal Tempio Del Diablo, or hunt Black Hand Burt at Corbucci.";
+            },
+          },
+          { id: 'open_barter', label: 'Open Frontier Trade & Supplies [Barter]', openBarter: true },
+          { id: 'bye', label: 'I should get back on the trail. [Goodbye]', close: true },
+        ],
+      },
+      burt_intel: {
+        text: () => "Black Hand Burt holds Corbucci Stronghold far to the west—built straight out of the Magnificent Five badlands. His fort sits over an old prison basement packed with TNT barrels and Gatling desperados. Bring me his spur for $150.",
+        options: [
+          { id: 'burt_tactics', label: 'Any tactical advice for storming Corbucci?', nextNode: 'burt_tactics' },
+          { id: 'burt_night', label: 'Should I hit his fort at night or in daylight?', nextNode: 'night_warning' },
+          { id: 'back_root', label: 'Let us talk about something else.', nextNode: 'root' },
+          { id: 'bye', label: 'I will bring you Burt\'s head. [Goodbye]', close: true },
+        ],
+      },
+      burt_tactics: {
+        text: () => "Shoot his red TNT barrels before his boys spread out—the chain blast clears half the courtyard! And watch his return fire: time your Bullwhip lash right before a bolt hits and you can crack it straight back into his teeth.",
+        options: [
+          { id: 'back_root', label: 'Got it. Anything else on the board?', nextNode: 'root' },
+          { id: 'bye', label: 'Obliged, Sheriff. [Goodbye]', close: true },
+        ],
+      },
+      frontier_briefing: {
+        text: () => "Three big flashpoints besides Burt: Black Hollow Silver Mine up northeast has been overrun by Shadows; Broker Archi's holding Fort Rio Lobo toll-bridge to the east; and dark smoke keeps rising from Tempio Del Diablo down southeast.",
+        options: [
+          { id: 'night_warn', label: 'What happens out in the badlands after sundown?', nextNode: 'night_warning' },
+          { id: 'ask_colonies', label: 'I spotted outlaw camps popping up off the trails.', nextNode: 'colony_talk' },
+          { id: 'back_root', label: 'Back to our main business.', nextNode: 'root' },
+        ],
+      },
+      night_warning: {
+        text: () => "Stay near town lanterns or build yourself a proper campfire and cabin once twilight hits. After 18:00 the wilderness wakes up—night raiders, coyote packs, and Hollow Sun wraiths stalk anyone making noise outside safe settlements.",
+        options: [
+          { id: 'back_root', label: 'Good to know. Back to other matters.', nextNode: 'root' },
+          { id: 'bye', label: 'I will keep my iron oiled. [Goodbye]', close: true },
+        ],
+      },
+      colony_talk: {
+        text: () => "Vagrant Colonies—roving bands throwing up watchtowers and timber lean-tos in the badlands. Clear their camps before they spread, or they'll choke the supply roads between Silverton and El Passo.",
+        options: [
+          { id: 'back_root', label: 'Understood. Let us discuss something else.', nextNode: 'root' },
+          { id: 'bye', label: 'I will clear them out. [Goodbye]', close: true },
+        ],
+      },
     },
-    options: [
-      {
-        id: 'ask_bounty',
-        label: 'Tell me about Black Hand Burt and the outlaws. [Quest]',
-        effect: (rpg) => {
-          rpg.acceptQuest('hunt_burt');
-          return "Burt holds Corbucci Stronghold far to the west—built straight out of the Magnificent Five badlands. Take Silver rounds, Dynamite, and your Whip. Bring back his spur for $150 and Marshal protection across the county.";
-        },
-      },
-      {
-        id: 'skill_guns',
-        label: '[Guns 40] I can drill a silver dollar at fifty paces—spare any Silver rounds?',
-        skillCheck: { skill: 'guns', req: 40 },
-        effect: (rpg, inv, passed) => {
-          if (rpg.flags.vanceSilverGiven) return "Already handed you my last reserve box, deadeye. Check the workbench if you need more.";
-          if (passed) {
-            rpg.flags.vanceSilverGiven = true;
-            inv.addItem('ammo_silver', 12);
-            inv.addItem('ammo_salt', 8);
-            rpg.adjustRep('marshals', 8);
-            return "[Guns Check PASSED] Steady eyes and faster hands—take 12 .45 Silver Rounds and 8 Consecrated Salt loads from the Sheriff's lockbox.";
-          }
-          return "[Guns Check FAILED (Need 40)] Talk's cheap in Redrock country. Drop a few outlaws or clear a mine drift first, then we'll talk.";
-        },
-      },
-      {
-        id: 'claim_rewards',
-        label: 'Collect Bounties & Report Frontier Progress',
-        effect: (rpg, inv, _, director) => {
-          let paid = 0;
-          if (rpg.worldStates.mineCleared && !rpg.flags.paidMine) {
-            rpg.flags.paidMine = true; paid += 95; rpg.completeQuest('clear_mine');
-          }
-          if (rpg.worldStates.corbucciCleared && !rpg.flags.paidBurt) {
-            rpg.flags.paidBurt = true; paid += 150; rpg.completeQuest('hunt_burt');
-          }
-          if (rpg.worldStates.tempioSealed && !rpg.flags.paidTempio) {
-            rpg.flags.paidTempio = true; paid += 120; rpg.completeQuest('seal_tempio');
-          }
-          if (paid > 0) {
-            director.gold += paid;
-            rpg.adjustRep('marshals', 15);
-            return `Marshal's Office pays out $${paid} in hard frontier coin! Dustwater Crossing grows stronger under your watch.`;
-          }
-          return "No unclaimed warrants right now. Clear Black Hollow Mine, liberate Fort Rio Lobo, seal Tempio Del Diablo, or hunt Black Hand Burt at Corbucci.";
-        },
-      },
-      { id: 'open_barter', label: 'Open Frontier Trade & Supplies [Barter]', openBarter: true },
-    ],
   },
 
   saloon_doc: {
     name: 'Roy "Doc" Hollister',
     role: "Roy's Saloon Proprietor (Fistful / El Passo)",
     faction: 'marshals',
-    greeting: (rpg) => rpg.worldStates.corbucciCleared
-      ? "Piano's playing loud tonight! With Burt gone, stagecoaches from Sunrise and El Passo are rolling straight to my swinging doors."
-      : "Pull up a chair by the poker table, stranger. Got cold El Passo Rye, DBP30 Snake Oil, and rumors from Sunrise to Tempio Del Diablo.",
-    options: [
-      {
-        id: 'ask_tempio',
-        label: 'What are the townsfolk whispering about Tempio Del Diablo?',
-        effect: (rpg) => {
-          rpg.acceptQuest('seal_tempio');
-          return "Southeast across the desert ridge stands Tempio Del Diablo—an old adobe mission turned occult altar. Cultists and Desert Demons crawl out of its crypts after dusk. Silver rounds and Consecrated Salt put 'em down.";
-        },
+    nodes: {
+      root: {
+        text: (rpg) => rpg.worldStates.corbucciCleared
+          ? "Piano's playing loud tonight! With Burt gone, stagecoaches from Sunrise and El Passo are rolling straight to my swinging doors."
+          : "Pull up a chair by the poker table, stranger. Got cold El Passo Rye, DBP30 Snake Oil, and rumors from Sunrise to Tempio Del Diablo.",
+        options: [
+          { id: 'ask_tempio', label: 'What are the townsfolk whispering about Tempio Del Diablo?', nextNode: 'tempio_lore', effect: (rpg) => { rpg.acceptQuest('seal_tempio'); return null; } },
+          { id: 'ask_weapons', label: 'Heard you know a trick or two about gunslinging.', nextNode: 'gunslinger_tips' },
+          {
+            id: 'skill_barter',
+            label: '[Barter 35] Cut me a wholesale price on supplies—I bring in pelts and ore.',
+            skillCheck: { skill: 'barter', req: 35 },
+            nextNode: 'root',
+            effect: (rpg, _, passed) => {
+              if (passed) {
+                rpg.flags.barterDiscount = true;
+                return "[Barter Check PASSED] You drive a sharp bargain, drifter. 20% discount across all frontier traders from here to Silverton.";
+              }
+              return "[Barter Check FAILED (Need 35)] Raise your Barter skill first—gold talks loudest on this frontier.";
+            },
+          },
+          { id: 'open_barter', label: 'Browse Saloon Stock & Sell Loot [Barter]', openBarter: true },
+          { id: 'bye', label: 'Keep the rye cold, Doc. [Goodbye]', close: true },
+        ],
       },
-      {
-        id: 'skill_barter',
-        label: '[Barter 35] Cut me a wholesale price on supplies—I bring in pelts and ore.',
-        skillCheck: { skill: 'barter', req: 35 },
-        effect: (rpg, _, passed) => {
-          if (passed) {
-            rpg.flags.barterDiscount = true;
-            return "[Barter Check PASSED] You drive a sharp bargain, drifter. 20% discount across all frontier traders from here to Silverton.";
-          }
-          return "[Barter Check FAILED (Need 35)] Raise your Barter skill first—gold talks loudest on this frontier.";
-        },
+      tempio_lore: {
+        text: () => "Southeast across the desert ridge stands Tempio Del Diablo—an old adobe mission turned Legendary occult altar. Cultists and Desert Demons crawl out of its crypts after dusk. Load Silver rounds [G] and Consecrated Salt before descending.",
+        options: [
+          { id: 'ask_artifacts', label: 'Are the rumors about cursed frontier artifacts true?', nextNode: 'artifact_talk' },
+          { id: 'back_root', label: 'Let us talk about something else.', nextNode: 'root' },
+          { id: 'bye', label: 'Thanks for the warning. [Goodbye]', close: true },
+        ],
       },
-      { id: 'open_barter', label: 'Browse Saloon Stock & Sell Loot [Barter]', openBarter: true },
-    ],
+      artifact_talk: {
+        text: () => "Dead true. Rare and Legendary strongholds hold relics—Brimstone Spurs, Mythic cylinders, Hollow Sun Idols. The higher the region's Curse Rank climbs, the deadlier the elites get... and the rarer the loot they drop.",
+        options: [
+          { id: 'back_root', label: 'Back to the bar.', nextNode: 'root' },
+          { id: 'bye', label: 'See you around, Doc. [Goodbye]', close: true },
+        ],
+      },
+      gunslinger_tips: {
+        text: () => "Press [Z] for Deadeye Quickdraw to mark targets in slow motion, [C] while sprinting to combat-slide down redrock hills, [T] to toss your hat as bait, and right-click with the Bullwhip to parry fireballs clean out of the air!",
+        options: [
+          { id: 'back_root', label: 'Sharp advice. Anything else?', nextNode: 'root' },
+          { id: 'bye', label: 'I will put that to use. [Goodbye]', close: true },
+        ],
+      },
+    },
   },
 
   bridge_archi: {
     name: 'Broker Archi',
     role: 'Fort Rio Lobo & Bloody River Crossing (Fistful FOD03 + DBP30 MF04)',
     faction: 'syndicate',
-    greeting: (rpg) => rpg.worldStates.rioLoboFreed
-      ? "The Rio Lobo charter's signed and stamped! Your Marshal patrols have free crossing day and night."
-      : "Hold it right there, gunslinger. Nobody crosses Bloody River & Fort Rio Lobo without either paying a $60 crossing charter, talking me down, or clearing out the Syndicate Cannoniers!",
-    options: [
-      {
-        id: 'pay_toll',
-        label: 'Pay $60 for the Rio Lobo Bridge Charter (Peaceful Approach)',
-        effect: (rpg, inv, _, director) => {
-          if (rpg.worldStates.rioLoboFreed) return "Bridge is already open to you, friend.";
-          if (director.gold < 60) return "You're short of $60 Frontier Dollars. Come back with coin or test your silver tongue.";
-          director.gold -= 60;
-          inv.addItem('rio_deed', 1);
-          rpg.worldStates.rioLoboFreed = true;
-          rpg.completeQuest('rio_bridge');
-          rpg.adjustRep('marshals', 10);
-          rpg.adjustRep('syndicate', 15);
-          return "Deal struck! Archi hands over the Rio Lobo Bridge Charter—trade caravans now flow cleanly between Sunrise Mesa and Dustwater!";
-        },
+    nodes: {
+      root: {
+        text: (rpg) => rpg.worldStates.rioLoboFreed
+          ? "The Rio Lobo charter's signed and stamped! Your Marshal patrols have free crossing day and night."
+          : "Hold it right there, gunslinger. Nobody crosses Bloody River & Fort Rio Lobo without paying a $60 crossing charter, talking me down, or settling it with iron!",
+        options: [
+          {
+            id: 'pay_toll',
+            label: 'Pay $60 for the Rio Lobo Bridge Charter (Peaceful Approach)',
+            nextNode: 'charter_done',
+            effect: (rpg, inv, _, director) => {
+              if (rpg.worldStates.rioLoboFreed) return "Bridge is already open to you, friend.";
+              if (director.gold < 60) return "You're short of $60 Frontier Dollars. Come back with coin or test your silver tongue.";
+              director.gold -= 60;
+              inv.addItem('rio_deed', 1);
+              rpg.worldStates.rioLoboFreed = true;
+              rpg.completeQuest('rio_bridge');
+              rpg.adjustRep('marshals', 10);
+              rpg.adjustRep('syndicate', 15);
+              return "Deal struck! Archi hands over the Rio Lobo Bridge Charter—trade caravans now flow cleanly between Sunrise Mesa and Dustwater!";
+            },
+          },
+          {
+            id: 'barter_bridge',
+            label: '[Barter 35] Let caravans cross free and you will triple your tavern profits.',
+            skillCheck: { skill: 'barter', req: 35 },
+            nextNode: 'charter_done',
+            effect: (rpg, inv, passed) => {
+              if (rpg.worldStates.rioLoboFreed) return "Already signed and sealed!";
+              if (passed) {
+                inv.addItem('rio_deed', 1);
+                rpg.worldStates.rioLoboFreed = true;
+                rpg.completeQuest('rio_bridge');
+                rpg.adjustRep('marshals', 14);
+                return "[Barter Check PASSED] Ha! Can't argue with silver math. Take the Rio Lobo Charter free of charge—bridge is open!";
+              }
+              return "[Barter Check FAILED (Need 35)] Nice try, slick. Bring $60 or raise your Barter skill.";
+            },
+          },
+          { id: 'ask_river', label: 'What lies across the Rio Rojo toward Sunrise Mesa?', nextNode: 'river_lore' },
+          { id: 'open_barter', label: 'Trade River Goods [Barter]', openBarter: true },
+          { id: 'bye', label: 'Moving along. [Goodbye]', close: true },
+        ],
       },
-      {
-        id: 'skill_occult_barter',
-        label: '[Barter 35] Let the Marshals guard this bridge—you get twice the traffic for free.',
-        skillCheck: { skill: 'barter', req: 35 },
-        effect: (rpg, inv, passed) => {
-          if (rpg.worldStates.rioLoboFreed) return "Already signed and sealed!";
-          if (passed) {
-            inv.addItem('rio_deed', 1);
-            rpg.worldStates.rioLoboFreed = true;
-            rpg.completeQuest('rio_bridge');
-            rpg.adjustRep('marshals', 14);
-            return "[Barter Check PASSED] Ha! Can't argue with silver math. Take the Rio Lobo Charter free of charge—bridge is open!";
-          }
-          return "[Barter Check FAILED (Need 35)] Nice try, slick. Bring $60 or raise your Barter skill.";
-        },
+      charter_done: {
+        text: (rpg) => rpg.worldStates.rioLoboFreed
+          ? "With the charter settled, the railroad trestle and main ford are open to Sunrise Mesa and Fort Cinder. Need river supplies before heading east?"
+          : "Offer still stands whenever you've got the coin or the nerve.",
+        options: [
+          { id: 'open_barter', label: 'Let us trade supplies. [Barter]', openBarter: true },
+          { id: 'back_root', label: 'Return to earlier questions.', nextNode: 'root' },
+          { id: 'bye', label: 'Fair trails, Archi. [Goodbye]', close: true },
+        ],
       },
-      { id: 'open_barter', label: 'Trade River Goods [Barter]', openBarter: true },
-    ],
+      river_lore: {
+        text: () => "East lies Sunrise Mesa (MF01) and the Eschaton Monolith ruins; south past the river bend stands Fort Cinder—watch your step there, the Iron Maulotaur guards enough TNT to flatten a canyon.",
+        options: [
+          { id: 'back_root', label: 'Back to business.', nextNode: 'root' },
+          { id: 'bye', label: 'Obliged. [Goodbye]', close: true },
+        ],
+      },
+    },
   },
 
   foreman_buck: {
     name: 'Foreman Buck Harlan',
     role: 'Silverton Miners Guild (Survivalism / Black Hollow)',
     faction: 'miners',
-    greeting: (rpg) => rpg.worldStates.mineCleared
-      ? "The timber braces are back up in Black Hollow! Silverton's smelting silver again thanks to your grit."
-      : "Welcome to Silverton Basin. Grab your Woodsman Axe [8] for the northern pine timber and your Pickaxe [9] for Chaco Canyon silver drifts. Clear the horrors in Black Hollow Mine and we'll arm you right.",
-    options: [
-      {
-        id: 'quest_mine',
-        label: 'I will clear Black Hollow Silver Mine. [Quest]',
-        effect: (rpg) => {
-          rpg.acceptQuest('clear_mine');
-          return "Black Hollow's shaft sits south-east of the lumber mill. Watch out for Realm667 Shadows, Ghouls, and the mine boss deep in the vault!";
-        },
+    nodes: {
+      root: {
+        text: (rpg) => rpg.worldStates.mineCleared
+          ? "The timber braces are back up in Black Hollow! Silverton's smelting silver again thanks to your grit."
+          : "Welcome to Silverton Basin. Grab your Woodsman Axe [8] for northern pine timber and your Pickaxe [9] for Chaco Canyon silver drifts. Clear the horrors in Black Hollow Mine and we'll arm you right.",
+        options: [
+          { id: 'quest_mine', label: 'Tell me about Black Hollow Silver Mine. [Quest]', nextNode: 'mine_details', effect: (rpg) => { rpg.acceptQuest('clear_mine'); return null; } },
+          { id: 'ask_craft', label: 'How do your men build camps and regrow timber out here?', nextNode: 'survival_guide' },
+          {
+            id: 'skill_survival',
+            label: '[Survival 35] Show me your guild timber & ore stockpile.',
+            skillCheck: { skill: 'survival', req: 35 },
+            nextNode: 'root',
+            effect: (rpg, inv, passed) => {
+              if (rpg.flags.buckGift) return "Already shared our guild cache, prospector.";
+              if (passed) {
+                rpg.flags.buckGift = true;
+                inv.addItem('timber', 4);
+                inv.addItem('silver_ore', 3);
+                inv.addItem('coal', 3);
+                rpg.adjustRep('miners', 12);
+                return "[Survival Check PASSED] A real woodsman! Take 4 Timber, 3 Silver Ore, and 3 Coal from the guild crate.";
+              }
+              return "[Survival Check FAILED (Need 35)] Chop more standing trees and mine ore veins to prove your frontier craft.";
+            },
+          },
+          { id: 'open_barter', label: 'Trade Ore, Timber & Tools [Barter]', openBarter: true },
+          { id: 'bye', label: 'Back to the timberlands. [Goodbye]', close: true },
+        ],
       },
-      {
-        id: 'skill_survival',
-        label: '[Survival 35] Show me your guild timber & ore stockpile.',
-        skillCheck: { skill: 'survival', req: 35 },
-        effect: (rpg, inv, passed) => {
-          if (rpg.flags.buckGift) return "Already shared our guild cache, prospector.";
-          if (passed) {
-            rpg.flags.buckGift = true;
-            inv.addItem('timber', 4);
-            inv.addItem('silver_ore', 3);
-            inv.addItem('coal', 3);
-            rpg.adjustRep('miners', 12);
-            return "[Survival Check PASSED] A real woodsman! Take 4 Timber, 3 Silver Ore, and 3 Coal from the guild crate.";
-          }
-          return "[Survival Check FAILED (Need 35)] Chop more standing trees and mine ore veins to prove your frontier craft.";
-        },
+      mine_details: {
+        text: () => "Black Hollow's hillside adit lies south-east of Copperhead Lumber Mill. Follow the steel minecart tracks straight into the timbered bore—watch for Realm667 Shadows, Ghouls, and the mine boss deep in the silver vault!",
+        options: [
+          { id: 'ask_chaco', label: 'What about Chaco Canyon to the north?', nextNode: 'chaco_details' },
+          { id: 'back_root', label: 'Let us talk about something else.', nextNode: 'root' },
+          { id: 'bye', label: 'I will reclaim the shaft. [Goodbye]', close: true },
+        ],
       },
-      { id: 'open_barter', label: 'Trade Ore, Timber & Tools [Barter]', openBarter: true },
-    ],
+      chaco_details: {
+        text: () => "Chaco Canyon (MF03) is a natural redrock cavern system flooded with underground pools and pure silver seams—far wilder than our timbered shafts. Bring plenty of torches and buckshot.",
+        options: [
+          { id: 'back_root', label: 'Back to guild business.', nextNode: 'root' },
+          { id: 'bye', label: 'See you later, Foreman. [Goodbye]', close: true },
+        ],
+      },
+      survival_guide: {
+        text: () => "Press [B] anywhere in open ground to open Blueprint Construction—rotate pieces with [R], confirm with Left-Click, and dismantle with [X]. And always plant Pine Saplings after clearing a grove so the basin stays green!",
+        options: [
+          { id: 'back_root', label: 'Smart frontier practice. Anything else?', nextNode: 'root' },
+          { id: 'bye', label: 'Thanks, Buck. [Goodbye]', close: true },
+        ],
+      },
+    },
+  },
+
+  settler_mae: {
+    name: 'Clara "Red" Miller',
+    role: 'Dustwater Homesteader & Crop Keeper',
+    faction: 'marshals',
+    nodes: {
+      root: {
+        text: (rpg) => rpg.worldStates.mineCleared
+          ? "Morning, drifter! Carrots and wild berries on the east plot are finally thriving now that the mine smoke stopped drifting over town."
+          : "Howdy, stranger. Mind the horse corral and help yourself to fresh crops along the east fence if you're heading into the badlands.",
+        options: [
+          { id: 'ask_town', label: 'How is life holding up in Dustwater Crossing?', nextNode: 'town_life' },
+          { id: 'ask_crops', label: 'Where can I forage or cook rations in the wild?', nextNode: 'forage_tips' },
+          { id: 'bye', label: 'Stay safe out here, Clara. [Goodbye]', close: true },
+        ],
+      },
+      town_life: {
+        text: () => "Sheriff Vance keeps the boardwalks orderly by day, and Roy's Saloon keeps the piano playing by night. Just don't get caught outside the lantern ring past sundown without a bedroll or campfire!",
+        options: [
+          { id: 'back_root', label: 'Good advice. Something else...', nextNode: 'root' },
+          { id: 'bye', label: 'Take care. [Goodbye]', close: true },
+        ],
+      },
+      forage_tips: {
+        text: () => "Pick wild berry clusters in the pine basin and river valley, hunt frontier wildlife for raw meat, then cook Roasts or Berry Mash right at any campfire or furnace!",
+        options: [
+          { id: 'back_root', label: 'Thanks! Back to other questions.', nextNode: 'root' },
+          { id: 'bye', label: 'Obliged, Clara. [Goodbye]', close: true },
+        ],
+      },
+    },
   },
 };
+
+// Backwards-compatible accessors for any caller inspecting .greeting or .options directly
+for (const npc of Object.values(NPC_DIALOGUES)) {
+  if (!npc.greeting && npc.nodes?.root) npc.greeting = npc.nodes.root.text;
+  if (!npc.options && npc.nodes?.root) npc.options = npc.nodes.root.options;
+}
 
 export const BARTER_STOCK = [
   'ammo_lead', 'ammo_silver', 'ammo_salt', 'ammo_shells', 'ammo_smg',

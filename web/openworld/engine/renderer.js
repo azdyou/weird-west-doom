@@ -225,6 +225,7 @@ uniform float uNightGlow;
 uniform int uPointCount;
 uniform vec4 uPointLights[12];
 uniform vec3 uPointColors[12];
+uniform vec4 uGhostTint;
 out vec4 fragColor;
 
 void main() {
@@ -246,15 +247,27 @@ void main() {
     }
   }
 
-  // Warm frontier lantern window glow at dusk/night or occult rift shimmer
-  if (vEmissive > 0.1) {
-    float g = vEmissive > 0.92 ? uNightGlow : 0.85;
-    vec3 glowCol = vEmissive > 0.92 ? vec3(1.0, 0.74, 0.32) : vec3(0.45, 0.85, 1.0);
-    lit = mix(lit, glowCol, g * 0.85);
+  // Physically grounded warm self-illumination (preserves real texture detail — ZERO cyan/blue glitch boxes!)
+  if (vEmissive > 0.02) {
+    if (vEmissive <= 0.30) {
+      // Crisp lit storefront sign / trim preserving full original artwork
+      lit += texel.rgb * (vEmissive * 0.85);
+    } else if (vEmissive <= 0.78) {
+      // Warm amber saloon windows, furnace hearths & lantern doors
+      float wGlow = clamp(vEmissive, 0.25, 0.78) * (0.45 + 0.55 * uNightGlow);
+      lit += mix(texel.rgb, vec3(1.0, 0.74, 0.30), 0.42) * wGlow;
+    } else {
+      // Subtle supernatural / occult ember shimmer on shrine/rift stone
+      lit += texel.rgb * 0.55 + vec3(0.30, 0.14, 0.38) * 0.32;
+    }
   }
 
   float fog = 1.0 - exp(-pow(vDist * uFogDensity, 1.55));
-  fragColor = vec4(mix(lit, uFogColor, clamp(fog, 0.0, 1.0)), 1.0);
+  vec3 finalRgb = mix(lit, uFogColor, clamp(fog, 0.0, 1.0));
+  if (uGhostTint.a < 0.99) {
+    finalRgb = mix(finalRgb, uGhostTint.rgb, 0.65);
+  }
+  fragColor = vec4(finalRgb, uGhostTint.a);
 }`;
 
 const WATER_VS = `#version 300 es
@@ -388,7 +401,9 @@ export class FrontierRenderer {
 
     // Texture cache (loaded once globally from web/openworld/assets/)
     this.textures = new Map();
-    this.fallbackTex = this._makeSolidTex(180, 150, 120, 255);
+    this.missingAssets = new Set();
+    this.failedAssetLoads = [];
+    this.fallbackTex = this._makeSolidTex(138, 112, 84, 255);
 
     // Pre-allocated matrices & frustum arrays (zero GC churn per frame!)
     this.proj = new Float32Array(16);
@@ -448,6 +463,13 @@ export class FrontierRenderer {
     return t;
   }
 
+  _resolveTex(key) {
+    const t = this.textures.get(key);
+    if (t) return t;
+    if (key) this.missingAssets.add(key);
+    return this.fallbackTex;
+  }
+
   async loadAssets(basePath = '/openworld/assets') {
     const texKeys = [
       'wood_wall', 'saloon_wall', 'saloon_bar', 'chapel_wall', 'dark_timber',
@@ -457,12 +479,13 @@ export class FrontierRenderer {
       'fist_hotel', 'fist_jail', 'fist_jailbars', 'fist_wanted', 'fist_planks',
       'fist_corral', 'fist_bottles', 'fist_woodwin', 'fist_adobe', 'fist_door', 'fist_track',
       'dbp_hotel', 'dbp_jail', 'dbp_corral',
+      'surv_craft', 'surv_furnace', 'surv_woodbox', 'surv_stonebox', 'surv_bed',
     ];
     let sprKeys = [
-      'tree_pine', 'tree_dead', 'tree_gnarled', 'tree_swamp', 'tree_scrub', 'bush',
-      'rock_prop', 'ore_iron', 'ore_silver', 'ore_coal', 'crate', 'campfire',
-      'lantern', 'workbench', 'bedroll', 'cactus', 'gravestone', 'npc_sheriff',
-      'shrine_altar', 'tree_stump', 'timber_log',
+      'tree_pine', 'tree_dead', 'tree_gnarled', 'tree_swamp', 'tree_scrub', 'tree_young', 'bush',
+      'rock_prop', 'ore_iron', 'ore_silver', 'ore_coal', 'crate', 'campfire', 'campfire_f2',
+      'lantern', 'workbench', 'furnace', 'bedroll', 'cactus', 'gravestone',
+      'shrine_altar', 'tree_stump', 'timber_log', 'sapling_1', 'sapling_2', 'sapling_3',
     ];
     try {
       const mRes = await fetch(`${basePath}/spr/spr_manifest.json`);
@@ -488,7 +511,7 @@ export class FrontierRenderer {
         this.textures.set(key, t);
         resolve(true);
       };
-      img.onerror = () => resolve(false);
+      img.onerror = () => { this.failedAssetLoads.push(url); resolve(false); };
       img.src = url;
     });
 
@@ -497,6 +520,9 @@ export class FrontierRenderer {
       ...sprKeys.map((k) => loadOne(k, `${basePath}/spr/${k}.png`, false)),
     ];
     await Promise.all(jobs);
+    // Register safe texture aliases for dungeon natural_cave floor/water if referenced
+    if (!this.textures.has('desert_dirt') && this.textures.has('mesa_rock')) this.textures.set('desert_dirt', this.textures.get('mesa_rock'));
+    if (!this.textures.has('swamp_mud') && this.textures.has('cave_rock')) this.textures.set('swamp_mud', this.textures.get('cave_rock'));
     return this.textures.size;
   }
 
@@ -745,7 +771,7 @@ export class FrontierRenderer {
       gl.uniform3f(uOff, 0, 0, 0);
       for (const m of dungeonMeshes) {
         gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, this.textures.get(m.texKey) || this.fallbackTex);
+        gl.bindTexture(gl.TEXTURE_2D, this._resolveTex(m.texKey));
         gl.bindVertexArray(m.vao);
         gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
         this.stats.drawCalls++;
@@ -805,11 +831,30 @@ export class FrontierRenderer {
         gl.uniform3f(bOffLoc, v.ox, v.oy, v.oz);
         for (const m of v.ch.propMeshes) {
           gl.activeTexture(gl.TEXTURE0);
-          gl.bindTexture(gl.TEXTURE_2D, this.textures.get(m.texKey) || this.fallbackTex);
+          gl.bindTexture(gl.TEXTURE_2D, this._resolveTex(m.texKey));
           gl.bindVertexArray(m.vao);
           gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
           this.stats.drawCalls++;
         }
+      }
+
+      // 2b-GHOST. Live 3D Translucent Survivalism Blueprint Placement Preview!
+      if (scene.buildGhost && scene.buildGhost.meshes && scene.buildGhost.meshes.length) {
+        const gp = worldToScene(scene.buildGhost.wx, scene.buildGhost.wz);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.uniform3f(bOffLoc, gp.x, scene.buildGhost.wy || 0, gp.z);
+        const ok = !!scene.buildGhost.valid;
+        gl.uniform4f(gl.getUniformLocation(this.progBldg, 'uGhostTint'), ok ? 0.28 : 1.0, ok ? 1.0 : 0.25, ok ? 0.42 : 0.25, 0.56);
+        for (const m of scene.buildGhost.meshes) {
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, this._resolveTex(m.texKey));
+          gl.bindVertexArray(m.vao);
+          gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
+          this.stats.drawCalls++;
+        }
+        gl.uniform4f(gl.getUniformLocation(this.progBldg, 'uGhostTint'), 1, 1, 1, 1);
+        gl.disable(gl.BLEND);
       }
 
       // 2c. Translucent Animated Water Pass
@@ -834,22 +879,29 @@ export class FrontierRenderer {
       gl.enable(gl.CULL_FACE);
       gl.disable(gl.BLEND);
 
-      // Gather visible chunk sprites (distance-culled at 210m for crisp perf!)
+      // Gather visible chunk sprites (distance-culled at 210m + animated flickering campfires!)
       const sprLight = clamp(ambSky[0] + sunScale * 0.65, 0.25, 1.05);
       const baseTint = [sprLight * 1.04, sprLight * 0.99, sprLight * 0.92];
+      const firePhase = Math.floor(timeSec * 7.5) % 2 === 1;
       for (const v of visibleChunks) {
         for (const sp of v.ch.sprites) {
           const p = worldToScene(sp.wx, sp.wz);
           const d2 = (p.x - camPos[0]) ** 2 + (p.z - camPos[2]) ** 2;
           if (d2 > 215 * 215) continue;
-          const tint = sp.emissive ? [1.25, 1.15, 0.95] : baseTint;
-          pushSprite(sp.tex, p.x, sp.wy, p.z, sp.w, sp.h, tint);
+          const texKey = (sp.animAlt && firePhase) ? sp.animAlt : sp.tex;
+          const tint = sp.emissive ? [1.22, 1.12, 0.94] : baseTint;
+          pushSprite(texKey, p.x, sp.wy, p.z, sp.w, sp.h, tint);
         }
       }
     }
 
-    // 3. Active Animated Enemies, Real Death-Frame Corpses & Dynamic 3D Projectiles/Drops/Falling Trees
+    // 3. Active Animated Enemies, Animated Friendly NPCs, Corpses & Dynamic 3D Sprites
     const foeLight = inDungeon ? 0.96 : clamp(ambSky[0] + sunScale * 0.72, 0.35, 1.08);
+    for (const n of (scene.friendlyNpcs || [])) {
+      const p = inDungeon ? { x: n.wx, z: n.wz } : worldToScene(n.wx, n.wz);
+      const tint = n.hurtFlash > 0 ? [1.8, 0.55, 0.45] : n.talking ? [1.18 * foeLight, 1.14 * foeLight, 0.98 * foeLight] : [foeLight, foeLight, foeLight];
+      pushSprite(n.tex, p.x, n.wy, p.z, n.w || 1.7, n.h || 2.32, tint);
+    }
     for (const e of enemies) {
       const p = inDungeon ? { x: e.wx, z: e.wz } : worldToScene(e.wx, e.wz);
       const tint = e.hurtFlash > 0
@@ -866,7 +918,7 @@ export class FrontierRenderer {
     const extraSprites = scene.dynamicSprites || [];
     for (const ds of extraSprites) {
       const p = inDungeon ? { x: ds.wx, z: ds.wz } : worldToScene(ds.wx, ds.wz);
-      const tint = ds.emissive ? [1.35, 1.25, 1.05] : [foeLight, foeLight, foeLight];
+      const tint = ds.tint || (ds.emissive ? [1.35, 1.25, 1.05] : [foeLight, foeLight, foeLight]);
       pushSprite(ds.tex, p.x, ds.wy, p.z, ds.w, ds.h, tint, ds.tilt || 0);
     }
 
@@ -885,7 +937,7 @@ export class FrontierRenderer {
     for (const [texKey, list] of spriteBuckets.entries()) {
       if (list.length === 0) continue;
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, this.textures.get(texKey) || this.fallbackTex);
+      gl.bindTexture(gl.TEXTURE_2D, this._resolveTex(texKey));
       let start = 0;
       while (start < list.length) {
         const batch = Math.min(this.maxBatchSprites, list.length - start);
@@ -947,5 +999,6 @@ export class FrontierRenderer {
     gl.uniform1i(gl.getUniformLocation(bp, 'uPointCount'), pCount);
     gl.uniform4fv(gl.getUniformLocation(bp, 'uPointLights'), this.pointPosBuf);
     gl.uniform3fv(gl.getUniformLocation(bp, 'uPointColors'), this.pointColBuf);
+    gl.uniform4f(gl.getUniformLocation(bp, 'uGhostTint'), 1, 1, 1, 1);
   }
 }

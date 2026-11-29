@@ -1,0 +1,166 @@
+{
+  "passed": 24,
+  "total": 24,
+  "console_errors": [],
+  "page_errors": [],
+  "shots": {
+    "menu": "/home/user/doom-demo/DEVELOPMENT/MASTER_SHOTS/mb_01_unified_menu.png",
+    "dustwater_revolver": "/home/user/doom-demo/DEVELOPMENT/MASTER_SHOTS/mb_02_dustwater_town_revolver.png",
+    "town_props": "/home/user/doom-demo/DEVELOPMENT/MASTER_SHOTS/mb_03_town_3d_workbench_campfire.png",
+    "dialogue": "/home/user/doom-demo/DEVELOPMENT/MASTER_SHOTS/mb_04_multinode_dialogue.png",
+    "dual_smgs": "/home/user/doom-demo/DEVELOPMENT/MASTER_SHOTS/mb_05_dual_smgs_independent_psprites.png",
+    "whip_parry": "/home/user/doom-demo/DEVELOPMENT/MASTER_SHOTS/mb_06_whip_ultrakill_parry.png",
+    "mine_exterior": "/home/user/doom-demo/DEVELOPMENT/MASTER_SHOTS/mb_07_hillside_mine_and_pickaxe.png",
+    "mine_interior": "/home/user/doom-demo/DEVELOPMENT/MASTER_SHOTS/mb_08_mine_dungeon_interior.png",
+    "build_ghost": "/home/user/doom-demo/DEVELOPMENT/MASTER_SHOTS/mb_09_survivalism_3d_ghost_preview.png",
+    "built_struct": "/home/user/doom-demo/DEVELOPMENT/MASTER_SHOTS/mb_10_built_3d_workbench.png",
+    "night_wilderness": "/home/user/doom-demo/DEVELOPMENT/MASTER_SHOTS/mb_11_nighttime_wilderness_danger.png",
+    "world_map": "/home/user/doom-demo/DEVELOPMENT/MASTER_SHOTS/mb_12_unified_world_map_pois.png"
+  },
+  "results": [
+    {
+      "id": 1,
+      "name": "Unified Single-Game Entry & Real Asset Load",
+      "passed": true,
+      "detail": "textures=199, hndFrames=171, sfx=43, prefabs=31"
+    },
+    {
+      "id": 2,
+      "name": "Zero Missing Assets & Zero Blue Glitch Shader Boxes",
+      "passed": true,
+      "detail": "missing=[], failedLoads=0"
+    },
+    {
+      "id": 3,
+      "name": "Real Sourced 3D Campfire/Workbench/Furnace/Chest/Signpost",
+      "passed": true,
+      "detail": "Dustwater 3D stone-ring campfire, Survivalism surv_craft workbench, surv_furnace smelter, surv_woodbox chest & signpost rendered"
+    },
+    {
+      "id": 4,
+      "name": "Animated Friendly Town NPCs (Idle/Walk/Turn/Talk)",
+      "passed": true,
+      "detail": "npcs=5, states=[('Sheriff Silas Vance', 'idle'), ('Roy \"Doc\" Hollister', 'walk'), ('Clara \"Red\" Miller', 'turn')]"
+    },
+    {
+      "id": 5,
+      "name": "Multi-Node Branching NPC Dialogue (Linked Nodes & Explicit Exit)",
+      "passed": true,
+      "detail": "path=root->burt_intel->burt_tactics->root, turns=3, closed=True"
+    },
+    {
+      "id": 6,
+      "name": "Independent Left/Right Dual-SMG PSprite Overlays",
+      "passed": true,
+      "detail": "shot1=(L:True,R:False), shot2=(L:False,R:True)"
+    },
+    {
+      "id": 7,
+      "name": "Repaired Bullwhip + ULTRAKILL Timed Parry & Momentum Slide",
+      "passed": true,
+      "detail": "parries=1, deflected=1, slideTimer=0.68s"
+    },
+    {
+      "id": 8,
+      "name": "Authentic Hillside Mine (Portal/Rails/Minecart/Winch) + Forged Pickaxe",
+      "passed": true,
+      "detail": "Black Hollow hillside adit with timber portal, fist_track steel rails, 3D ore minecart, winch derrick & forged pickaxe"
+    },
+    {
+      "id": 9,
+      "name": "All 6 Distinct Subterranean Dungeon Archetypes",
+      "passed": true,
+      "detail": "archetypes=['ancient_ruins', 'fort_basement', 'mine_tunnel', 'natural_cave', 'occult_crypt', 'supernatural_sanctum']"
+    },
+    {
+      "id": 10,
+      "name": "Survivalism Live 3D Ghost Blueprint + Rotate + Exact Cost + Dismantle",
+      "passed": true,
+      "detail": "valid=True, timber:11->7->9, dismantled=True"
+    },
+    {
+      "id": 11,
+      "name": "Survivalism Sapling Planting & Multi-Stage Regrowth",
+      "passed": true,
+      "detail": "saplingsPlanted=1, maturedAfter7h=True"
+    },
+    {
+      "id": 12,
+      "name": "Real Survivalism Tree Chopping -> Falling Tree -> Stump -> Timber",
+      "passed": true,
+      "detail": "treesFelled=1"
+    },
+    {
+      "id": 13,
+      "name": "Hakros Enemy Cleaner Staggered Corpse Cleanup + Boss Protection",
+      "passed": true,
+      "detail": "corpses:2->1, cleaned=1"
+    },
+    {
+      "id": 14,
+      "name": "5-Minute Nighttime Wilderness Danger & Encounter Director Test",
+      "passed": true,
+      "detail": "300s simulated @ 22:30 -> nightSpawns=7, activeEnemies=12, danger=0.76, lastReason=Night Stalkers (Chaco Redrock Canyon)"
+    },
+    {
+      "id": 15,
+      "name": "Safe-Town Sanctuary Protection at Night (Zero Town Ambush Spawns)",
+      "passed": true,
+      "detail": "nightSpawnsDelta=0, townDanger=0"
+    },
+    {
+      "id": 16,
+      "name": "Unified Frontier Atlas (16 Canonical + Normal/Rare/Legendary Prefabs)",
+      "passed": true,
+      "detail": "canonical=16, proceduralPrefabs=31"
+    },
+    {
+      "id": 17,
+      "name": "10-Seed Deterministic Procedural World Integrity Check",
+      "passed": true,
+      "detail": "seeds=10, totalIssues=0, avgPrefabs=31.0"
+    },
+    {
+      "id": 18,
+      "name": "Dynamic Human-Composed Music & Layered Foley Ambience Director",
+      "passed": true,
+      "detail": "state=town, track=town, ambience=Nighttime Crickets & Wind, tracks=6, foley=9"
+    },
+    {
+      "id": 19,
+      "name": "Full Page Reload Save/Load Persistence (Structures, Trees, State)",
+      "passed": true,
+      "detail": "structuresBuilt=2, treesFelled=1"
+    },
+    {
+      "id": 20,
+      "name": "Original Chocolate Doom WASM Demo Preserved (/classic.html)",
+      "passed": true,
+      "detail": "HTTP=200, canvasCount=1, errs=0"
+    },
+    {
+      "id": 21,
+      "name": "Zero Runtime Console & Page Errors",
+      "passed": true,
+      "detail": "consoleErrors=0, pageErrors=0"
+    },
+    {
+      "id": 22,
+      "name": "Post-Exploration Complete Missing-Asset Audit",
+      "passed": true,
+      "detail": "missingAssets=[]"
+    },
+    {
+      "id": 23,
+      "name": "All Source Content Fused Into Single World (Zero Mode Switchers)",
+      "passed": true,
+      "detail": "Single unified start flow; HND, Fistful, DBP30 MF01-05, Survivalism, DOOM Infinite & Realm667 active in one world"
+    },
+    {
+      "id": 24,
+      "name": "Chunk Streaming Bound & Renderer Draw-Call Health",
+      "passed": true,
+      "detail": "loadedChunks=49/49, drawCalls=193, fps=47"
+    }
+  ]
+}

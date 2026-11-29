@@ -469,6 +469,34 @@
    "yoff": -91,
    "src": "HND"
   },
+  "smg0b0.png": {
+   "w": 76,
+   "h": 120,
+   "xoff": -122,
+   "yoff": -70,
+   "src": "HND"
+  },
+  "smg0c0.png": {
+   "w": 67,
+   "h": 101,
+   "xoff": -127,
+   "yoff": -92,
+   "src": "HND"
+  },
+  "smg0d0.png": {
+   "w": 75,
+   "h": 116,
+   "xoff": -122,
+   "yoff": -72,
+   "src": "HND"
+  },
+  "smg0e0.png": {
+   "w": 67,
+   "h": 101,
+   "xoff": -129,
+   "yoff": -91,
+   "src": "HND"
+  },
   "smg1a0.png": {
    "w": 245,
    "h": 110,
@@ -1102,72 +1130,72 @@
   "pkxga0.png": {
    "w": 420,
    "h": 200,
-   "xoff": 30,
+   "xoff": 50,
    "yoff": 0,
-   "src": "WW_TOOLS"
+   "src": "SURVIVALISM_PICKAXE"
   },
   "pkxgb0.png": {
    "w": 420,
    "h": 200,
-   "xoff": 30,
+   "xoff": 50,
    "yoff": 0,
-   "src": "WW_TOOLS"
+   "src": "SURVIVALISM_PICKAXE"
   },
   "pkxgc0.png": {
    "w": 420,
    "h": 200,
-   "xoff": 30,
+   "xoff": 50,
    "yoff": 0,
-   "src": "WW_TOOLS"
+   "src": "SURVIVALISM_PICKAXE"
   },
   "pkxgd0.png": {
    "w": 420,
    "h": 200,
-   "xoff": 30,
+   "xoff": 50,
    "yoff": 0,
-   "src": "WW_TOOLS"
+   "src": "SURVIVALISM_PICKAXE"
   },
   "pkxge0.png": {
    "w": 420,
    "h": 200,
-   "xoff": 30,
+   "xoff": 50,
    "yoff": 0,
-   "src": "WW_TOOLS"
+   "src": "SURVIVALISM_PICKAXE"
   },
   "pkxgf0.png": {
    "w": 420,
    "h": 200,
-   "xoff": 46,
-   "yoff": 25,
-   "src": "WW_TOOLS"
+   "xoff": 50,
+   "yoff": 0,
+   "src": "SURVIVALISM_PICKAXE"
   },
   "pkxgg0.png": {
    "w": 420,
    "h": 200,
-   "xoff": 46,
-   "yoff": 19,
-   "src": "WW_TOOLS"
+   "xoff": 50,
+   "yoff": 0,
+   "src": "SURVIVALISM_PICKAXE"
   },
   "pkxgh0.png": {
    "w": 420,
    "h": 200,
-   "xoff": 47,
-   "yoff": -4,
-   "src": "WW_TOOLS"
+   "xoff": 50,
+   "yoff": 0,
+   "src": "SURVIVALISM_PICKAXE"
   },
   "pkxgi0.png": {
    "w": 420,
    "h": 200,
-   "xoff": 30,
+   "xoff": 50,
    "yoff": 0,
-   "src": "WW_TOOLS"
+   "src": "SURVIVALISM_PICKAXE"
   },
   "pkxgj0.png": {
    "w": 420,
    "h": 200,
-   "xoff": 30,
+   "xoff": 50,
    "yoff": 0,
-   "src": "WW_TOOLS"
+   "src": "SURVIVALISM_PICKAXE"
   }
  },
  "seqs": {
@@ -1263,6 +1291,12 @@
   ],
   "smgs_idle": [
    "smg0a0.png"
+  ],
+  "smg_single_fire": [
+   "smg0b0.png",
+   "smg0c0.png",
+   "smg0d0.png",
+   "smg0e0.png"
   ],
   "smgs_fire": [
    "smg1a0.png",

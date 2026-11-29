@@ -5,6 +5,7 @@
 // ============================================================================
 
 import { BIOMES, FRONTIER_LOCATIONS, ROAD_PATHS, RAILROAD_PATH, RIVER_PATH, WORLD_HALF } from '../world/worldConfig.js';
+import { getWorldPrefabInstances } from '../world/locationPrefabs.js';
 import { WEAPON_MODS, OCCULT_ARTIFACTS } from '../gameplay/doomInfiniteDirector.js';
 import { UNIFIED_WEAPONS, AMMO_TYPES } from '../gameplay/hndWeapons.js';
 import { ITEM_DEFS } from '../gameplay/unifiedInventory.js';
@@ -89,7 +90,7 @@ export class WesternHud {
 
   openDialogue(npcId) {
     this.activeTab = 'dialogue';
-    this.activeDialogue = { npcId, nodeId: 'start', shopMode: false };
+    this.activeDialogue = { npcId, nodeId: 'root', shopMode: false, replyText: null, turns: 0 };
     this.ledgerEl.classList.remove('hidden');
     if (document.pointerLockElement) document.exitPointerLock();
     document.querySelectorAll('[data-ledger-tab]').forEach((b) => b.classList.remove('active'));
@@ -391,6 +392,14 @@ export class WesternHud {
     g.stroke();
     g.setLineDash([]);
 
+    // Procedural Daggerfall LocationPrefab POIs (Normal / Rare / Legendary + Vagrant Colonies!)
+    const prefabs = getWorldPrefabInstances();
+    for (const p of prefabs) {
+      const lx = toX(p.x), ly = toY(p.z);
+      g.fillStyle = p.tier === 'legendary' ? '#e69f00' : p.tier === 'rare' ? '#2e86de' : '#6c5840';
+      g.fillRect(lx - 2.5, ly - 2.5, 5, 5);
+    }
+
     // Frontier Locations (all 16!)
     for (const loc of FRONTIER_LOCATIONS) {
       const lx = toX(loc.x), ly = toY(loc.z);
@@ -551,39 +560,55 @@ export class WesternHud {
       return;
     }
 
-    const bodyText = replyText || (typeof npc.greeting === 'function' ? npc.greeting(rpg) : npc.greeting);
-    const hasBarterOpt = (npc.options || []).some((o) => o.openBarter);
+    const nodeId = this.activeDialogue.nodeId || 'root';
+    const node = (npc.nodes && (npc.nodes[nodeId] || npc.nodes.root)) || { text: npc.greeting, options: npc.options };
+    const nodeOpts = node.options || [];
+    const baseText = typeof node.text === 'function' ? node.text(rpg, inv, dir) : (node.text || '');
+    const bodyText = replyText || baseText;
+    const hasBarterOpt = nodeOpts.some((o) => o.openBarter);
+    const hasCloseOpt = nodeOpts.some((o) => o.close);
     this.ledgerBodyEl.innerHTML = `
-      <div class="dlg-box">
-        <div class="dlg-header"><b>${npc.name}</b> — <span>${npc.role}</span></div>
+      <div class="dlg-box" data-dlg-node="${nodeId}" data-dlg-turns="${this.activeDialogue.turns || 0}">
+        <div class="dlg-header"><b>${npc.name}</b> — <span>${npc.role}</span> <span style="opacity:.65;font-size:11px">[Topic: ${nodeId}]</span></div>
         <p class="dlg-text">"${bodyText}"</p>
         <div class="dlg-choices">
-          ${(npc.options || []).map((opt, idx) => {
+          ${nodeOpts.map((opt, idx) => {
             const sc = opt.skillCheck;
             const tag = sc ? `[${sc.skill.toUpperCase()} ${Math.round(rpg.skills[sc.skill])}/${sc.req}] ` : '';
             const cleanLbl = sc ? opt.label.replace(/^\[[^\]]+\]\s*/, '') : opt.label;
-            return `<button class="dlg-choice-btn" data-choice="${idx}">${tag}${cleanLbl}</button>`;
+            return `<button class="dlg-choice-btn" data-choice="${idx}" data-opt-id="${opt.id}">${tag}${cleanLbl}</button>`;
           }).join('')}
           ${hasBarterOpt ? '' : '<button class="dlg-choice-btn" id="btn-open-barter">[Barter] Let\'s trade frontier supplies &amp; ammunition.</button>'}
-          <button class="dlg-choice-btn" id="btn-close-dlg">Take care out there. [Leave]</button>
+          ${hasCloseOpt ? '' : '<button class="dlg-choice-btn" id="btn-close-dlg">Take care out there. [Leave]</button>'}
         </div>
       </div>
     `;
     this.ledgerBodyEl.querySelectorAll('[data-choice]').forEach((b) => {
       b.onclick = () => {
-        const opt = npc.options[Number(b.dataset.choice)];
+        const opt = nodeOpts[Number(b.dataset.choice)];
+        if (!opt) return;
+        if (opt.close) { this.closeLedger(); return; }
         if (opt.openBarter) { this.activeDialogue.shopMode = true; this.refreshLedger(); return; }
         const sc = opt.skillCheck;
         const passed = !sc || (rpg.skills[sc.skill] >= sc.req);
+        let customReply = null;
         if (typeof opt.effect === 'function') {
-          this.activeDialogue.replyText = opt.effect(rpg, inv, passed, dir);
+          customReply = opt.effect(rpg, inv, passed, dir);
+        }
+        this.activeDialogue.turns = (this.activeDialogue.turns || 0) + 1;
+        if (opt.nextNode && npc.nodes && npc.nodes[opt.nextNode]) {
+          this.activeDialogue.nodeId = opt.nextNode;
+          this.activeDialogue.replyText = customReply || null;
+        } else {
+          this.activeDialogue.replyText = customReply;
         }
         this.refreshLedger();
       };
     });
     const barterBtn = this.ledgerBodyEl.querySelector('#btn-open-barter');
     if (barterBtn) barterBtn.onclick = () => { this.activeDialogue.shopMode = true; this.refreshLedger(); };
-    this.ledgerBodyEl.querySelector('#btn-close-dlg').onclick = () => this.closeLedger();
+    const closeDlgBtn = this.ledgerBodyEl.querySelector('#btn-close-dlg');
+    if (closeDlgBtn) closeDlgBtn.onclick = () => this.closeLedger();
   }
 
   // ============================================================================
@@ -594,15 +619,23 @@ export class WesternHud {
     const W = this.canvas.width, H = this.canvas.height;
     ctx.clearRect(0, 0, W, H);
 
-    const { director, weapons, playerPos, yaw, timeStr, regionName, interactPrompt, harvestTarget, inDungeon, moveBob } = state;
+    const { director, weapons, playerPos, yaw, timeStr, regionName, interactPrompt, harvestTarget, inDungeon, moveBob, buildMode } = state;
 
-    // 1. High Noon Drifter Quickdraw Golden Sepia Vignette & Basilissa Overdrive Aura
+    // 1. Quickdraw Vignette, Basilissa Aura, Damage Flash & ULTRAKILL Parry Impact Flash!
     if (weapons.quickdrawActive) {
       const grad = ctx.createRadialGradient(W * 0.5, H * 0.5, H * 0.2, W * 0.5, H * 0.5, W * 0.7);
       grad.addColorStop(0, 'rgba(255, 200, 80, 0.04)');
       grad.addColorStop(1, 'rgba(130, 62, 12, 0.42)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
+    }
+    if (weapons.parryFlash > 0) {
+      ctx.fillStyle = `rgba(255, 244, 196, ${Math.min(0.45, weapons.parryFlash * 1.4)})`;
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#ffe57f';
+      ctx.font = 'bold 24px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('PARRY!', W * 0.5, H * 0.38);
     }
     if (weapons.basilissaTimer > 0) {
       ctx.strokeStyle = `rgba(255, 70, 40, ${0.45 + Math.sin(performance.now() * 0.015) * 0.2})`;
@@ -615,39 +648,106 @@ export class WesternHud {
     }
 
     // 2. REAL HIGH NOON DRIFTER + SURVIVALISM MULTI-FRAME FIRST-PERSON WEAPON
-    const draw = weapons.getDrawInfo();
-    if (draw && draw.img) {
+    //    Slightly smaller (0.85x) & lowered (+18px) preserving crisp aspect proportions,
+    //    PLUS Independent Left/Right ZScript-Style PSprite Overlays for Dual Bandito SMGs!
+    const dualDraw = weapons.getDualDrawInfo ? weapons.getDualDrawInfo() : null;
+    const draw = dualDraw ? null : weapons.getDrawInfo();
+
+    const slideRoll = weapons.slideTimer > 0 ? -0.15 : 0;
+    const bobX = Math.sin(moveBob * 0.5) * 8;
+    const bobY = Math.abs(Math.cos(moveBob * 0.5)) * 7 + (weapons.drawProgress < 1 ? (1 - weapons.drawProgress) * 150 : 0);
+
+    if (dualDraw) {
+      // INDEPENDENT LEFT & RIGHT DUAL-WIELD PSPRITE OVERLAY LAYERS (Grasa M-12!)
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      const slideRoll = weapons.slideTimer > 0 ? -0.14 : 0;
-      const bobX = Math.sin(moveBob * 0.5) * 9;
-      const bobY = Math.abs(Math.cos(moveBob * 0.5)) * 8 + (weapons.drawProgress < 1 ? (1 - weapons.drawProgress) * 140 : 0);
-      const scale = H / 200; // Authentic Doom 320x200 vertical scaling!
+      if (slideRoll !== 0) {
+        ctx.translate(W * 0.5, H * 0.68); ctx.rotate(slideRoll); ctx.translate(-W * 0.5, -H * 0.68);
+      }
+      const smgScale = (H / 200) * 0.84;
+      const drawHand = (hand, cxFrac, mirror) => {
+        const w = hand.w * smgScale;
+        const h = hand.h * smgScale;
+        const hx = W * cxFrac + bobX * (mirror ? 0.8 : 1.0);
+        const hy = H - h + 20 + bobY + hand.recoil * 26;
+        if (hand.muzzleFlash > 0.15) {
+          const mg = ctx.createRadialGradient(hx, hy + h * 0.16, 4, hx, hy + h * 0.16, 70 * hand.muzzleFlash);
+          mg.addColorStop(0, `rgba(255, 245, 190, ${0.72 * hand.muzzleFlash})`);
+          mg.addColorStop(1, 'rgba(255, 140, 20, 0)');
+          ctx.fillStyle = mg;
+          ctx.beginPath(); ctx.arc(hx, hy + h * 0.16, 72 * hand.muzzleFlash, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.save();
+        ctx.translate(hx, hy);
+        if (mirror) ctx.scale(-1, 1);
+        ctx.drawImage(hand.img, -w * 0.5, 0, w, h);
+        ctx.restore();
+      };
+      drawHand(dualDraw.left, 0.32, true);
+      drawHand(dualDraw.right, 0.68, false);
+      ctx.restore();
+    } else if (draw && draw.img) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      const scale = (H / 200) * 0.85; // Lowered & slightly smaller preserving authentic proportions!
 
       if (slideRoll !== 0) {
-        ctx.translate(W * 0.5, H * 0.65);
+        ctx.translate(W * 0.5, H * 0.68);
         ctx.rotate(slideRoll);
-        ctx.translate(-W * 0.5, -H * 0.65);
+        ctx.translate(-W * 0.5, -H * 0.68);
       }
 
       if (draw.isStandard) {
-        // EXACT grAb Doom 320x200 offset placement + flush bottom anchoring (compensates for classic 32px Doom statusbar!)
         const doomLeft = (W - 320 * scale) * 0.5;
         const dx = doomLeft + (-draw.xoff) * scale + bobX;
         const rawDy = (-draw.yoff) * scale;
         const bottomGap = H - (rawDy + draw.h * scale);
-        const statusbarShift = bottomGap > 0 ? Math.min(bottomGap + 8, 38 * scale) : 0;
+        const statusbarShift = bottomGap > 0 ? Math.min(bottomGap + 22, 46 * scale) : 18;
         const dy = rawDy + statusbarShift + bobY + (weapons.recoilKick * 18);
+        if (weapons.muzzleFlash > 0.25 && weapons.getWeaponDef().kind === 'gun') {
+          const mx = dx + draw.w * scale * 0.48;
+          const my = dy + draw.h * scale * 0.18;
+          const mg = ctx.createRadialGradient(mx, my, 4, mx, my, 85 * weapons.muzzleFlash);
+          mg.addColorStop(0, `rgba(255, 242, 185, ${0.65 * weapons.muzzleFlash})`);
+          mg.addColorStop(1, 'rgba(255, 130, 25, 0)');
+          ctx.fillStyle = mg;
+          ctx.beginPath(); ctx.arc(mx, my, 85 * weapons.muzzleFlash, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.drawImage(draw.img, dx, dy, draw.w * scale, draw.h * scale);
       } else {
         // Hi-res / wide frames (Bow, Mask of Basilissa, Dark Staff, Axe, Pickaxe, 2x Reloads)
-        const targetH = Math.min(H * 0.62, draw.h * (H / 340));
+        const targetH = Math.min(H * 0.54, draw.h * (H / 385));
         const aspect = draw.w / Math.max(1, draw.h);
         const targetW = targetH * aspect;
         const dx = (W - targetW) * 0.5 + bobX;
-        const dy = H - targetH + 14 + bobY + (weapons.recoilKick * 22);
+        const dy = H - targetH + 22 + bobY + (weapons.recoilKick * 20);
         ctx.drawImage(draw.img, dx, dy, targetW, targetH);
       }
+      ctx.restore();
+    }
+
+    // 2B. Survivalism 3D Ghost Blueprint Construction Banner (when [B] Build Mode active!)
+    if (buildMode && buildMode.active) {
+      const bp = buildMode.blueprint;
+      const bw = 540, bh = 58, bx = (W - bw) * 0.5, by = H - 150;
+      ctx.save();
+      ctx.fillStyle = 'rgba(18, 12, 8, 0.88)';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = buildMode.valid ? '#4cd964' : '#ff4d4d';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx, by, bw, bh);
+      ctx.fillStyle = '#f8e6c2';
+      ctx.font = 'bold 13px Georgia, serif';
+      ctx.textAlign = 'center';
+      const costStr = Object.entries(bp.cost).map(([k, q]) => `${q}× ${ITEM_DEFS[k]?.name || k}`).join(', ');
+      const deg = Math.round(((buildMode.rotY * 180 / Math.PI) % 360 + 360) % 360);
+      ctx.fillText(`BUILD MODE: ${bp.name} (${deg}°) — Cost: ${costStr}`, W * 0.5, by + 20);
+      ctx.fillStyle = buildMode.valid ? '#78f08a' : '#ff7b7b';
+      ctx.font = '12px Georgia, serif';
+      const statusStr = buildMode.valid
+        ? 'VALID GROUND — [LMB] Construct · [R] Rotate 45° · [Q/E] Cycle Blueprint · [B] Exit'
+        : `CANNOT BUILD: ${buildMode.reason || 'Blocked'} · [R] Rotate · [Q/E] Cycle · [B] Exit`;
+      ctx.fillText(statusStr, W * 0.5, by + 42);
       ctx.restore();
     }
 
@@ -747,7 +847,7 @@ export class WesternHud {
         <div class="wp-title">${def.name} <span class="wp-src">${def.source}</span></div>
         <div class="wp-ammo">${def.mag > 0 ? `${weapons.magAmmo[def.key] ?? 0} / ${ammoReserve}` : ammoReserve} <span class="wp-st">${weapons.state.toUpperCase()}</span></div>
         ${cylHtml}
-        <div class="wp-hints">[R] Reload · [Q] Quickdraw · [C] Slide · [V] Spin · [B] Mask · [Tab] Ledger</div>
+        <div class="wp-hints">[R] Reload · [Q] Quickdraw · [C] Slide · [B] Build · [X] Dismantle · [N] Music · [Tab] Ledger</div>
       `;
     }
 

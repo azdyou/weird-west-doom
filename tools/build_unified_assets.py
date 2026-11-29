@@ -41,6 +41,7 @@ Writes:
 
 import io
 import json
+import math
 import os
 import struct
 import subprocess
@@ -256,8 +257,9 @@ HND_WEAPON_FRAMES = {
     "coachgun_idle":      ["DBSGA0.png"],
     "coachgun_fire":      ["DBSGB0.png", "DBSGC0.png", "DBSGD0.png", "DBSGE0.png", "DBSGF0.png"],
     "coachgun_reload":    ["DBSGG0.png", "DBSGH0.png", "DBSGI0.png", "DBSGJ0.png", "DBSGK0.png", "DBSGL0.png", "DBS2J0.png", "DBS2K0.png", "DBS2L0.png"],
-    # Dual Bandito SMGs
+    # Dual Bandito SMGs (Right single + independent Left/Right PSprite overlays + dual reload!)
     "smgs_idle":          ["SMG0A0.png"],
+    "smg_single_fire":    ["SMG0B0.png", "SMG0C0.png", "SMG0D0.png", "SMG0E0.png"],
     "smgs_fire":          ["SMG1A0.png", "SMG1B0.png", "SMG1C0.png", "SMG1D0.png", "SMG1E0.png", "SMG1F0.png"],
     "smgs_reload":        ["SMGRA0.png", "SMGRB0.png", "SMGRC0.png", "SMGRD0.png", "SMGRE0.png", "SMGRF0.png", "SMGRG0.png", "SMGRH0.png"],
     # Double Whips / Corzo's Bullwhip
@@ -309,22 +311,170 @@ with zipfile.ZipFile(HND_PK3) as zh:
             seq_out.append(out_name)
         hnd_manifest["seqs"][seq_name] = seq_out
 
+def forge_pickaxe_from_axe(axe_im, frame_idx=0):
+    """Build a perspective-correct forged-iron Prospector Pickaxe cleanly mounted on
+    Survivalism's real hand + wooden haft (erasing 100% of the steel axe head!)."""
+    im = axe_im.convert("RGBA")
+    w, h = im.size
+    px = im.load()
+
+    # 1. Cleanly remove grey/steel axe-head pixels while preserving 100% of warm hand & wooden haft
+    wood_pts = []
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a < 20:
+                px[x, y] = (0, 0, 0, 0)
+                continue
+            warmth = r - b
+            sat = max(r, g, b) - min(r, g, b)
+            # Steel axe head is low-warmth / low-saturation grey or dark iron
+            is_steel = (warmth < 18 and sat < 26) or (r < 62 and g < 60 and b < 62 and warmth < 14)
+            if is_steel:
+                px[x, y] = (0, 0, 0, 0)
+            else:
+                # Track upper haft wood pixels (above knuckles, lower-middle-to-top)
+                if y < h - 42 and r > 40 and g > 20 and warmth >= 18:
+                    wood_pts.append((x, y))
+
+    # Remove tiny isolated orphan specks left around the erased blade
+    for _ in range(2):
+        rem = []
+        for y in range(1, h - 1):
+            for x in range(1, w - 1):
+                if px[x, y][3] == 0:
+                    continue
+                n = sum(1 for dy in (-1, 0, 1) for dx in (-1, 0, 1) if (dx or dy) and px[x + dx, y + dy][3] > 20)
+                if n <= 2:
+                    rem.append((x, y))
+        for x, y in rem:
+            px[x, y] = (0, 0, 0, 0)
+
+    if len(wood_pts) < 12:
+        return im
+
+    # 2. Fit the wooden haft collar center & shaft axis direction from top wood pixels
+    wood_pts.sort(key=lambda p: p[1])
+    top_slice = wood_pts[: max(18, len(wood_pts) // 5)]
+    bot_slice = wood_pts[-(max(18, len(wood_pts) // 4)) :]
+    tx = sum(p[0] for p in top_slice) / len(top_slice)
+    ty = sum(p[1] for p in top_slice) / len(top_slice)
+    bx = sum(p[0] for p in bot_slice) / len(bot_slice)
+    by = sum(p[1] for p in bot_slice) / len(bot_slice)
+    # Shaft upward unit vector (ux, uy)
+    dx, dy = tx - bx, ty - by
+    mag = math.hypot(dx, dy) or 1.0
+    ux, uy = dx / mag, dy / mag
+    # Perpendicular right-hand vector across the pick head
+    rx, ry = -uy, ux
+    if rx < 0:
+        rx, ry = -rx, -ry
+
+    # Collar sits right at top of wooden shaft
+    cx = tx + ux * 4.0
+    cy = ty + uy * 4.0
+
+    # Foreshortened proportions matched to Doom/Survivalism weapon scale (robust, weighty, angled!)
+    swing_foreshorten = 1.0 - (0.14 if frame_idx in (3, 4, 5) else 0.0)
+    left_len = 74.0 * swing_foreshorten   # Sharp curved front mining spike pointing left/forward
+    right_len = 52.0 * swing_foreshorten  # Flattened mattock chisel rear tail
+
+    def pt(along_head, along_shaft):
+        return (cx + rx * along_head + ux * along_shaft, cy + ry * along_head + uy * along_shaft)
+
+    drw = ImageDraw.Draw(im)
+
+    # 3. Protruding wooden haft wedge above iron eye collar
+    wedge = [pt(-8, 12), pt(8, 12), pt(6, 21), pt(-6, 21)]
+    drw.polygon(wedge, fill=(138, 86, 44, 255), outline=(42, 22, 10, 255))
+    drw.line([pt(-5, 16), pt(5, 16)], fill=(176, 118, 64, 255), width=2)
+
+    # 4. Left curved pointed pick spike (dark iron underside, mid forged steel body, bright top bevel!)
+    # Multi-segment quadratic curve drooping downward slightly like a real mining pickaxe
+    L_steps = 10
+    top_L, mid_L, bot_L = [], [], []
+    for i in range(L_steps + 1):
+        t = i / L_steps
+        s = -t * left_len
+        droop = -(t * t) * 26.0
+        half_thick = 11.5 * (1.0 - 0.88 * t) + 1.1
+        top_L.append(pt(s, droop + half_thick))
+        mid_L.append(pt(s, droop + half_thick * 0.15))
+        bot_L.append(pt(s, droop - half_thick))
+
+    # Right curved mattock chisel arm
+    R_steps = 8
+    top_R, mid_R, bot_R = [], [], []
+    for i in range(R_steps + 1):
+        t = i / R_steps
+        s = t * right_len
+        droop = -(t * t) * 16.0
+        half_thick = 11.5 * (1.0 - 0.55 * t) + 2.8
+        top_R.append(pt(s, droop + half_thick))
+        mid_R.append(pt(s, droop + half_thick * 0.15))
+        bot_R.append(pt(s, droop - half_thick))
+
+    # Draw shadowed lower iron silhouette
+    full_poly = list(reversed(top_L)) + top_R + list(reversed(bot_R)) + bot_L
+    drw.polygon(full_poly, fill=(58, 63, 70, 255), outline=(22, 24, 28, 255))
+
+    # Mid forged steel upper body
+    upper_poly = list(reversed(top_L)) + top_R + list(reversed(mid_R)) + mid_L
+    drw.polygon(upper_poly, fill=(122, 130, 140, 255))
+
+    # Crisp specular metallic bevel ridge & gleaming sharpened tip (matches Survivalism axe shading!)
+    ridge_L = [pt(-t * left_len, -(t * t) * 26.0 + (11.5 * (1.0 - 0.88 * t) + 1.1) * 0.62) for t in (0.12, 0.35, 0.60, 0.85, 0.98)]
+    ridge_R = [pt(t * right_len, -(t * t) * 16.0 + (11.5 * (1.0 - 0.55 * t) + 2.8) * 0.62) for t in (0.14, 0.45, 0.78, 0.96)]
+    drw.line(ridge_L, fill=(196, 204, 214, 255), width=3)
+    drw.line(ridge_R, fill=(178, 186, 196, 255), width=3)
+    drw.line([top_L[-3], top_L[-1], bot_L[-2]], fill=(228, 234, 242, 255), width=2)
+
+    # 5. Heavy Forged-Iron Socket Collar wrapping cleanly over the wooden handle
+    collar = [pt(-14, -13), pt(14, -13), pt(15, 13), pt(-15, 13)]
+    drw.polygon(collar, fill=(76, 82, 90, 255), outline=(24, 26, 30, 255))
+    collar_hi = [pt(-11, -9), pt(11, -9), pt(12, 5), pt(-12, 5)]
+    drw.polygon(collar_hi, fill=(108, 114, 124, 255))
+    drw.line([pt(-12, 9), pt(12, 9)], fill=(166, 174, 184, 255), width=2)
+    # Iron rivet bolts on collar
+    for rx0 in (-6, 6):
+        p0 = pt(rx0, 0)
+        drw.ellipse([p0[0] - 2, p0[1] - 2, p0[0] + 2, p0[1] + 2], fill=(42, 46, 52, 255), outline=(170, 178, 186, 255))
+
+    return im
+
 with zipfile.ZipFile(WW_PK3) as zw:
     ww_index = {os.path.basename(n).upper(): n for n in zw.namelist() if not n.endswith("/")}
+    axe_cache = {}
     for seq_name, flist in WW_TOOL_FRAMES.items():
         seq_out = []
-        for fn in flist:
+        for idx, fn in enumerate(flist):
             key = fn.upper()
+            out_name = key.lower()
+            out_path = os.path.join(HND_DIR, out_name)
+            if seq_name.startswith("pickaxe_"):
+                # Rebuild cleanly from corresponding real Survivalism axe frame!
+                axe_key = key.replace("PKXG", "AXEG")
+                axe_im = axe_cache.get(axe_key)
+                if axe_im is None and axe_key in ww_index:
+                    axe_im, _, _ = load_any_sprite(zw.read(ww_index[axe_key]))
+                if axe_im is None:
+                    continue
+                im = forge_pickaxe_from_axe(axe_im, frame_idx=idx)
+                xoff = -(160 - im.width // 2)
+                yoff = -(200 - im.height)
+                save_compact_rgba(im, out_path)
+                hnd_manifest["frames"][out_name] = {"w": im.width, "h": im.height, "xoff": xoff, "yoff": yoff, "src": "SURVIVALISM_PICKAXE"}
+                seq_out.append(out_name)
+                continue
             if key not in ww_index:
                 continue
             raw = zw.read(ww_index[key])
             im, xoff, yoff = load_any_sprite(raw)
-            # Axe/Pickaxe custom sprites: anchor centered bottom in 320x200 virtual space if no grAb
+            axe_cache[key] = im.copy()
+            # Axe custom sprites: anchor centered bottom in 320x200 virtual space if no grAb
             if xoff == 0 and yoff == 0:
                 xoff = -(160 - im.width // 2)
                 yoff = -(200 - im.height)
-            out_name = key.lower()
-            out_path = os.path.join(HND_DIR, out_name)
             save_compact_rgba(im, out_path)
             hnd_manifest["frames"][out_name] = {"w": im.width, "h": im.height, "xoff": xoff, "yoff": yoff, "src": "WW_TOOLS"}
             seq_out.append(out_name)
@@ -405,7 +555,22 @@ with zipfile.ZipFile(WW_PK3) as zw:
             save_compact_tex(im, os.path.join(TEX_DIR, out_name), size=128)
             tex_count += 1
 
-print(f"[2/4] Extracted real Western architectural textures: {tex_count} PNGs (Fistful + DBP30 + Weird West)")
+# Survivalism Real 3D Construction / Workbench / Furnace / Chest / Bed Textures!
+SURV_TEX_MAP = {
+    "surv_craft.png":    "models/tool-craft.png",
+    "surv_furnace.png":  "models/tool-furnace.png",
+    "surv_woodbox.png":  "models/cube-wood.png",
+    "surv_stonebox.png": "models/cube-stone.png",
+    "surv_bed.png":      "models/bed.jpg",
+}
+for out_name, rel in SURV_TEX_MAP.items():
+    p = os.path.join(SURV_SRC, rel)
+    if os.path.exists(p):
+        im = Image.open(p)
+        save_compact_tex(im, os.path.join(TEX_DIR, out_name), size=128)
+        tex_count += 1
+
+print(f"[2/4] Extracted real Western architectural + Survivalism textures: {tex_count} PNGs (Fistful + DBP30 + Weird West + Survivalism)")
 
 
 # ==============================================================================
@@ -554,7 +719,8 @@ with zipfile.ZipFile(WW_PK3) as zw, zipfile.ZipFile(FIST_PK3) as zf, zipfile.Zip
     for key, cands in WW_ENV.items():
         export_spr_from_zip(zw, w_spr_idx, key, cands, 128, "SURVIVALISM/WW")
 
-    # Also grab real Survivalism ore rocks (SCRK/IRRK), berry bush (BPLN), Daggerfall trees!
+    # Also grab real Survivalism ore rocks (SCRK/IRRK), berry bush (BPLN), Daggerfall trees,
+    # saplings (SEED*), chests (BOX1A0), workbench (CRFTA0), furnace (FURNY), small bushes!
     SURV_DIRECT = {
         "ore_iron":     "sprites/vegetation/minerocks/IRRKA0.png",
         "ore_silver":   "sprites/vegetation/minerocks/SCRKA0.png",
@@ -562,18 +728,82 @@ with zipfile.ZipFile(WW_PK3) as zw, zipfile.ZipFile(FIST_PK3) as zf, zipfile.Zip
         "berry_bush":   "sprites/vegetation/berries/BPLNA0.png",
         "df_tree_oak":  "sprites/vegetation/daggerfallfoliage/DFFCA0.png",
         "df_tree_pine": "sprites/vegetation/daggerfallfoliage/DFFAA0.png",
+        "sapling_1":    "sprites/SEEDA0",
+        "sapling_2":    "sprites/SEEDB0",
+        "sapling_3":    "sprites/SEEDC0",
+        "tree_scrub":   "sprites/vegetation/smalltreesandbushes/BUSNA0.png",
+        "tree_young":   "sprites/vegetation/smalltreesandbushes/TRENA0.png",
+        "workbench":    "sprites/CRFTA0",
+        "furnace":      "sprites/FURNY.png",
+        "crate":        "sprites/BOX1A0",
     }
     for key, rel in SURV_DIRECT.items():
         p = os.path.join(SURV_SRC, rel)
         if os.path.exists(p):
             try:
                 im, _, _ = load_any_sprite(open(p, "rb").read())
+                if key == "ore_coal":
+                    # Darken silica rock subtly into charcoal-black brimstone coal ore with warm amber flecks
+                    rgba = im.convert("RGBA")
+                    px = rgba.load()
+                    for yy in range(rgba.height):
+                        for xx in range(rgba.width):
+                            r, g, b, a = px[xx, yy]
+                            if a > 20:
+                                lum = int((r * 0.3 + g * 0.59 + b * 0.11) * 0.42)
+                                px[xx, yy] = (min(255, lum + 10), min(255, lum + 6), min(255, lum + 4), a)
+                    im = rgba
                 save_compact_rgba(im, os.path.join(SPR_DIR, key + ".png"), max_dim=128)
                 spr_manifest["sprites"][key] = {"w": im.width, "h": im.height, "src": "SURVIVALISM", "orig": os.path.basename(p)}
             except Exception as ex:
                 print(f"  [warn] skipped {rel}: {ex}")
-    # Real Fistful Blackbird/Crow sprite!
+
+    # Real Fistful Blackbird/Crow, Cactus fallback, and Wooden Chest fallback
     export_spr_from_zip(zf, f_spr_idx, "crow_bird", ["BBRDA1", "BBRDB1"], 96, "FISTFUL")
+    export_spr_from_zip(zw, w_spr_idx, "cactus", ["MFC2A0", "MFC1A0"], 128, "DBP30")
+    # Replace ugly purple/blue procedural shrine_altar with authentic weathered DBP30 Shrine Cross!
+    export_spr_from_zip(zw, w_spr_idx, "shrine_altar", ["MFELA0"], 128, "DBP30")
+    # Replace ugly procedural lantern with authentic HND/Fistful flaming brass lantern/torch!
+    if not export_spr_from_zip(zf, f_spr_idx, "lantern", ["FLBEA0", "FLBEB0"], 96, "FISTFUL"):
+        export_spr_from_zip(zh, h_spr_idx, "lantern", ["CFCFA0"], 96, "HND")
+
+    # Replace ugly cartoon triangle campfire.png with REAL Survivalism Firewood Logs + HND Real Flames!
+    log_path = os.path.join(SURV_SRC, "sprites/construction/firewood/LOG2A0.png")
+    if os.path.exists(log_path) and "CFCFA0.PNG" in h_spr_idx:
+        log_im = Image.open(log_path).convert("RGBA")
+        for idx_f, (out_k, flame_key) in enumerate([("campfire", "CFCFA0.PNG"), ("campfire_f2", "CFCFB0.PNG")]):
+            fl_im, _, _ = load_any_sprite(zh.read(h_spr_idx.get(flame_key, h_spr_idx["CFCFA0.PNG"])))
+            fl_im = fl_im.convert("RGBA")
+            fl_im.thumbnail((56, 62), Image.Resampling.NEAREST)
+            log_scaled = log_im.resize((68, 44), Image.Resampling.NEAREST)
+            comp = Image.new("RGBA", (80, 84), (0, 0, 0, 0))
+            # Subtle stone ring base matching real desert cobble
+            cd = ImageDraw.Draw(comp)
+            for sx, sy in [(10, 68), (22, 74), (40, 76), (56, 74), (66, 68)]:
+                cd.ellipse([sx - 7, sy - 5, sx + 7, sy + 5], fill=(96, 86, 74, 255), outline=(44, 38, 32, 255))
+            comp.paste(log_scaled, ((80 - log_scaled.width) // 2, 38), log_scaled)
+            comp.paste(fl_im, ((80 - fl_im.width) // 2, 14), fl_im)
+            save_compact_rgba(comp, os.path.join(SPR_DIR, out_k + ".png"), max_dim=96)
+            spr_manifest["sprites"][out_k] = {"w": comp.width, "h": comp.height, "src": "SURVIVALISM+HND", "orig": f"LOG2A0+{flame_key}"}
+
+    # Replace ugly flat procedural bedroll.png with real Survivalism CC-BY bedroll texture (Sitters Electronics)!
+    bed_path = os.path.join(SURV_SRC, "models/bed.jpg")
+    if os.path.exists(bed_path):
+        bm = Image.open(bed_path).convert("RGBA").resize((64, 28), Image.Resampling.NEAREST)
+        comp_b = Image.new("RGBA", (72, 34), (0, 0, 0, 0))
+        bd = ImageDraw.Draw(comp_b)
+        bd.rounded_rectangle([2, 6, 70, 32], radius=5, fill=(68, 48, 32, 255), outline=(28, 18, 12, 255))
+        comp_b.paste(bm, (4, 4))
+        # Rolled canvas pillow bolster at left end
+        bd.ellipse([2, 4, 16, 30], fill=(168, 146, 114, 255), outline=(44, 32, 22, 255))
+        save_compact_rgba(comp_b, os.path.join(SPR_DIR, "bedroll.png"), max_dim=80)
+        spr_manifest["sprites"]["bedroll"] = {"w": comp_b.width, "h": comp_b.height, "src": "SURVIVALISM_CCBY", "orig": "bed.jpg"}
+
+    # Clean up unused legacy procedural foe_* / npc_sheriff files so ZERO legacy placeholders linger on disk!
+    for legacy_fn in ("foe_ghoul.png", "foe_horror.png", "foe_outlaw.png", "foe_preacher.png", "foe_shadow.png", "foe_wraith.png", "npc_sheriff.png"):
+        lp = os.path.join(SPR_DIR, legacy_fn)
+        if os.path.exists(lp):
+            os.remove(lp)
 
 # Generate crisp tree_stump.png cleanly matching theSurvivalism timber palette (genuine gap: chopped stump)
 def make_stump():
@@ -630,13 +860,19 @@ SFX_JOBS = [
     (HND_PK3,  "THROWHAT", "hnd_hat_throw",         None),
     (HND_PK3,  "CORZSLID", "hnd_combat_slide",      None),
     (HND_PK3,  "BULLHIT1", "hnd_bullet_hit",        None),
-    # A Fistful of GZDoom Saloon Music & Frontier Sounds
+    # A Fistful of GZDoom Saloon Music & Frontier Environmental Foley!
     (FIST_PK3, "DSSALOON", "fist_saloon_piano",     18.0),
     (FIST_PK3, "DSBELL",   "fist_town_bell",        2.5),
     (FIST_PK3, "DRCRK5A",  "fist_door_creak",       None),
     (FIST_PK3, "CHICACT",  "fist_chicken",          None),
     (FIST_PK3, "DSRATACT", "fist_rattler",          None),
     (FIST_PK3, "DSCOLT",   "fist_enemy_shot",       None),
+    (FIST_PK3, "WIND3",    "amb_wind",              8.0),
+    (FIST_PK3, "DSDRIP",   "amb_drip",              2.0),
+    (FIST_PK3, "BMPESIT",  "amb_bird",              2.0),
+    (FIST_PK3, "HORSE",    "amb_horse",             2.5),
+    (FIST_PK3, "WATERFAL", "amb_water",             6.0),
+    (FIST_PK3, "DSLGFIRE", "amb_fire",              5.0),
 ]
 
 sfx_ok = 0
@@ -650,22 +886,46 @@ for pk3_path, lump, out_key, max_sec in SFX_JOBS:
 for z in z_cache.values():
     z.close()
 
-# Survivalism Real Harvest & Construction Sounds
+# Survivalism Real Harvest, Construction & Nature Ambience Sounds
 SURV_SFX = {
-    "surv_axe_swing":   "sounds/weapons/axe/SWISH.ogg",
-    "surv_axe_chop":    "sounds/weapons/axe/SPLICE.ogg",
-    "surv_pick_clang":  "sounds/weapons/axe/CLANG.ogg",
-    "surv_wood_fall":   "sounds/construction/wood1.ogg",
-    "surv_build_plank": "sounds/construction/wood/plank1.ogg",
-    "surv_loot":        "sounds/construction/loot1.ogg",
+    "surv_axe_swing":   ("sounds/weapons/axe/SWISH.ogg",        2.0),
+    "surv_axe_chop":    ("sounds/weapons/axe/SPLICE.ogg",       2.0),
+    "surv_pick_clang":  ("sounds/weapons/axe/CLANG.ogg",        2.0),
+    "surv_wood_fall":   ("sounds/construction/wood1.ogg",       2.0),
+    "surv_build_plank": ("sounds/construction/wood/plank1.ogg", 2.0),
+    "surv_loot":        ("sounds/construction/loot1.ogg",       2.0),
+    "amb_nature_day":   ("sounds/nature/ambi1.ogg",            10.0),
+    "amb_nature_night": ("sounds/nature/ambi2.ogg",            10.0),
+    "amb_swamp":        ("sounds/nature/swamp1.ogg",           10.0),
 }
-for out_key, rel in SURV_SFX.items():
+for out_key, (rel, dur) in SURV_SFX.items():
     p = os.path.join(SURV_SRC, rel)
     if os.path.exists(p):
-        if convert_audio_to_ogg(open(p, "rb").read(), os.path.join(SFX_DIR, out_key + ".ogg"), max_sec=2.0):
+        if convert_audio_to_ogg(open(p, "rb").read(), os.path.join(SFX_DIR, out_key + ".ogg"), max_sec=dur):
             sfx_ok += 1
 
-print(f"[4/4] Extracted & converted REAL audio clips: {sfx_ok} compact OGGs (HND + Fistful + Survivalism)")
+# Survivalism Real Human-Composed Regional / Night / Mountain / Combat / Boss Music (composed by gify!)
+MUS_DIR = os.path.join(OUT, "music")
+os.makedirs(MUS_DIR, exist_ok=True)
+SURV_MUSIC = {
+    "mus_explore_day":   ("music/day1.ogg",     24.0),
+    "mus_explore_night": ("music/night1.ogg",   24.0),
+    "mus_mountain":      ("music/mountain.ogg", 24.0),
+    "mus_combat":        ("music/boss1.ogg",    22.0),
+    "mus_boss":          ("music/boss2.ogg",    20.0),
+    "mus_theme":         ("music/theme.ogg",    20.0),
+}
+mus_ok = 0
+for out_key, (rel, dur) in SURV_MUSIC.items():
+    p = os.path.join(SURV_SRC, rel)
+    if os.path.exists(p):
+        cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", p,
+               "-ac", "1", "-ar", "22050", "-c:a", "libvorbis", "-q:a", "0", "-t", str(dur),
+               os.path.join(MUS_DIR, out_key + ".ogg")]
+        if subprocess.run(cmd, capture_output=True).returncode == 0:
+            mus_ok += 1
+
+print(f"[4/4] Extracted & converted REAL audio clips: {sfx_ok} SFX/Ambience OGGs + {mus_ok} human-composed Music OGGs!")
 
 # Calculate total footprint
 tot_b = 0

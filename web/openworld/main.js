@@ -16,28 +16,39 @@
 import { clamp, lerp } from './engine/math.js';
 import { FrontierRenderer, WEATHER_MODES } from './engine/renderer.js';
 import { FrontierAudio } from './engine/audio.js';
+import { MusicAmbienceDirector } from './engine/musicDirector.js';
 import {
-  BIOMES, CHUNK_SIZE, FRONTIER_LOCATIONS,
-  getLocationAt, getNearestLocation, getWorldRegionName,
+  BIOMES, CHUNK_SIZE, FRONTIER_LOCATIONS, WATER_LEVEL,
+  getLocationAt, getNearestLocation, getWorldRegionName, setWorldSeed, getWorldSeed,
 } from './world/worldConfig.js';
-import { sampleBiome, sampleWorldHeight } from './world/worldGen.js';
+import {
+  sampleBiome, sampleWorldHeight, sampleRoadDistance, sampleRailDistance,
+  sampleTerrainSlope, sampleRiverInfo, isInSafeTown,
+} from './world/worldGen.js';
+import { getWorldPrefabInstances, validateWorldSeed, clearPrefabCache } from './world/locationPrefabs.js';
+import {
+  BoxBatchBuilder, addRealWorkbench, addRealFurnace, addRealChest,
+  addRealBedroll, addRealTimberCabin, addRealWatchtower,
+} from './world/settlementBuilder.js';
 import { WorldStateStore } from './world/worldStateStore.js';
 import { ChunkStreamer } from './world/chunkStreamer.js';
 import { DungeonExpedition } from './world/dungeonGenerator.js';
-import { DoomInfiniteDirector } from './gameplay/doomInfiniteDirector.js';
+import { DoomInfiniteDirector, rollRarityTier } from './gameplay/doomInfiniteDirector.js';
 import { UnifiedInventory, ITEM_DEFS } from './gameplay/unifiedInventory.js';
 import { HndWeaponController, UNIFIED_WEAPONS } from './gameplay/hndWeapons.js';
 import { RpgWorldSimulation, CRAFTING_RECIPES, BUILD_STRUCTURES } from './gameplay/rpgSystems.js';
 import { WesternHud } from './ui/westernHud.js';
 
-const SAVE_KEY = 'weird_west_unified_save_v1';
+const SAVE_KEY = 'weird_west_unified_save_v2';
 
 class UnifiedWeirdWestGame {
   constructor() {
     this.canvas = document.getElementById('gl-canvas');
     this.renderer = new FrontierRenderer(this.canvas);
     this.audio = new FrontierAudio();
+    this.musicDirector = new MusicAmbienceDirector(this.audio);
     this.minuteOfDay = 10.25 * 60; // Crisp sunlit 10:15 AM Frontier morning!
+    this.totalWorldHours = 10.25;
     this.weatherIdx = 0;           // WEATHER_MODES[0] = Clear Frontier
     this.stateStore = new WorldStateStore();
     this.streamer = new ChunkStreamer(this.renderer, this.stateStore);
@@ -45,6 +56,23 @@ class UnifiedWeirdWestGame {
     this.inventory = new UnifiedInventory();
     this.weapons = new HndWeaponController();
     this.rpg = new RpgWorldSimulation();
+
+    // Animated Friendly Town NPCs (idle/walk/turn/talk/hurt/dead states!)
+    this.friendlyNpcs = new Map();
+
+    // Survivalism Live 3D Ghost Blueprint Construction Mode ([B] toggle, [R] rotate, [LMB] build, [X] dismantle!)
+    this.buildMode = {
+      active: false,
+      bpIdx: 0,
+      rotY: 0,
+      wx: 0,
+      wy: 0,
+      wz: 0,
+      valid: false,
+      reason: '',
+      meshes: [],
+      builtSig: '',
+    };
 
     this.hud = new WesternHud({
       getSnapshot: () => ({
@@ -153,12 +181,13 @@ class UnifiedWeirdWestGame {
     const menuEl = document.getElementById('unified-main-menu');
     const startGame = (loadSaved) => {
       this.audio.unlock();
+      this.musicDirector.unlock();
       if (loadSaved) this.loadGame();
       this.running = true;
       if (menuEl) menuEl.classList.add('hidden');
       document.getElementById('hud-root')?.classList.remove('hidden');
       this.canvas.requestPointerLock?.();
-      this.hud.toast(loadSaved ? 'Welcome back to the Weird West!' : 'Welcome to Dustwater Crossing — explore, chop timber, hunt & gun down the Syndicate!');
+      this.hud.toast(loadSaved ? 'Welcome back to the Weird West!' : 'Welcome to Dustwater Crossing — explore, build [B], chop timber, parry & hunt the Syndicate!');
     };
 
     document.getElementById('btn-new-game')?.addEventListener('click', () => startGame(false));
@@ -174,15 +203,36 @@ class UnifiedWeirdWestGame {
       if (code === 'Tab') { e.preventDefault(); if (this.running) this.hud.openTab('inventory'); return; }
       if (!this.running) return;
       if (code === 'Escape') {
+        if (this.buildMode.active) { this._exitBuildMode(); return; }
         if (this.hud.isModalOpen()) { this.hud.closeLedger(); return; }
       }
-      if (code === 'KeyI') { this.hud.openTab('inventory'); return; }
-      if (code === 'KeyM') { this.hud.openTab('map'); return; }
-      if (code === 'KeyJ') { this.hud.openTab('quests'); return; }
-      if (code === 'KeyK') { this.hud.openTab('crafting'); return; }
+      if (code === 'KeyI') { this._exitBuildMode(); this.hud.openTab('inventory'); return; }
+      if (code === 'KeyM') { this._exitBuildMode(); this.hud.openTab('map'); return; }
+      if (code === 'KeyJ') { this._exitBuildMode(); this.hud.openTab('quests'); return; }
+      if (code === 'KeyK') { this._exitBuildMode(); this.hud.openTab('crafting'); return; }
+      if (code === 'KeyN') {
+        this.musicDirector.musicMuted = !this.musicDirector.musicMuted;
+        this.hud.toast(this.musicDirector.musicMuted ? 'Music & Foley Muted [N]' : 'Music & Frontier Foley ON [N]');
+        return;
+      }
       if (this.hud.isModalOpen()) return;
 
       this.keys.add(code);
+
+      // Survivalism Interactive 3D Blueprint Construction Mode ([B]!)
+      if (code === 'KeyB') {
+        if (this.buildMode.active) this._exitBuildMode();
+        else this._enterBuildMode(this.buildMode.bpIdx);
+        return;
+      }
+      if (this.buildMode.active) {
+        if (code === 'KeyR') { this.rotateBlueprint(Math.PI / 4); return; }
+        if (code === 'KeyQ') { this._cycleBlueprint(-1); return; }
+        if (code === 'KeyE') { this._cycleBlueprint(1); return; }
+        const bpKeys = ['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0'];
+        const bi = bpKeys.indexOf(code);
+        if (bi >= 0 && bi < BUILD_STRUCTURES.length) { this._enterBuildMode(bi); return; }
+      }
 
       // Weapon Slots 1..9, 0, -, = (All 12 unified real HND + Survivalism weapons!)
       const slotKeys = ['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal'];
@@ -190,17 +240,22 @@ class UnifiedWeirdWestGame {
       if (sIdx >= 0) { this.weapons.selectSlot(sIdx, this.audio); return; }
 
       if (code === 'KeyR') this.weapons.reload(this.inventory, this.audio, (m) => this.hud.toast(m));
-      if (code === 'KeyX') this.weapons.cycleAmmoType((m) => this.hud.toast(m));
+      if (code === 'KeyX') {
+        if (this.nearestInteract && this.nearestInteract.structId) {
+          this.dismantleNearestStructure();
+        } else {
+          this.weapons.cycleAmmoType((m) => this.hud.toast(m));
+        }
+      }
       if (code === 'KeyQ') this.weapons.toggleQuickdraw(this.audio, (m) => this.hud.toast(m));
       if (code === 'KeyV') this.weapons.spinWeapon(this.audio);
-      if (code === 'KeyB') this.weapons.activateMaskOfBasilissa(this.audio, (m) => this.hud.toast(m));
       if (code === 'KeyC') this._triggerSlideOrCrouch();
       if (code === 'KeyG') this._handleHatThrow();
       if (code === 'KeyF') this._handleHammerOrQuickLoot();
       if (code === 'KeyE') this._handleInteract();
       if (code === 'F5') { e.preventDefault(); this.saveGame(true); }
       if (code === 'F9') { e.preventDefault(); this.loadGame(); }
-      if (code === 'KeyT') { this.minuteOfDay = (this.minuteOfDay + 120) % 1440; this.hud.toast(`Time advanced to ${this._formatClock()}`); }
+      if (code === 'KeyT') { this.minuteOfDay = (this.minuteOfDay + 120) % 1440; this.totalWorldHours += 2; this.hud.toast(`Time advanced to ${this._formatClock()}`); }
       if (code === 'KeyU') { this.weatherIdx = (this.weatherIdx + 1) % WEATHER_MODES.length; this.hud.toast(`Weather: ${WEATHER_MODES[this.weatherIdx].name}`); }
     });
 
@@ -212,6 +267,7 @@ class UnifiedWeirdWestGame {
     window.addEventListener('wheel', (e) => {
       if (!this.running || this.hud.isModalOpen()) return;
       const dir = e.deltaY > 0 ? 1 : -1;
+      if (this.buildMode.active) { this._cycleBlueprint(dir); return; }
       const next = (this.weapons.currentSlot + dir + UNIFIED_WEAPONS.length) % UNIFIED_WEAPONS.length;
       this.weapons.selectSlot(next, this.audio);
     }, { passive: true });
@@ -219,12 +275,18 @@ class UnifiedWeirdWestGame {
     this.canvas.addEventListener('mousedown', (e) => {
       if (!this.running || this.hud.isModalOpen()) return;
       this.audio.unlock();
+      this.musicDirector.unlock();
       if (!this.pointerLocked) { this.canvas.requestPointerLock?.(); }
+      if (this.buildMode.active) {
+        if (e.button === 0) this.confirmBuildPlacement();
+        else if (e.button === 2) this.rotateBlueprint(Math.PI / 4);
+        return;
+      }
       if (e.button === 0) {
         this.mouseDown = true;
         this._fireCurrentWeapon(false);
       } else if (e.button === 2) {
-        this._fireCurrentWeapon(true); // Alt-fire: Whip Deflect / Fan Hammer / Charged Shot!
+        this._fireCurrentWeapon(true); // Alt-fire: Whip ULTRAKILL Parry / Twin-Burst / Coachgun Double!
       }
     });
     window.addEventListener('mouseup', (e) => { if (e.button === 0) this.mouseDown = false; });
@@ -241,11 +303,19 @@ class UnifiedWeirdWestGame {
   }
 
   _triggerSlideOrCrouch() {
-    const moving = this.keys.has('KeyW') || this.keys.has('KeyS') || this.keys.has('KeyA') || this.keys.has('KeyD');
-    if (moving && this.director.stamina >= 18) {
-      if (this.weapons.startSlide(this.audio)) {
-        this.director.stamina -= 18;
-        this.hud.toast('Gunslinger Combat Slide!');
+    const fwdX = Math.sin(this.player.yaw), fwdZ = -Math.cos(this.player.yaw);
+    const rightX = Math.cos(this.player.yaw), rightZ = Math.sin(this.player.yaw);
+    let sx = 0, sz = 0;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp'))    { sx += fwdX; sz += fwdZ; }
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown'))  { sx -= fwdX; sz -= fwdZ; }
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) { sx += rightX; sz += rightZ; }
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft'))  { sx -= rightX; sz -= rightZ; }
+    const moving = Math.hypot(sx, sz) > 0.05;
+    if (moving && this.director.stamina >= 16) {
+      if (this.weapons.startCombatSlide(sx, sz, this.audio)) {
+        this.director.stamina -= 16;
+        this.director.addNoise(14);
+        this.hud.toast('ULTRAKILL Combat Slide! (Press Space to Slide-Jump!)');
       }
     } else {
       this.player.crouching = !this.player.crouching;
@@ -344,11 +414,15 @@ class UnifiedWeirdWestGame {
       return;
     }
 
-    // 2. CORZO'S BULLWHIP — Melee crack + Projectile Deflection!
+    // 2. CORZO'S BULLWHIP — Melee crack + ULTRAKILL Timed Parry Projectile Deflection!
     if (res.kind === 'melee') {
       const deflected = this.director.deflectNearbyProjectiles(this.player.pos, dir.x, dir.z, this.audio);
-      if (deflected > 0) this.hud.toast(`BULLWHIP DEFLECTED ${deflected} PROJECTILE${deflected > 1 ? 'S' : ''}!`);
-      this._fireHitscan(eye, dir, res.dmg, 1, 5.2, 0.04, false);
+      if (deflected > 0) {
+        this.weapons.triggerParrySuccess(this.audio);
+        this.stateStore.stats.parriesLanded = (this.stateStore.stats.parriesLanded || 0) + deflected;
+        this.hud.toast(`PARRY! Deflected ${deflected} projectile${deflected > 1 ? 's' : ''} (+20 HP)!`);
+      }
+      this._fireHitscan(eye, dir, res.dmg, 1, res.range || 6.2, 0.04, false);
       return;
     }
 
@@ -397,6 +471,7 @@ class UnifiedWeirdWestGame {
     let dmg = res.dmg;
     if (this.weapons.basilissaTimer > 0) dmg = Math.round(dmg * 1.6);
     if (mod.id === 'brimstone_choke') dmg += 12;
+    this.director.addNoise(36); // Gunshots alert nearby wilderness & nighttime stalkers!
     this._fireHitscan(eye, dir, dmg, res.pellets || 1, 75, res.spread || 0.015, res.ammoType === 'silver');
     this.rpg.skills.guns = Math.min(100, this.rpg.skills.guns + 0.15);
   }
@@ -616,35 +691,51 @@ class UnifiedWeirdWestGame {
       return;
     }
     if (it.kind === 'dungeon_enter' || it.kind === 'dungeon_portal') {
-      this._enterDungeon(it.dungeonId || it.locId);
+      this._enterDungeon(it.dungeonId || it.locId, it.customLoc || null);
       return;
     }
     if (it.kind === 'dungeon_exit') {
       this._exitDungeon();
       return;
     }
-    if (it.kind === 'occult_shrine') {
+    if (it.kind === 'occult_shrine' || it.kind === 'shrine') {
       this.director.gold += 65;
-      this.director.addPressure(22);
+      this.director.hp = Math.min(this.director.maxHp, this.director.hp + 25);
+      this.director.addPressure(15);
       this.audio.playReal('hnd_pickup', 0.8);
-      this.hud.toast('Activated Cursed Altar! +$65 Gold, +22 Supernatural Pressure!');
+      this.hud.toast('Communed at Frontier Shrine! +$65 Gold, +25 HP!');
       return;
     }
-    if (it.kind === 'dungeon_chest') {
-      this.director.gold += 140;
-      this.director.addXp(120);
-      this.inventory.add('silver_ore', 4);
-      this.inventory.add('ammo_silver', 12);
-      this.rpg.worldStates.blackHollowCleansed = true;
+    if (it.kind === 'chest' || it.kind === 'dungeon_chest') {
+      const rarity = rollRarityTier(it.tier || (it.kind === 'dungeon_chest' ? 'rare' : 'normal'), this.director.curseRank);
+      const goldGain = Math.round((it.kind === 'dungeon_chest' ? 120 : 45) * rarity.goldMult);
+      this.director.gold += goldGain;
+      this.director.addXp(it.kind === 'dungeon_chest' ? 120 : 40);
+      this.inventory.add('silver_ore', 2 + rarity.bonusQty);
+      this.inventory.add('ammo_silver', 6 + rarity.bonusQty * 2);
+      if (it.kind === 'dungeon_chest') {
+        this.rpg.worldStates.mineCleared = true;
+        this.stateStore.clearedDungeons.add(this.dungeon?.location?.id || 'dungeon');
+      } else {
+        const cx = Math.floor(it.wx / CHUNK_SIZE), cz = Math.floor(it.wz / CHUNK_SIZE);
+        this.stateStore.markLooted(`${cx},${cz}`, it.id);
+        this.streamer.rebuildChunk(`${cx},${cz}`);
+      }
+      this.stateStore.stats.cratesOpened = (this.stateStore.stats.cratesOpened || 0) + 1;
       this.audio.playReal('hnd_coin', 0.85);
-      this.hud.toast('Claimed Expedition Relic Vault! +$140 Gold, +4 Silver Ore, +12 Silver Rounds!');
+      this.hud.toast(`[${rarity.name.toUpperCase()} LOOT] +$${goldGain} Gold, +${2 + rarity.bonusQty} Silver Ore, +${6 + rarity.bonusQty * 2} Silver Rounds!`);
       return;
     }
-    if (it.kind === 'ore_silver' || it.kind === 'harvest_berry') {
-      const rewardId = it.kind === 'ore_silver' ? 'silver_ore' : 'herb';
+    if (it.kind === 'ore_silver' || it.kind === 'ore_iron' || it.kind === 'ore_coal' || it.kind === 'berries' || it.kind === 'harvest_berry') {
+      const rewardId = it.kind === 'ore_silver' ? 'silver_ore' : it.kind === 'ore_iron' ? 'iron_ore' : it.kind === 'ore_coal' ? 'coal' : 'wild_berries';
       this.inventory.add(rewardId, 2);
+      if (it.kind === 'berries') {
+        const cx = Math.floor(it.wx / CHUNK_SIZE), cz = Math.floor(it.wz / CHUNK_SIZE);
+        this.stateStore.markHarvested(`${cx},${cz}`, it.id);
+        this.streamer.rebuildChunk(`${cx},${cz}`);
+      }
       this.audio.playReal('hnd_pickup', 0.7);
-      this.hud.toast(`Gathered +2 ${ITEM_DEFS[rewardId].name}!`);
+      this.hud.toast(`Gathered +2 ${ITEM_DEFS[rewardId]?.name || rewardId}!`);
     }
   }
 
@@ -729,42 +820,216 @@ class UnifiedWeirdWestGame {
     this.hud.toast(`Crafted ${r.name}!`);
   }
 
-  buildStructure(structId) {
-    const b = BUILD_STRUCTURES.find((x) => x.id === structId);
-    if (!b || this.inDungeon) { this.hud.toast('Build camps outdoors on the frontier!'); return; }
-    if (!Object.entries(b.cost).every(([k, v]) => this.inventory.countAll(k) >= v)) {
-      this.hud.toast('Not enough materials to construct that!');
+  _disposeBuildGhostMeshes() {
+    if (this.buildMode.meshes && this.buildMode.meshes.length) {
+      for (const m of this.buildMode.meshes) this.renderer.disposeMesh(m);
+    }
+    this.buildMode.meshes = [];
+  }
+
+  _rebuildBuildGhostMeshes() {
+    this._disposeBuildGhostMeshes();
+    const bp = BUILD_STRUCTURES[this.buildMode.bpIdx] || BUILD_STRUCTURES[0];
+    if (!bp) return;
+    const b = new BoxBatchBuilder();
+    const dummyCols = [], dummyLights = [];
+    const rotY = this.buildMode.rotY || 0;
+    const id = bp.id;
+    let usedWorldY = false;
+    if (id === 'workbench') { addRealWorkbench(b, dummyCols, 0, 0, rotY); usedWorldY = true; }
+    else if (id === 'furnace') { addRealFurnace(b, dummyCols, dummyLights, 0, 0, rotY); usedWorldY = true; }
+    else if (id === 'stash_chest') { addRealChest(b, dummyCols, 0, 0, rotY); usedWorldY = true; }
+    else if (id === 'bedroll') { addRealBedroll(b, 0, 0, rotY); usedWorldY = true; }
+    else if (id === 'cabin') { addRealTimberCabin(b, dummyCols, dummyLights, 0, 0, rotY); usedWorldY = true; }
+    else if (id === 'watchtower') { addRealWatchtower(b, dummyCols, dummyLights, 0, 0, rotY); usedWorldY = true; }
+    else if (id === 'campfire') {
+      for (let i = 0; i < 6; i++) {
+        const a = rotY + (i / 6) * Math.PI * 2;
+        b.addBox(Math.cos(a) * 0.52, 0.14, Math.sin(a) * 0.52, 0.34, 0.28, 0.34, 'stone_dark');
+      }
+      b.addBox(0, 0.18, 0, 0.65, 0.16, 0.2, 'timber_log');
+      b.addBox(0, 0.18, 0, 0.2, 0.16, 0.65, 'timber_log');
+    } else if (id === 'palisade') {
+      const c = Math.cos(rotY), s = Math.sin(rotY);
+      for (let i = -2; i <= 2; i++) {
+        b.addBox(c * i * 0.68, 1.35, s * i * 0.68, 0.42, 2.7, 0.42, 'timber_log');
+      }
+    } else if (id === 'lantern_post') {
+      b.addBox(0, 1.5, 0, 0.24, 3.0, 0.24, 'timber_log');
+      b.addBox(Math.cos(rotY) * 0.55, 2.85, Math.sin(rotY) * 0.55, 0.95, 0.16, 0.18, 'wood_planks');
+      b.addBox(Math.cos(rotY) * 0.9, 2.55, Math.sin(rotY) * 0.9, 0.28, 0.38, 0.28, 'window_warm', 0.95);
+    } else if (id === 'sapling') {
+      b.addBox(0, 0.45, 0, 0.22, 0.9, 0.22, 'timber_log');
+      b.addBox(0, 1.05, 0, 0.85, 0.75, 0.85, 'grass_green');
+    } else {
+      b.addBox(0, 0.75, 0, 1.8, 1.5, 1.8, 'wood_planks');
+    }
+
+    const baseY = usedWorldY ? sampleWorldHeight(0, 0) : 0;
+    const meshes = [];
+    for (const [texKey, bucket] of b.buckets.entries()) {
+      if (bucket.indices.length > 0) {
+        const verts = new Float32Array(bucket.verts);
+        if (baseY !== 0) {
+          for (let i = 1; i < verts.length; i += 9) verts[i] -= baseY;
+        }
+        meshes.push(this.renderer.createBuildingMesh(verts, new Uint16Array(bucket.indices), texKey));
+      }
+    }
+    this.buildMode.meshes = meshes;
+  }
+
+  _enterBuildMode(bpIdx = 0) {
+    if (this.inDungeon) {
+      this.hud.toast('Construction mode is only available outdoors on the frontier!');
       return;
     }
-    for (const [k, v] of Object.entries(b.cost)) this.inventory.consumeFromAll(k, v);
+    const idx = Math.max(0, Math.min(BUILD_STRUCTURES.length - 1, bpIdx));
+    this.buildMode.active = true;
+    this.buildMode.bpIdx = idx;
+    this.buildMode.bpId = BUILD_STRUCTURES[idx].id;
+    this.hud.closeLedger();
+    this._rebuildBuildGhostMeshes();
+    this._updateBuildGhost();
+    this.hud.toast(`Build Mode: ${BUILD_STRUCTURES[idx].name} — [LMB] Place · [R] Rotate · [Q/E] Blueprint · [Esc] Exit`);
+  }
+
+  _exitBuildMode() {
+    if (!this.buildMode.active) return;
+    this.buildMode.active = false;
+    this._disposeBuildGhostMeshes();
+  }
+
+  rotateBlueprint(deltaRad) {
+    this.buildMode.rotY = ((this.buildMode.rotY || 0) + deltaRad) % (Math.PI * 2);
+    if (this.buildMode.active) {
+      this._rebuildBuildGhostMeshes();
+      this._updateBuildGhost();
+    }
+  }
+
+  _updateBuildGhost() {
+    if (!this.buildMode.active || this.inDungeon) return;
+    const bp = BUILD_STRUCTURES[this.buildMode.bpIdx] || BUILD_STRUCTURES[0];
+    this.buildMode.bpId = bp.id;
     const dir = this._getAimDir();
-    const wx = this.player.pos.x + dir.x * 3.8;
-    const wz = this.player.pos.z + dir.z * 3.8;
+    const dist = Math.max(3.4, (bp.radius || 1.4) + 2.6);
+    const wx = this.player.pos.x + dir.x * dist;
+    const wz = this.player.pos.z + dir.z * dist;
     const wy = sampleWorldHeight(wx, wz);
+    this.buildMode.wx = wx;
+    this.buildMode.wy = wy;
+    this.buildMode.wz = wz;
+
+    const hasMats = Object.entries(bp.cost || {}).every(([k, v]) => this.inventory.countAll(k) >= v);
+    const slope = sampleTerrainSlope(wx, wz);
+    const waterDepth = sampleRiverInfo(wx, wz).waterDepth;
+    const roadDist = sampleRoadDistance(wx, wz);
+    const railDist = sampleRailDistance(wx, wz);
+    const rad = bp.radius || 1.3;
+    let collides = false;
+    for (const c of this.streamer.getNearbyColliders(wx, wz, rad + 4)) {
+      if (wx + rad > c.minX && wx - rad < c.maxX && wz + rad > c.minZ && wz - rad < c.maxZ) {
+        collides = true; break;
+      }
+    }
+
+    let reason = 'Valid placement';
+    let valid = true;
+    if (!hasMats) { valid = false; reason = 'Insufficient materials'; }
+    else if (waterDepth > 0.12) { valid = false; reason = 'Cannot build in water'; }
+    else if (slope > 0.58) { valid = false; reason = 'Ground too steep'; }
+    else if (bp.id !== 'lantern_post' && (roadDist < 2.2 || railDist < 2.8)) { valid = false; reason = 'Too close to road or railway'; }
+    else if (collides) { valid = false; reason = 'Blocked by existing structure'; }
+
+    this.buildMode.valid = valid;
+    this.buildMode.reason = reason;
+  }
+
+  confirmBuildPlacement() {
+    if (!this.buildMode.active || this.inDungeon) return false;
+    this._updateBuildGhost();
+    const bp = BUILD_STRUCTURES[this.buildMode.bpIdx] || BUILD_STRUCTURES[0];
+    if (!bp) return false;
+    if (!this.buildMode.valid) {
+      this.hud.toast(`Cannot place ${bp.name}: ${this.buildMode.reason}!`);
+      return false;
+    }
+    // Deduct materials EXACTLY ONCE!
+    for (const [k, v] of Object.entries(bp.cost || {})) {
+      this.inventory.consumeFromAll(k, v);
+    }
+    const { wx, wy, wz, rotY } = this.buildMode;
     const cx = Math.floor(wx / CHUNK_SIZE);
     const cz = Math.floor(wz / CHUNK_SIZE);
     const key = `${cx},${cz}`;
-    this.stateStore.addCamp(key, wx, wy, wz, b.id);
-    // Force immediate chunk rebuild so the constructed Campfire/Bedroll/Stash/Barricade renders live!
-    const existing = this.streamer.chunks.get(key);
-    if (existing) {
-      this.streamer._disposeChunkRecord(existing);
-      this.streamer.chunks.delete(key);
-      this.streamer._buildChunk(cx, cz, 0);
+    if (bp.id === 'sapling') {
+      this.stateStore.addSapling(key, wx, wz, this.totalWorldHours);
+      this.hud.toast('Planted Frontier Pine Sapling! It will mature into a choppable pine over ~6 in-game hours.');
+    } else {
+      this.stateStore.addCamp(key, wx, wy, wz, bp.id, rotY || 0);
+      this.hud.toast(`Constructed ${bp.name} into the persistent frontier!`);
     }
-    this.audio.playReal('surv_wood_chop', 0.8);
-    this.hud.toast(`Constructed ${b.name} right into the persistent frontier!`);
+    this.streamer.rebuildChunk(key);
+    this.rpg.skills.survival = Math.min(100, this.rpg.skills.survival + 1);
+    this.audio.playReal('surv_wood_chop', 0.85);
+    this._exitBuildMode();
+    return true;
   }
 
-  _enterDungeon(locId) {
-    const loc = FRONTIER_LOCATIONS.find((l) => l.id === locId);
+  dismantleNearestStructure() {
+    if (this.inDungeon) return false;
+    const px = this.player.pos.x, pz = this.player.pos.z;
+    let best = null;
+    let bestDist = 7.5;
+    for (const [ck, ch] of this.stateStore.chunkDeltas.entries()) {
+      for (const s of (ch.campfires || [])) {
+        const d = Math.hypot(s.x - px, s.z - pz);
+        if (d < bestDist) { bestDist = d; best = { ck, s }; }
+      }
+    }
+    if (!best) return false;
+    const removed = this.stateStore.removeStructure(best.ck, best.s.id);
+    if (!removed) return false;
+    const bp = BUILD_STRUCTURES.find((x) => x.id === best.s.kind);
+    const refunded = [];
+    if (bp && bp.cost) {
+      for (const [k, v] of Object.entries(bp.cost)) {
+        const qty = Math.max(1, Math.floor(v * 0.5));
+        this.inventory.add(k, qty);
+        refunded.push(`+${qty} ${ITEM_DEFS[k]?.name || k}`);
+      }
+    }
+    this.streamer.rebuildChunk(best.ck);
+    this.audio.playReal('surv_wood_chop', 0.72);
+    this.hud.toast(`Dismantled ${bp ? bp.name : best.s.kind} (${refunded.join(', ') || 'salvaged'})`);
+    return true;
+  }
+
+  buildStructure(structId, immediate = false) {
+    const idx = BUILD_STRUCTURES.findIndex((x) => x.id === structId);
+    if (idx < 0 || this.inDungeon) {
+      this.hud.toast('Build camps outdoors on the frontier!');
+      return false;
+    }
+    if (!immediate) {
+      this._enterBuildMode(idx);
+      return true;
+    }
+    this._enterBuildMode(idx);
+    return this.confirmBuildPlacement();
+  }
+
+  _enterDungeon(locId, customLoc = null) {
+    const loc = customLoc || FRONTIER_LOCATIONS.find((l) => l.id === locId);
     if (!loc) return;
+    this._exitBuildMode();
     this.savedExterior = {
       x: this.player.pos.x, y: this.player.pos.y, z: this.player.pos.z,
       yaw: this.player.yaw, pitch: this.player.pitch,
     };
-    this.dungeonVisits[locId] = (this.dungeonVisits[locId] || 0) + 1;
-    this.dungeon = new DungeonExpedition(loc, this.dungeonVisits[locId]);
+    this.dungeonVisits[loc.id] = (this.dungeonVisits[loc.id] || 0) + 1;
+    this.dungeon = new DungeonExpedition(loc, this.dungeonVisits[loc.id]);
     this.dungeonMeshes = [];
     for (const [texKey, batch] of this.dungeon.builder.buckets.entries()) {
       if (batch.indices.length > 0) {
@@ -815,9 +1080,10 @@ class UnifiedWeirdWestGame {
 
   saveGame(showToast = true) {
     const payload = {
-      version: 1,
+      version: 2,
       player: { pos: this.player.pos, yaw: this.player.yaw, pitch: this.player.pitch },
       minuteOfDay: this.minuteOfDay,
+      totalWorldHours: this.totalWorldHours,
       weatherIdx: this.weatherIdx,
       director: this.director.serialize(),
       inventory: this.inventory.serialize(),
@@ -841,6 +1107,7 @@ class UnifiedWeirdWestGame {
         this.player.pitch = d.player.pitch ?? 0;
       }
       if (typeof d.minuteOfDay === 'number') this.minuteOfDay = d.minuteOfDay;
+      if (typeof d.totalWorldHours === 'number') this.totalWorldHours = d.totalWorldHours;
       if (typeof d.weatherIdx === 'number') this.weatherIdx = d.weatherIdx;
       this.director.deserialize(d.director);
       this.inventory.deserialize(d.inventory);
@@ -848,6 +1115,7 @@ class UnifiedWeirdWestGame {
       this.rpg.deserialize(d.rpg);
       this.stateStore.deserialize(d.worldState);
       if (d.waypointId) this.hud.waypointId = d.waypointId;
+      this.friendlyNpcs.clear();
       this.streamer.initAtWorld(this.player.pos.x, this.player.pos.z);
       for (let i = 0; i < 8; i++) {
         const sp = this.streamer.streaming.worldToScene(this.player.pos.x, this.player.pos.z);
@@ -859,8 +1127,194 @@ class UnifiedWeirdWestGame {
   }
 
   // ============================================================================
+  // ANIMATED FRIENDLY TOWN NPCs (Idle / Walk Patrol / Turn / Talk / Hurt / Dead)
+  // ============================================================================
+  _syncAndUpdateFriendlyNpcs(dt) {
+    if (this.inDungeon) return;
+    const activeIds = new Set();
+    for (const ch of this.streamer.chunks.values()) {
+      for (const spec of (ch.npcs || [])) {
+        activeIds.add(spec.id);
+        if (!this.friendlyNpcs.has(spec.id)) {
+          this.friendlyNpcs.set(spec.id, {
+            ...spec,
+            wy: sampleWorldHeight(spec.wx, spec.wz),
+            hp: 100,
+            state: 'idle', // idle | walk | turn | talk | hurt | dead
+            patrolIdx: 1,
+            pauseTimer: (this.friendlyNpcs.size % 3) * 0.65,
+            animTime: Math.random() * 6,
+            hurtFlash: 0,
+            talking: false,
+            tex: `${spec.spriteBase}_w1`,
+            w: 1.7,
+            h: 2.32,
+          });
+        }
+      }
+    }
+    for (const id of this.friendlyNpcs.keys()) {
+      if (!activeIds.has(id)) this.friendlyNpcs.delete(id);
+    }
+
+    const dlgNpcId = this.hud.activeDialogue?.npcId || null;
+    for (const n of this.friendlyNpcs.values()) {
+      if (n.state === 'dead') { n.tex = `${n.spriteBase}_dead`; continue; }
+      n.hurtFlash = Math.max(0, n.hurtFlash - dt * 3);
+      const dist = Math.hypot(this.player.pos.x - n.wx, this.player.pos.z - n.wz);
+      n.talking = (dlgNpcId === n.npcId && dist < 8.0);
+
+      if (n.hurtFlash > 0.1) {
+        n.state = 'hurt';
+        n.tex = `${n.spriteBase}_atk`;
+        continue;
+      }
+      if (n.talking || dist < 4.4) {
+        // Turn toward player & gesture while talking/greeting!
+        n.state = n.talking ? 'talk' : 'turn';
+        n.animTime += dt * (n.talking ? 3.2 : 1.2);
+        n.tex = (n.talking && Math.floor(n.animTime) % 3 === 1) ? `${n.spriteBase}_atk` : `${n.spriteBase}_w1`;
+        continue;
+      }
+      // Smooth boardwalk patrol between waypoints with natural idle pauses!
+      const pts = n.patrolPts || [];
+      if (pts.length > 1) {
+        if (n.pauseTimer > 0) {
+          n.pauseTimer -= dt;
+          n.state = 'idle';
+          n.tex = `${n.spriteBase}_w1`;
+        } else {
+          const tgt = pts[n.patrolIdx % pts.length];
+          const dx = tgt.x - n.wx, dz = tgt.z - n.wz;
+          const d = Math.hypot(dx, dz);
+          if (d < 0.45) {
+            n.patrolIdx = (n.patrolIdx + 1) % pts.length;
+            n.pauseTimer = 2.0 + Math.random() * 2.5;
+            n.state = 'idle';
+          } else {
+            const spd = 1.85;
+            n.wx += (dx / d) * spd * dt;
+            n.wz += (dz / d) * spd * dt;
+            n.wy = sampleWorldHeight(n.wx, n.wz);
+            n.state = 'walk';
+            n.animTime += dt * 4.2;
+            n.tex = (Math.floor(n.animTime) % 2 === 0) ? `${n.spriteBase}_w1` : `${n.spriteBase}_w2`;
+          }
+        }
+      }
+    }
+  }
+
+  // ============================================================================
   // MAIN 60FPS SIMULATION & RENDER LOOP
   // ============================================================================
+  _stepWorldSimulation(dt) {
+    const timeScale = this.weapons.getTimeScale();
+    const fwdX = Math.sin(this.player.yaw), fwdZ = -Math.cos(this.player.yaw);
+
+    // ULTRAKILL Hitstop micro-freeze on parry!
+    if (this.weapons.hitstopTimer > 0) {
+      this.weapons.update(dt, this.audio);
+      return;
+    }
+
+    this._updatePlayer(dt);
+    const deltaMin = dt * timeScale * 1.1;
+    this.minuteOfDay = (this.minuteOfDay + deltaMin) % 1440;
+    this.totalWorldHours += deltaMin / 60;
+    this.weapons.update(dt, this.audio);
+
+    // Active ULTRAKILL 220ms Timed Parry Window check!
+    if (this.weapons.parryWindow > 0 && this.director.enemyProjectiles.length > 0) {
+      const dir = this._getAimDir();
+      const deflected = this.director.deflectNearbyProjectiles(this.player.pos, dir.x, dir.z, this.audio);
+      if (deflected > 0) {
+        this.weapons.triggerParrySuccess(this.audio);
+        this.stateStore.stats.parriesLanded = (this.stateStore.stats.parriesLanded || 0) + deflected;
+        this.hud.toast(`TIMED PARRY! Reflected ${deflected} shot${deflected > 1 ? 's' : ''} (+20 HP)!`);
+      }
+    }
+
+    // Auto-fire for held full-auto Dual SMGs (independent Left/Right PSprite layers!)
+    if (this.mouseDown && !this.buildMode.active && this.weapons.getWeaponDef().auto && this.weapons.cooldown <= 0) {
+      this._fireCurrentWeapon(false);
+    }
+
+    if (this.buildMode.active) this._updateBuildGhost();
+
+    // Quickdraw Deadeye target painting near center reticle!
+    if (this.weapons.quickdrawActive) {
+      const dir = this._getAimDir();
+      for (const e of this.director.enemies) {
+        const dx = e.wx - this.player.pos.x, dz = e.wz - this.player.pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 42 && (dx * dir.x + dz * dir.z) / Math.max(0.1, dist) > 0.92) {
+          e.lockedTarget = true;
+        }
+      }
+    }
+
+    // Continuous Open-World Streaming, Sapling Regrowth, Animated Friendly NPCs & Audio
+    if (!this.inDungeon) {
+      const sp = this.streamer.streaming.worldToScene(this.player.pos.x, this.player.pos.z);
+      this.streamer.update(sp.x, sp.z, this.player.vel.x, this.player.vel.z, 2);
+      const loc = getLocationAt(this.player.pos.x, this.player.pos.z);
+      if (loc && this.stateStore.discover(loc.id)) {
+        this.hud.toast(`Discovered ${loc.name} (${loc.source || loc.tier || 'Frontier'})!`);
+        this.director.addXp(30);
+      }
+
+      // Advance planted Survivalism Saplings!
+      const sapGrowth = this.stateStore.advanceSaplings(this.totalWorldHours);
+      if (sapGrowth.grewAny) {
+        for (const ck of sapGrowth.grownChunks) this.streamer.rebuildChunk(ck);
+      }
+
+      this._syncAndUpdateFriendlyNpcs(dt);
+
+      const dDust = Math.hypot(this.player.pos.x - (-15), this.player.pos.z - (-15));
+      const dElP = Math.hypot(this.player.pos.x - (-210), this.player.pos.z - 220);
+      this.audio.updateSaloonMusic(Math.min(dDust, dElP));
+    }
+
+    // Sync chunk spawns + Nighttime/Environmental Danger Encounter Director + Hakros Corpse Cleaner!
+    this.director.syncSpawnsFromChunks(
+      this.streamer.chunks, this.player.pos, this.stateStore,
+      this.inDungeon, this.dungeon?.spawnPoints || null
+    );
+    const sprinting = this.keys.has('ShiftLeft') && this.director.stamina > 5;
+    if (sprinting) this.director.addNoise(dt * 12);
+
+    this.director.update(dt, this.player.pos, sprinting, this.inDungeon, this.audio, {
+      timeScale,
+      crouching: this.player.crouching,
+      hatPos: this.activeHat,
+    });
+    this.director.updateEncounterDirector(dt, this.player.pos, fwdX, fwdZ, this.minuteOfDay, this.inDungeon, (m) => this.hud.toast(m));
+    this.director.updateCorpses(dt, this.player.pos, fwdX, fwdZ);
+
+    // Dynamic Human-Composed Music & Biome/Weather Foley Director!
+    const hour = (((this.minuteOfDay % 1440) + 1440) % 1440) / 60;
+    const isNight = hour < 6 || hour >= 18;
+    const inTown = !this.inDungeon && !!isInSafeTown(this.player.pos.x, this.player.pos.z);
+    const biome = sampleBiome(this.player.pos.x, this.player.pos.z);
+    const bossActive = this.director.enemies.some((e) => e.boss && e.alerted);
+    const inCombat = this.director.enemies.some((e) => !e.wildlife && e.alerted && Math.hypot(e.wx - this.player.pos.x, e.wz - this.player.pos.z) < 42);
+    const nearWater = !this.inDungeon && sampleRiverInfo(this.player.pos.x, this.player.pos.z).rDist < 24;
+    const nearFire = this.nearestInteract?.kind === 'campfire';
+    this.musicDirector.update(dt, {
+      bossActive, inCombat, inDungeon: this.inDungeon, inTown, isNight,
+      biomeId: biome.id, pressure: this.director.pressure,
+      weatherWind: WEATHER_MODES[this.weatherIdx].wind, nearWater, nearFire,
+    });
+
+    this._updateDynamicWorld(dt * timeScale);
+    this._scanNearestInteractable();
+
+    this.autosaveTimer += dt;
+    if (this.autosaveTimer > 45) { this.autosaveTimer = 0; this.saveGame(false); }
+  }
+
   _loop(now) {
     requestAnimationFrame((t) => this._loop(t));
     const dt = Math.min(0.05, (now - this.lastTime) / 1000);
@@ -869,71 +1323,15 @@ class UnifiedWeirdWestGame {
 
     this.frameCount++;
     if (dt > 0.001) this.fpsEma = lerp(this.fpsEma, 1 / dt, 0.08);
-    const timeScale = this.weapons.getTimeScale();
 
     if (this.running && !this.hud.isModalOpen()) {
-      this._updatePlayer(dt);
-      this.minuteOfDay = (this.minuteOfDay + dt * timeScale * 1.1) % 1440;
-      this.weapons.update(dt, this.audio);
-
-      // Auto-fire for held full-auto Dual SMGs!
-      if (this.mouseDown && this.weapons.getWeaponDef().auto && this.weapons.state === 'idle') {
-        this._fireCurrentWeapon(false);
-      }
-
-      // Quickdraw Deadeye target painting near center reticle!
-      if (this.weapons.quickdrawActive) {
-        const dir = this._getAimDir();
-        for (const e of this.director.enemies) {
-          const dx = e.wx - this.player.pos.x, dz = e.wz - this.player.pos.z;
-          const dist = Math.hypot(dx, dz);
-          if (dist < 42 && (dx * dir.x + dz * dir.z) / Math.max(0.1, dist) > 0.92) {
-            e.lockedTarget = true;
-          }
-        }
-      }
-
-      // Continuous Open-World Streaming & Discovery
-      if (!this.inDungeon) {
-        const sp = this.streamer.streaming.worldToScene(this.player.pos.x, this.player.pos.z);
-        this.streamer.update(sp.x, sp.z, this.player.vel.x, this.player.vel.z, 2);
-        const loc = getLocationAt(this.player.pos.x, this.player.pos.z);
-        if (loc && this.stateStore.discover(loc.id)) {
-          this.hud.toast(`Discovered ${loc.name} (${loc.source})!`);
-          this.director.addXp(30);
-        }
-        // Spatialized Fistful Saloon Ragtime Piano near Dustwater & El Passo Saloons!
-        const dDust = Math.hypot(this.player.pos.x - (-15), this.player.pos.z - (-15));
-        const dElP = Math.hypot(this.player.pos.x - (-275), this.player.pos.z - (-115));
-        this.audio.updateSaloonMusic(Math.min(dDust, dElP));
-      }
-
-      // Update active unified enemies, wildlife, Hat distraction & deflectable projectiles!
-      this.director.syncSpawnsFromChunks(
-        this.streamer.chunks, this.player.pos, this.stateStore,
-        this.inDungeon, this.dungeon?.spawnPoints || null
-      );
-      this.director.update(dt, this.player.pos, this.keys.has('ShiftLeft') && this.director.stamina > 5, this.inDungeon, this.audio, {
-        timeScale,
-        crouching: this.player.crouching,
-        hatPos: this.activeHat,
-      });
-
-      this._updateDynamicWorld(dt * timeScale);
-      this._scanNearestInteractable();
-
-      // Gentle 45s autosave
-      this.autosaveTimer += dt;
-      if (this.autosaveTimer > 45) { this.autosaveTimer = 0; this.saveGame(false); }
+      this._stepWorldSimulation(dt);
     } else if (!this.running) {
-      // Gentle scenic camera sway on the live Unified Main Menu!
       this.player.yaw = Math.sin(now * 0.00018) * 0.16;
+      this._syncAndUpdateFriendlyNpcs(dt);
     }
 
-    // Build dynamic 3D sprite batch (falling trees, thrown hat, boomerang, arrows, grenades, flames, explosions, enemy projectiles, ground loot drops!)
     const dynamicSprites = this._gatherDynamicSprites();
-
-    // Render 3D WebGL2 World via FrontierRenderer.renderFrame!
     const pressureTier = this.director.getPressureTier();
     const eyeY = this.player.pos.y + (this.weapons.slideTimer > 0 ? 0.92 : this.player.crouching ? 1.15 : this.player.eyeHeight);
     const camScene = this.inDungeon
@@ -955,13 +1353,15 @@ class UnifiedWeirdWestGame {
       dungeonFogTint: this.dungeon?.mutations[0]?.fogTint || null,
       streamer: this.streamer,
       enemies: this.director.enemies,
+      friendlyNpcs: this.inDungeon ? [] : Array.from(this.friendlyNpcs.values()),
       corpses: this.director.corpses,
       dynamicSprites,
+      buildGhost: this.buildMode.active ? this.buildMode : null,
       worldToScene: (wx, wz) => this.streamer.streaming.worldToScene(wx, wz),
     });
 
-    // Render Unified Western HUD + Real HND Multi-Frame Weapon Viewmodel!
     if (this.running) {
+      const bp = BUILD_STRUCTURES[this.buildMode.bpIdx] || BUILD_STRUCTURES[0];
       this.hud.renderFrame(dt, {
         director: this.director,
         weapons: this.weapons,
@@ -970,10 +1370,11 @@ class UnifiedWeirdWestGame {
         yaw: this.player.yaw,
         timeStr: this._formatClock(),
         regionName: this.inDungeon ? this.dungeon.location.name : getWorldRegionName(this.player.pos.x, this.player.pos.z),
-        interactPrompt: this.nearestInteract ? `[E] ${this.nearestInteract.label}` : null,
+        interactPrompt: this.buildMode.active ? null : (this.nearestInteract ? `[E] ${this.nearestInteract.label}` : null),
         harvestTarget: this.harvestTarget,
         inDungeon: this.inDungeon,
         moveBob: this.player.moveBob,
+        buildMode: this.buildMode.active ? { ...this.buildMode, blueprint: bp } : null,
       });
     }
   }
@@ -991,11 +1392,27 @@ class UnifiedWeirdWestGame {
     if (mLen > 0.01) { mx /= mLen; mz /= mLen; }
 
     const sprinting = this.keys.has('ShiftLeft') && this.director.stamina > 6 && !this.player.crouching;
-    const speed = (this.weapons.slideTimer > 0 ? 15.5 : sprinting ? 12.2 : this.player.crouching ? 4.6 : 7.8)
-      * this.director.getMoveSpeedMult() * (this.weapons.basilissaTimer > 0 ? 1.25 : 1.0);
+    let speed;
+    if (this.weapons.slideTimer > 0) {
+      // ULTRAKILL Momentum Slide: locked burst heading + downhill slope acceleration!
+      mx = this.weapons.slideDir.x || fwdX;
+      mz = this.weapons.slideDir.z || fwdZ;
+      const hNow = this.inDungeon ? 0 : sampleWorldHeight(this.player.pos.x, this.player.pos.z);
+      const hAhead = this.inDungeon ? 0 : sampleWorldHeight(this.player.pos.x + mx * 1.5, this.player.pos.z + mz * 1.5);
+      const downhill = Math.max(0, hNow - hAhead);
+      this.weapons.slideSpeed = clamp((this.weapons.slideSpeed || 14.5) + downhill * 10 * dt, 12.5, 22.0);
+      speed = this.weapons.slideSpeed;
+    } else {
+      speed = (sprinting ? 12.2 : this.player.crouching ? 4.6 : 7.8)
+        * this.director.getMoveSpeedMult() * (this.weapons.basilissaTimer > 0 ? 1.25 : 1.0);
+    }
 
-    const nx = this.player.pos.x + mx * speed * dt;
-    const nz = this.player.pos.z + mz * speed * dt;
+    const vx = mx * speed;
+    const vz = mz * speed;
+    this.player.vel.x = vx;
+    this.player.vel.z = vz;
+    const nx = this.player.pos.x + vx * dt;
+    const nz = this.player.pos.z + vz * dt;
     const colls = this.inDungeon ? this.dungeon.colliders : this.streamer.getNearbyColliders(nx, nz);
 
     const tryMove = (tx, tz) => {
@@ -1007,9 +1424,15 @@ class UnifiedWeirdWestGame {
     if (tryMove(nx, this.player.pos.z)) this.player.pos.x = nx;
     if (tryMove(this.player.pos.x, nz)) this.player.pos.z = nz;
 
-    // Gravity + Jump
+    // Gravity + Jump + ULTRAKILL Slide-Jump Transition!
     if (this.keys.has('Space') && this.player.onGround) {
-      this.player.vel.y = 7.6;
+      const wasSliding = this.weapons.slideTimer > 0;
+      this.player.vel.y = wasSliding ? 8.6 : 7.6;
+      if (wasSliding) {
+        this.weapons.slideTimer = 0; // Seamless jump-out preserving forward burst!
+        this.player.pos.x += mx * 1.1;
+        this.player.pos.z += mz * 1.1;
+      }
       this.player.onGround = false;
     }
     this.player.vel.y -= 20 * dt;
@@ -1154,6 +1577,15 @@ class UnifiedWeirdWestGame {
     const sources = this.inDungeon ? this.dungeon.interactables : (() => {
       const arr = [];
       for (const ch of this.streamer.chunks.values()) for (const it of ch.interactables) arr.push(it);
+      // Include animated friendly town NPCs dynamically at their live patrol coordinates!
+      for (const n of this.friendlyNpcs.values()) {
+        if (n.state === 'dead') continue;
+        arr.push({
+          id: n.id, kind: 'npc', npcId: n.npcId,
+          label: `Talk to ${n.name} (${n.locName}) [Dialogue / Barter]`,
+          wx: n.wx, wy: n.wy + 1.2, wz: n.wz, radius: 4.0,
+        });
+      }
       return arr;
     })();
     let best = null, bestD = 999;
@@ -1164,42 +1596,70 @@ class UnifiedWeirdWestGame {
     this.nearestInteract = best;
   }
 
-  // Diagnostic & Automated Gameplay Proof Bridge
+  // Diagnostic & Automated 24-Point Gameplay Proof Bridge
   _exposeDiagnostics() {
     window.__WEIRD_WEST__ = {
       startGame: () => document.getElementById('btn-new-game')?.click(),
       getState: () => ({
         ready: this.ready,
         running: this.running,
+        seed: getWorldSeed(),
         pos: { ...this.player.pos },
         yaw: this.player.yaw,
         region: getWorldRegionName(this.player.pos.x, this.player.pos.z),
+        biome: sampleBiome(this.player.pos.x, this.player.pos.z).id,
+        clock: this._formatClock(),
+        minuteOfDay: this.minuteOfDay,
         inDungeon: this.inDungeon,
+        dungeonArchetype: this.dungeon?.dungeonType || null,
+        dungeonSize: this.dungeon?.sizeClass || null,
         fps: Math.round(this.fpsEma),
         drawCalls: this.renderer.stats.drawCalls,
         loadedTextures: this.renderer.textures.size,
+        missingAssets: Array.from(this.renderer.missingAssets),
+        failedAssetLoads: [...this.renderer.failedAssetLoads],
         loadedHndFrames: this.weapons.images.size,
         loadedAudioClips: this.audio.stats.loaded,
+        musicStatus: this.musicDirector.getStatus(),
         activeWeapon: this.weapons.getWeaponDef().name,
         weaponState: this.weapons.state,
+        dualState: { left: { ...this.weapons.dualLeft }, right: { ...this.weapons.dualRight } },
         cylinder: [...this.weapons.cylinder],
         enemiesCount: this.director.enemies.length,
         enemyTypesPresent: [...new Set(this.director.enemies.map((e) => e.kind))],
+        friendlyNpcs: Array.from(this.friendlyNpcs.values()).map((n) => ({
+          id: n.id, name: n.name, state: n.state, tex: n.tex, wx: Math.round(n.wx * 10) / 10, wz: Math.round(n.wz * 10) / 10,
+        })),
         corpsesCount: this.director.corpses.length,
+        corpsesCleaned: this.director.metrics.corpsesCleaned,
+        nightSpawns: this.director.metrics.nightSpawns,
+        totalDynamicSpawns: this.director.metrics.totalDynamicSpawns,
+        dangerRating: Math.round(this.director.metrics.dangerRating * 100) / 100,
+        lastSpawnReason: this.director.metrics.lastSpawnReason,
         fallingTreesCount: this.fallingTrees.length,
         worldDropsCount: this.worldDrops.length,
         treesFelled: this.stateStore.stats.treesFelled || 0,
+        saplingsPlanted: this.stateStore.stats.saplingsPlanted || 0,
+        structuresBuilt: this.stateStore.stats.structuresBuilt || 0,
         oresMined: this.stateStore.stats.oresMined || 0,
         foesDefeated: this.stateStore.stats.foesDefeated,
+        parriesLanded: this.stateStore.stats.parriesLanded || 0,
         gold: this.director.gold,
+        soulShards: this.director.soulShards,
+        curseRank: this.director.curseRank,
         hp: Math.round(this.director.hp),
         hunger: Math.round(this.director.hunger),
-        woodCount: this.inventory.countAll('wood'),
+        timberCount: this.inventory.countAll('timber'),
+        woodCount: this.inventory.countAll('timber'),
         silverOreCount: this.inventory.countAll('silver_ore'),
         discoveredCount: this.stateStore.discovered.size,
+        prefabsCount: getWorldPrefabInstances().length,
         activeTab: this.hud.activeTab,
+        dialogueState: this.hud.activeDialogue ? { ...this.hud.activeDialogue } : null,
+        buildMode: { active: this.buildMode.active, bp: BUILD_STRUCTURES[this.buildMode.bpIdx]?.id, valid: this.buildMode.valid, reason: this.buildMode.reason, rotY: this.buildMode.rotY },
         hatActive: !!this.activeHat,
         quickdrawActive: this.weapons.quickdrawActive,
+        slideTimer: this.weapons.slideTimer,
         projectilesDeflected: this.director.metrics.projectilesDeflected,
         loadedChunks: this.streamer.chunks.size,
       }),
@@ -1214,19 +1674,84 @@ class UnifiedWeirdWestGame {
           const sp = this.streamer.streaming.worldToScene(x, z);
           this.streamer.update(sp.x, sp.z, 0, 0, 4);
         }
+        this._syncAndUpdateFriendlyNpcs(0.05);
         this.director.syncSpawnsFromChunks(this.streamer.chunks, this.player.pos, this.stateStore, false, null);
       },
+      setClock: (hour24) => {
+        this.minuteOfDay = ((hour24 * 60) % 1440 + 1440) % 1440;
+      },
+      advanceHours: (hrs) => {
+        this.totalWorldHours += hrs;
+        this.minuteOfDay = (this.minuteOfDay + hrs * 60) % 1440;
+        const g = this.stateStore.advanceSaplings(this.totalWorldHours);
+        if (g.grewAny) for (const ck of g.grownChunks) this.streamer.rebuildChunk(ck);
+        return g.grewAny;
+      },
+      stepSimulation: (seconds, stepDt = 0.25) => {
+        const steps = Math.max(1, Math.round(seconds / stepDt));
+        for (let i = 0; i < steps; i++) this._stepWorldSimulation(stepDt);
+        return {
+          enemiesCount: this.director.enemies.length,
+          nightSpawns: this.director.metrics.nightSpawns,
+          corpsesCount: this.director.corpses.length,
+          corpsesCleaned: this.director.metrics.corpsesCleaned,
+          dangerRating: this.director.metrics.dangerRating,
+        };
+      },
+      spawnTestProjectile: () => {
+        const dir = this._getAimDir();
+        this.director.enemyProjectiles.push({
+          tex: 'fx_flame',
+          wx: this.player.pos.x + dir.x * 5.0,
+          wy: this.player.pos.y + 1.5,
+          wz: this.player.pos.z + dir.z * 5.0,
+          vx: -dir.x * 16, vy: 0, vz: -dir.z * 16,
+          dmg: 14, life: 3.0, reflected: false,
+        });
+      },
+      spawnTestCorpse: (dist = 12, behind = true, isProtected = false) => {
+        const dir = this._getAimDir();
+        const mult = behind ? -dist : dist;
+        const wx = this.player.pos.x + dir.x * mult;
+        const wz = this.player.pos.z + dir.z * mult;
+        this.director.corpses.push({
+          id: `test_corpse_${Date.now()}_${Math.random()}`,
+          tex: 'fist_bandito_dead', wx, wy: sampleWorldHeight(wx, wz), wz,
+          w: 1.75, h: 0.95, protected: isProtected, hasUnlootedDrop: false,
+          cleanTimer: 32, graceRetries: 3, name: 'Test Outlaw',
+        });
+      },
+      validateSeeds: (seeds = [1879, 1880, 1881, 1882, 1883, 1884, 1885, 1886, 1887, 1888]) => {
+        const orig = getWorldSeed();
+        const results = [];
+        for (const s of seeds) {
+          setWorldSeed(s);
+          clearPrefabCache();
+          results.push(validateWorldSeed(s));
+        }
+        setWorldSeed(orig);
+        clearPrefabCache();
+        return results;
+      },
+      enterBuildMode: (bpId) => {
+        const idx = typeof bpId === 'number' ? bpId : BUILD_STRUCTURES.findIndex((b) => b.id === bpId);
+        this._enterBuildMode(idx >= 0 ? idx : 0);
+      },
+      rotateBlueprint: (rad = Math.PI / 4) => this.rotateBlueprint(rad),
+      confirmBuild: () => this.confirmBuildPlacement(),
+      exitBuildMode: () => this._exitBuildMode(),
+      dismantleNearest: () => { this._scanNearestInteractable(); return this.dismantleNearestStructure(); },
       selectWeapon: (slot) => this.weapons.selectSlot(slot, this.audio),
       fireWeapon: (alt = false) => this._fireCurrentWeapon(alt),
       reloadWeapon: () => this.weapons.reload(this.inventory, this.audio, (m) => this.hud.toast(m)),
       throwHat: () => this._handleHatThrow(),
       toggleQuickdraw: () => this.weapons.toggleQuickdraw(this.audio, (m) => this.hud.toast(m)),
-      startSlide: () => this.weapons.startSlide(this.audio),
+      startSlide: () => this.weapons.startCombatSlide(Math.sin(this.player.yaw), -Math.cos(this.player.yaw), this.audio),
       openTab: (tab) => this.hud.openTab(tab),
       closeLedger: () => this.hud.closeLedger(),
       openDialogue: (npcId) => this.hud.openDialogue(npcId),
       craftRecipe: (id) => this.craftRecipe(id),
-      buildStructure: (id) => this.buildStructure(id),
+      buildStructure: (id, immediate = true) => this.buildStructure(id, immediate),
       enterDungeon: (locId) => this._enterDungeon(locId),
       exitDungeon: () => this._exitDungeon(),
       saveGame: () => this.saveGame(true),

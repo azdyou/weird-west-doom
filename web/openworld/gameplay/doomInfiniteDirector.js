@@ -12,15 +12,46 @@
 // ============================================================================
 
 import { clamp } from '../engine/math.js';
-import { isInSafeTown, sampleWorldHeight } from '../world/worldGen.js';
+import { isInSafeTown, sampleWorldHeight, sampleBiome, sampleTerrainSlope, sampleRiverInfo } from '../world/worldGen.js';
+import { WATER_LEVEL } from '../world/worldConfig.js';
 
 export const BUDGETS = {
   MAX_ACTIVE_ENEMIES: 12,
   MAX_ENEMIES_PER_CHUNK: 2,
-  MAX_CORPSES: 10,
+  MAX_CORPSES: 14,
   AI_ACTIVE_RADIUS: 85,
   ENEMY_DESPAWN_RADIUS: 145,
 };
+
+// DOOMablo 6-Tier Rarity Weights [600, 200, 80, 20, 7, 1] & Champion Affixes!
+export const RARITY_TIERS = Object.freeze([
+  { id: 'common',    name: 'Common',    weight: 600, color: '#dcdcdc', goldMult: 1.0, bonusQty: 0 },
+  { id: 'uncommon',  name: 'Uncommon',  weight: 200, color: '#6ee06e', goldMult: 1.35, bonusQty: 1 },
+  { id: 'rare',      name: 'Rare',      weight: 80,  color: '#5ab4ff', goldMult: 1.85, bonusQty: 2 },
+  { id: 'epic',      name: 'Epic',      weight: 20,  color: '#c972ff', goldMult: 2.5,  bonusQty: 3 },
+  { id: 'legendary', name: 'Legendary', weight: 7,   color: '#ffb838', goldMult: 3.5,  bonusQty: 5 },
+  { id: 'mythic',    name: 'Mythic',    weight: 1,   color: '#ff4f6a', goldMult: 5.0,  bonusQty: 8 },
+]);
+
+export const CHAMPION_AFFIXES = Object.freeze([
+  { id: 'anger',    name: 'Enraged',  speedMult: 1.28, dmgMult: 1.35, hpMult: 1.15, tag: '[ANGER]' },
+  { id: 'drain',    name: 'Siphoning',speedMult: 1.05, dmgMult: 1.15, hpMult: 1.25, lifesteal: 0.35, tag: '[DRAIN]' },
+  { id: 'thorns',   name: 'Barbed',   speedMult: 1.00, dmgMult: 1.10, hpMult: 1.30, thorns: 4, tag: '[THORNS]' },
+  { id: 'venomous', name: 'Venomous', speedMult: 1.10, dmgMult: 1.20, hpMult: 1.15, pressureOnHit: 6, tag: '[VENOM]' },
+  { id: 'horde',    name: 'Warband',  speedMult: 1.15, dmgMult: 1.10, hpMult: 1.10, tag: '[HORDE]' },
+]);
+
+export function rollRarityTier(locationTier = 'normal', curseRank = 0) {
+  const boost = (locationTier === 'legendary' ? 2.8 : locationTier === 'rare' ? 1.65 : 1.0) * (1 + curseRank * 0.25);
+  const weights = RARITY_TIERS.map((r, i) => (i === 0 ? Math.max(120, r.weight / boost) : r.weight * Math.pow(boost, i * 0.65)));
+  const total = weights.reduce((a, b) => a + b, 0);
+  let roll = Math.random() * total;
+  for (let i = 0; i < RARITY_TIERS.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return RARITY_TIERS[i];
+  }
+  return RARITY_TIERS[0];
+}
 
 // Unified 20-Class Real-Asset Bestiary (Walk1 / Walk2 / Attack / Death frames!)
 export const ENEMY_TYPES = {
@@ -93,6 +124,10 @@ export class DoomInfiniteDirector {
     this.xp = 0;
     this.level = 1;
     this.pressure = 0;
+    this.soulShards = 0;       // DOOM Infinite Soul Currency!
+    this.curseRank = 0;        // DOOM Infinite Escalating Curse Rank (0..5)!
+    this.noiseLevel = 0;       // Player gunshot/sprint noise driving Night Encounter Director!
+    this.nightSpawnTimer = 9.0;
     this.shotCounter = 0;
 
     this.equippedModId = 'silver_barrel';
@@ -106,7 +141,25 @@ export class DoomInfiniteDirector {
     this.spawnedIds = new Set();
     this.damageFlash = 0;
     this.hitMarker = 0;
-    this.metrics = { aiTicked: 0, aiCulled: 0, projectilesDeflected: 0 };
+    this.lastEncounterMsg = '';
+    this.metrics = {
+      aiTicked: 0,
+      aiCulled: 0,
+      projectilesDeflected: 0,
+      corpsesCleaned: 0,
+      nightSpawns: 0,
+      totalDynamicSpawns: 0,
+      dangerRating: 0,
+      lastSpawnReason: 'none',
+    };
+  }
+
+  addNoise(amount) {
+    this.noiseLevel = clamp((this.noiseLevel || 0) + amount, 0, 100);
+  }
+
+  getCurseRank() {
+    return clamp(Math.floor(this.pressure / 20), 0, 5);
   }
 
   hasArtifact(id) { return this.equippedArtifacts.includes(id); }
@@ -233,14 +286,19 @@ export class DoomInfiniteDirector {
 
       const kind = this._pickEnemyKind(sp);
       const spec = ENEMY_TYPES[kind] || ENEMY_TYPES.dbp_outlaw;
-      const elite = !sp.wildlife && (sp.boss || spec.boss || tier.tier >= 2 && Math.random() < 0.25);
-      const hpScale = (spec.wildlife ? 1.0 : tier.foeMult) * (sp.boss ? 1.35 : elite && !spec.boss ? 1.35 : 1.0);
+      const locTier = sp.tier || 'normal';
+      const eliteChance = locTier === 'legendary' ? 0.72 : locTier === 'rare' ? 0.42 : (tier.tier >= 2 ? 0.25 : 0.10);
+      const elite = !sp.wildlife && (sp.boss || spec.boss || Math.random() < eliteChance);
+      const affix = (elite && !spec.boss && !sp.wildlife)
+        ? CHAMPION_AFFIXES[Math.floor(Math.random() * CHAMPION_AFFIXES.length)]
+        : null;
+      const hpScale = (spec.wildlife ? 1.0 : tier.foeMult) * (sp.boss ? 1.35 : elite ? 1.35 : 1.0) * (affix?.hpMult || 1.0);
       this.enemies.push({
         id: `e_${sp.id}`,
         spawnId: sp.id,
         chunkKey,
         kind,
-        name: spec.name,
+        name: affix ? `${affix.tag} ${spec.name}` : spec.name,
         source: spec.source,
         tex: `${kind}_w1`,
         wx: sp.wx,
@@ -250,8 +308,8 @@ export class DoomInfiniteDirector {
         h: spec.h,
         hp: Math.round(spec.hp * hpScale),
         maxHp: Math.round(spec.hp * hpScale),
-        speed: spec.speed,
-        dmg: Math.round(spec.dmg * tier.dmgMult),
+        speed: spec.speed * (affix?.speedMult || 1.0),
+        dmg: Math.round(spec.dmg * tier.dmgMult * (affix?.dmgMult || 1.0)),
         range: spec.range,
         gold: spec.gold,
         ranged: spec.ranged,
@@ -260,6 +318,8 @@ export class DoomInfiniteDirector {
         boss: !!(sp.boss || spec.boss),
         faction: spec.faction || null,
         loot: spec.loot || 'ammo_lead',
+        tier: locTier,
+        affix,
         elite,
         atkTimer: 0.7 + Math.random() * 1.1,
         atkPoseTimer: 0,
@@ -269,6 +329,175 @@ export class DoomInfiniteDirector {
         lockedTarget: false,
       });
       this.spawnedIds.add(sp.id);
+    }
+  }
+
+  // ============================================================================
+  // NIGHTTIME & ENVIRONMENTAL DANGER ENCOUNTER DIRECTOR (Warm Ashes + DOOM Infinite!)
+  // Evaluates: time-of-day, biome, safe-town distance, player noise, active population,
+  // and Omen pressure — spawns varied valid out-of-FOV, ground-anchored wilderness threats!
+  // ============================================================================
+  updateEncounterDirector(dt, playerPos, camFwdX, camFwdZ, minuteOfDay, inDungeon, toastFn = null) {
+    this.noiseLevel = Math.max(0, (this.noiseLevel || 0) - dt * 6.5);
+    this.curseRank = this.getCurseRank();
+    if (inDungeon) { this.metrics.dangerRating = 0.85; return null; }
+
+    const inTown = !!isInSafeTown(playerPos.x, playerPos.z);
+    const hour = (((minuteOfDay % 1440) + 1440) % 1440) / 60;
+    const isNight = hour < 6.0 || hour >= 18.0;
+    const isTwilight = !isNight && (hour < 7.0 || hour >= 17.0);
+    const biome = sampleBiome(playerPos.x, playerPos.z);
+
+    // Compute live environmental danger score (0..1)
+    let danger = 0.08;
+    if (isNight) danger += 0.50;
+    else if (isTwilight) danger += 0.22;
+    if (biome.id === 'occult_rift' || biome.id === 'red_canyon') danger += 0.18;
+    danger += (this.pressure / 100) * 0.22;
+    danger += (this.noiseLevel / 100) * 0.20;
+    if (inTown) danger = 0.0;
+    this.metrics.dangerRating = clamp(danger, 0, 1);
+
+    if (inTown) return null;
+    if (this.enemies.length >= BUDGETS.MAX_ACTIVE_ENEMIES - 1) return null;
+
+    // Rate scales dramatically at night & under high noise/pressure!
+    const rate = isNight ? (1.45 + (this.noiseLevel / 100) * 0.9 + this.curseRank * 0.22)
+      : isTwilight ? 0.65
+      : (this.noiseLevel > 45 ? 0.45 : 0.14);
+    this.nightSpawnTimer -= dt * rate;
+    if (this.nightSpawnTimer > 0) return null;
+
+    // Reset staggered encounter cadence (15..28s nominal, faster at deep night / high noise)
+    this.nightSpawnTimer = isNight ? (14 + Math.random() * 11) : (28 + Math.random() * 18);
+
+    // Find a valid OUT-OF-FOV, ground-anchored spot 24..44m from player (NEVER in front of camera!)
+    const fwdLen = Math.hypot(camFwdX, camFwdZ) || 1;
+    const fx = camFwdX / fwdLen, fz = camFwdZ / fwdLen;
+    let chosen = null;
+    for (let attempt = 0; attempt < 24; attempt++) {
+      // Bias spawn angle behind or on the player's flanks (dot < 0.28 -> outside camera view!)
+      const ang = Math.random() * Math.PI * 2;
+      const sx = Math.cos(ang), sz = Math.sin(ang);
+      if (sx * fx + sz * fz > 0.28) continue;
+      const dist = 24 + Math.random() * 20;
+      const wx = playerPos.x + sx * dist;
+      const wz = playerPos.z + sz * dist;
+      if (isInSafeTown(wx, wz)) continue;
+      if (sampleRiverInfo(wx, wz).isWater) continue;
+      const wy = sampleWorldHeight(wx, wz);
+      if (wy <= WATER_LEVEL + 0.6) continue;
+      if (sampleTerrainSlope(wx, wz) > 0.24) continue;
+      chosen = { wx, wy, wz };
+      break;
+    }
+    if (!chosen) return null;
+
+    // Choose thematic nighttime / biome threat group!
+    const nightPools = {
+      occult_rift:   ['r667_shadow', 'r667_priest', 'fist_wraith', 'dbp_demon'],
+      pine_timber:   ['r667_hellhound', 'r667_ghoul', 'fist_bandito', 'r667_shadow'],
+      red_canyon:    ['dbp_cursed', 'dbp_desperado', 'fist_wraith', 'fist_gunslinger'],
+      desert_mesa:   ['r667_ghoul', 'fist_bandito', 'r667_hellhound', 'dbp_outlaw'],
+      sage_badlands: ['dbp_deputy', 'fist_rowdy', 'r667_cultist', 'r667_hellhound'],
+      river_valley:  ['r667_ghoul', 'fist_bandito', 'r667_hellhound'],
+      alkali_flats:  ['r667_shadow', 'r667_cultist', 'dbp_cursed'],
+    };
+    const pool = isNight
+      ? (nightPools[biome.id] || nightPools.desert_mesa)
+      : ['dbp_outlaw', 'fist_bandito', 'dbp_desperado', 'fist_rattler'];
+
+    const count = isNight && this.enemies.length <= BUDGETS.MAX_ACTIVE_ENEMIES - 2 ? (Math.random() < 0.55 ? 2 : 1) : 1;
+    const tier = this.getPressureTier();
+    let spawnedNames = [];
+
+    for (let k = 0; k < count; k++) {
+      const kind = pool[Math.floor(Math.random() * pool.length)];
+      const spec = ENEMY_TYPES[kind] || ENEMY_TYPES.r667_ghoul;
+      const ox = chosen.wx + (k === 0 ? 0 : (Math.random() - 0.5) * 6);
+      const oz = chosen.wz + (k === 0 ? 0 : (Math.random() - 0.5) * 6);
+      const oy = sampleWorldHeight(ox, oz);
+      const elite = isNight && Math.random() < (0.18 + this.curseRank * 0.12);
+      const affix = elite ? CHAMPION_AFFIXES[Math.floor(Math.random() * CHAMPION_AFFIXES.length)] : null;
+      const id = `dyn_${Date.now()}_${Math.floor(Math.random() * 9999)}_${k}`;
+      this.enemies.push({
+        id,
+        spawnId: id,
+        chunkKey: 'dynamic_encounter',
+        kind,
+        name: affix ? `${affix.tag} ${spec.name}` : spec.name,
+        source: spec.source,
+        tex: `${kind}_w1`,
+        wx: ox, wy: oy, wz: oz,
+        w: spec.w, h: spec.h,
+        hp: Math.round(spec.hp * tier.foeMult * (elite ? 1.3 : 1.0) * (affix?.hpMult || 1.0)),
+        maxHp: Math.round(spec.hp * tier.foeMult * (elite ? 1.3 : 1.0) * (affix?.hpMult || 1.0)),
+        speed: spec.speed * (affix?.speedMult || 1.0),
+        dmg: Math.round(spec.dmg * tier.dmgMult * (affix?.dmgMult || 1.0)),
+        range: spec.range,
+        gold: spec.gold,
+        ranged: spec.ranged,
+        occult: spec.occult,
+        wildlife: !!spec.wildlife,
+        boss: false,
+        faction: spec.faction || null,
+        loot: spec.loot || 'ammo_silver',
+        tier: isNight ? 'rare' : 'normal',
+        affix,
+        elite,
+        dynamicEncounter: true,
+        atkTimer: 0.9 + Math.random() * 0.8,
+        atkPoseTimer: 0,
+        animTime: Math.random() * 6,
+        hurtFlash: 0,
+        alerted: true, // Night stalkers actively hunt the player's scent/noise!
+        lockedTarget: false,
+      });
+      spawnedNames.push(spec.name);
+      this.metrics.totalDynamicSpawns++;
+      if (isNight) this.metrics.nightSpawns++;
+    }
+
+    const reason = isNight ? `Night Stalkers (${biome.name})` : `Wilderness Ambush (${biome.name})`;
+    this.metrics.lastSpawnReason = reason;
+    this.lastEncounterMsg = isNight
+      ? `NIGHTFALL DANGER: ${spawnedNames[0]} stalks the darkness behind you!`
+      : `AMBUSH: ${spawnedNames[0]} spotted in ${biome.name}!`;
+    toastFn?.(this.lastEncounterMsg);
+    return { reason, count, names: spawnedNames };
+  }
+
+  // ============================================================================
+  // HAKROS ENEMY CLEANER STAGGERED CORPSE CLEANUP!
+  // Each corpse gets a 30..60s random timer + 3 visibility grace retries.
+  // Never removes protected/boss/unlooted bodies or pops bodies while stared at!
+  // ============================================================================
+  updateCorpses(dt, playerPos, camFwdX, camFwdZ) {
+    const fLen = Math.hypot(camFwdX, camFwdZ) || 1;
+    const fx = camFwdX / fLen, fz = camFwdZ / fLen;
+
+    for (let i = this.corpses.length - 1; i >= 0; i--) {
+      const c = this.corpses[i];
+      if (c.protected || c.hasUnlootedDrop) continue;
+      c.cleanTimer = (c.cleanTimer ?? (30 + Math.random() * 30)) - dt;
+      if (c.cleanTimer > 0) continue;
+
+      const dx = c.wx - playerPos.x;
+      const dz = c.wz - playerPos.z;
+      const dist = Math.hypot(dx, dz);
+      const dot = dist > 0.1 ? (dx * fx + dz * fz) / dist : 1.0;
+      const inSight = dot > 0.35 && dist < 70;
+
+      if (!inSight || dist > 70) {
+        this.corpses.splice(i, 1);
+        this.metrics.corpsesCleaned++;
+      } else if ((c.graceRetries ?? 3) > 0) {
+        c.graceRetries = (c.graceRetries ?? 3) - 1;
+        c.cleanTimer = 30 + Math.random() * 30; // Staggered 30..60s grace retry!
+      } else {
+        // After 3 retries, wait quietly until player looks away (never pop while watched!)
+        c.cleanTimer = 4.0;
+      }
     }
   }
 
@@ -423,18 +652,21 @@ export class DoomInfiniteDirector {
     for (const pr of this.enemyProjectiles) {
       if (pr.reflected) continue;
       const dist = Math.hypot(pr.wx - playerPos.x, pr.wz - playerPos.z);
-      if (dist <= 7.5) {
+      if (dist <= 8.5) {
         pr.reflected = true;
-        pr.vx = camFwdX * 38;
-        pr.vz = camFwdZ * 38;
-        pr.vy = 0.4;
-        pr.life = 2.5;
+        pr.parryBoost = true;
+        pr.vx = camFwdX * 48; // ULTRAKILL 2.6x high-velocity reticle-directed deflection!
+        pr.vz = camFwdZ * 48;
+        pr.vy = (pr.vy || 0) * 0.2 + 0.35;
+        pr.dmg = Math.round((pr.dmg || 14) * 2.5);
+        pr.life = 2.8;
         deflected++;
       }
     }
     if (deflected > 0) {
       this.metrics.projectilesDeflected += deflected;
-      audio?.playReal('hnd_whip_hit', 0.82);
+      this.hp = Math.min(this.maxHp, this.hp + 20); // ULTRAKILL heal-on-parry!
+      audio?.playReal('hnd_whip_hit', 0.85);
     }
     return deflected;
   }
@@ -444,22 +676,34 @@ export class DoomInfiniteDirector {
     if (!e) return null;
     this.enemies.splice(index, 1);
 
-    // Real Death/Corpse Sprite Frame (FIFO capped at MAX_CORPSES!)
+    // Hakros Enemy Cleaner staggered corpse registration (30..60s timer, 3 retries, protects bosses!)
     this.corpses.push({
+      id: `corpse_${e.id}`,
       tex: `${e.kind}_dead`, wx: e.wx, wy: e.wy, wz: e.wz,
       w: e.boss ? 2.8 : 1.75, h: e.boss ? 1.5 : 0.95,
       lootable: e.wildlife, lootItem: e.loot, name: e.name,
+      protected: !!e.boss,
+      hasUnlootedDrop: false,
+      cleanTimer: 30 + Math.random() * 30,
+      graceRetries: 3,
     });
-    while (this.corpses.length > BUDGETS.MAX_CORPSES) this.corpses.shift();
+    while (this.corpses.length > BUDGETS.MAX_CORPSES) {
+      const idxRem = this.corpses.findIndex((c) => !c.protected);
+      if (idxRem >= 0) this.corpses.splice(idxRem, 1);
+      else break;
+    }
 
-    const goldMult = this.hasArtifact('cursed_doubloon') ? 2 : 1;
-    const reward = e.gold * goldMult;
+    // DOOMablo 6-tier rarity loot roll + DOOM Infinite Soul Shards!
+    const rarity = rollRarityTier(e.tier || (e.boss ? 'legendary' : 'normal'), this.curseRank);
+    const goldMult = (this.hasArtifact('cursed_doubloon') ? 2 : 1) * rarity.goldMult;
+    const reward = Math.round(e.gold * goldMult);
     this.gold += reward;
+    if (!e.wildlife) this.soulShards += (e.boss ? 8 : e.elite ? 3 : 1);
     this.addXp(e.boss ? 140 : e.elite ? 55 : e.wildlife ? 15 : 28);
     if (!e.wildlife) this.addPressure(e.boss ? 12 : 4);
     if (stateStore) {
       stateStore.stats.foesDefeated++;
-      if (e.chunkKey !== 'dungeon') stateStore.markFoeCleared(e.chunkKey, e.spawnId);
+      if (e.chunkKey !== 'dungeon' && e.chunkKey !== 'dynamic_encounter') stateStore.markFoeCleared(e.chunkKey, e.spawnId);
     }
 
     // Kenshi Faction & World State Consequences!
@@ -480,20 +724,22 @@ export class DoomInfiniteDirector {
       }
     }
 
-    // Spawn real pickable 3D world loot drop (can be retrieved by Boomerang [6] or Quick-Loot [F]!)
+    // Spawn real pickable 3D world loot drop scaled by DOOMablo Rarity Tier!
     if (spawnDropFn && e.loot) {
       const spr = e.loot === 'raw_meat' ? 'turkey_food' : e.loot === 'whiskey' ? 'whiskey_btl'
         : e.loot === 'snake_oil' ? 'snake_oil' : e.loot === 'burt_badge' ? 'gold_bag' : 'gold_bag';
-      spawnDropFn(e.wx, e.wy, e.wz, e.loot, e.loot.startsWith('ammo_') ? 6 : 1, spr);
+      const qty = (e.loot.startsWith('ammo_') ? 6 : 1) + rarity.bonusQty;
+      spawnDropFn(e.wx, e.wy, e.wz, e.loot, qty, spr, rarity);
     }
 
-    return { name: e.name, gold: reward, boss: e.boss, wildlife: e.wildlife, loot: e.loot };
+    return { name: e.name, gold: reward, boss: e.boss, wildlife: e.wildlife, loot: e.loot, rarity };
   }
 
   serialize() {
     return {
       hp: this.hp, maxHp: this.maxHp, stamina: this.stamina, hunger: this.hunger,
       gold: this.gold, xp: this.xp, level: this.level, pressure: this.pressure,
+      soulShards: this.soulShards, curseRank: this.curseRank,
       equippedModId: this.equippedModId,
       unlockedMods: [...this.unlockedMods],
       equippedArtifacts: [...this.equippedArtifacts],
@@ -511,6 +757,8 @@ export class DoomInfiniteDirector {
     this.xp = d.xp ?? 0;
     this.level = d.level ?? 1;
     this.pressure = d.pressure ?? 0;
+    this.soulShards = d.soulShards ?? 0;
+    this.curseRank = d.curseRank ?? 0;
     this.equippedModId = d.equippedModId || 'silver_barrel';
     if (Array.isArray(d.unlockedMods)) this.unlockedMods = new Set(d.unlockedMods);
     if (Array.isArray(d.equippedArtifacts)) this.equippedArtifacts = d.equippedArtifacts.slice(0, 2);

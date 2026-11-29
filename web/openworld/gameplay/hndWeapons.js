@@ -132,8 +132,21 @@ export class HndWeaponController {
     this.cooldown = 0;
     this.recoil = 0;
     this.muzzleFlash = 0;
+    this.switchProgress = 1.0;
 
-    // High Noon Drifter Special Character Mechanics
+    // ZScript-style Independent Left & Right PSprite Overlay Layers (Dual Bandito SMGs!)
+    this.dualTurn = 0; // 0 = left hand next, 1 = right hand next
+    this.dualLeft  = { firing: false, frame: 0, timer: 0, recoil: 0, muzzleFlash: 0 };
+    this.dualRight = { firing: false, frame: 0, timer: 0, recoil: 0, muzzleFlash: 0 };
+
+    // ULTRAKILL-Inspired Timed Parry & Hitstop + Whip Quick-Lash Overlay
+    this.parryWindow = 0;
+    this.parryCooldown = 0;
+    this.parryFlash = 0;
+    this.hitstopTimer = 0;
+    this.whipOverlayTimer = 0;
+
+    // High Noon Drifter Special Character Mechanics + ULTRAKILL Momentum Slide
     this.quickdrawActive = false;
     this.quickdrawTimer = 0;
     this.quickdrawTargets = []; // Array<{ foeId, name }>
@@ -141,6 +154,7 @@ export class HndWeaponController {
     this.basilissaTimer = 0;
     this.slideTimer = 0;
     this.slideDir = { x: 0, z: 0 };
+    this.slideSpeed = 0;
     this.boomerangOut = false;
     this.hatOut = false;
     this.hatOverlayTimer = 0;
@@ -183,7 +197,10 @@ export class HndWeaponController {
     this.animState = 'idle';
     this.animSeq = wep.idleSeq;
     this.animFrame = 0;
-    this.cooldown = 0.14;
+    this.cooldown = 0.16;
+    this.switchProgress = 0.0;
+    this.dualLeft.firing = false; this.dualLeft.frame = 0; this.dualLeft.recoil = 0; this.dualLeft.muzzleFlash = 0;
+    this.dualRight.firing = false; this.dualRight.frame = 0; this.dualRight.recoil = 0; this.dualRight.muzzleFlash = 0;
     return true;
   }
 
@@ -326,18 +343,84 @@ export class HndWeaponController {
 
   startCombatSlide(dirX, dirZ, audio) {
     if (this.slideTimer > 0) return false;
-    this.slideTimer = 0.58;
-    this.slideDir = { x: dirX, z: dirZ };
+    const len = Math.hypot(dirX, dirZ);
+    const nx = len > 0.01 ? dirX / len : 0;
+    const nz = len > 0.01 ? dirZ / len : -1;
+    this.slideTimer = 0.68;
+    this.slideDir = { x: nx, z: nz };
+    this.slideSpeed = 14.8; // Crisp ULTRAKILL-inspired slide burst momentum!
     audio?.playReal('hnd_combat_slide', 0.72);
     return true;
+  }
+
+  triggerParrySuccess(audio) {
+    this.hitstopTimer = 0.085; // 85ms crunchy ULTRAKILL hitstop freeze!
+    this.parryFlash = 0.30;
+    this.parryWindow = 0;
+    audio?.playReal('hnd_quickdraw_bell', 0.85) || audio?.playUiClick();
+  }
+
+  triggerWhipParryOverlay(audio) {
+    if (this.parryCooldown > 0) return false;
+    this.parryWindow = 0.22; // 220ms timed ULTRAKILL parry window!
+    this.parryCooldown = 0.42;
+    this.whipOverlayTimer = 0.30;
+    this.playAnim('alt', 'whip_alt', 0.048);
+    audio?.playReal('hnd_whip_swing', 0.78);
+    return true;
+  }
+
+  _updateDualLayer(layer, dt) {
+    layer.recoil = Math.max(0, layer.recoil - dt * 6.4);
+    layer.muzzleFlash = Math.max(0, layer.muzzleFlash - dt * 14.0);
+    if (!layer.firing) return;
+    const seq = this.manifest?.seqs?.smg_single_fire;
+    layer.timer += dt;
+    if (layer.timer >= 0.044) {
+      layer.timer -= 0.044;
+      layer.frame++;
+      if (!seq || layer.frame >= seq.length) {
+        layer.firing = false;
+        layer.frame = 0;
+      }
+    }
+  }
+
+  getDualDrawInfo() {
+    if (this.getActive().id !== 'smgs' || this.animState === 'reload') return null;
+    const seq = this.manifest?.seqs?.smg_single_fire;
+    const idleFn = this.manifest?.seqs?.smgs_idle?.[0] || 'smg0a0.png';
+    if (!seq || seq.length === 0) return null;
+    const pickLayer = (layer) => {
+      const fn = layer.firing ? seq[Math.min(seq.length - 1, Math.max(0, layer.frame))] : idleFn;
+      const img = this.images.get(fn);
+      const meta = this.manifest?.frames?.[fn];
+      if (!img || !meta) return null;
+      return { img, w: meta.w, h: meta.h, recoil: layer.recoil, muzzleFlash: layer.muzzleFlash, firing: layer.firing };
+    };
+    const left = pickLayer(this.dualLeft);
+    const right = pickLayer(this.dualRight);
+    if (!left || !right) return null;
+    return { left, right };
   }
 
   update(dt) {
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.recoil = Math.max(0, this.recoil - dt * 5.2);
-    this.muzzleFlash = Math.max(0, this.muzzleFlash - dt * 11.0);
+    this.muzzleFlash = Math.max(0, this.muzzleFlash - dt * 11.5);
+    this.switchProgress = Math.min(1.0, this.switchProgress + dt * 5.6);
     this.hatOverlayTimer = Math.max(0, this.hatOverlayTimer - dt);
+    this.whipOverlayTimer = Math.max(0, this.whipOverlayTimer - dt);
+    this.parryWindow = Math.max(0, this.parryWindow - dt);
+    this.parryCooldown = Math.max(0, this.parryCooldown - dt);
+    this.parryFlash = Math.max(0, this.parryFlash - dt);
+    this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
     this.slideTimer = Math.max(0, this.slideTimer - dt);
+    if (this.slideTimer <= 0) this.slideSpeed = Math.max(0, this.slideSpeed - dt * 24);
+
+    // Advance independent ZScript-style Left & Right PSprite layers!
+    this._updateDualLayer(this.dualLeft, dt);
+    this._updateDualLayer(this.dualRight, dt);
 
     if (this.basilissaActive) {
       this.basilissaTimer -= dt;
@@ -377,7 +460,7 @@ export class HndWeaponController {
   get state() { return this.animState; }
   get cylIndex() { return this.cylIdx; }
   get revolverCocked() { return this.hammerCocked; }
-  get drawProgress() { return Math.max(0, Math.min(1, 1 - this.cooldown * 3)); }
+  get drawProgress() { return Math.max(0, Math.min(1, this.switchProgress)); }
   get recoilKick() { return this.recoil; }
   get hatActive() { return this.hatOut; }
   set hatActive(v) { this.hatOut = !!v; }
@@ -465,9 +548,14 @@ export class HndWeaponController {
 
     // 1. Thunderhawk Revolver (Guns of Eschaton 8-chamber Lead/Silver/Salt cylinder!)
     if (def.key === 'revolver') {
+      if (isAlt) {
+        // Right-Click quick-whip timed ULTRAKILL parry & melee lash while holding Revolver!
+        this.triggerWhipParryOverlay(audio);
+        this.cooldown = 0.34;
+        return { kind: 'melee', weapon: 'whip', dmg: 26, parryActive: true, isQuickWhip: true };
+      }
       const ch = this.chambers[this.cylIdx];
       if (ch === CHAMBER.EMPTY || ch === CHAMBER.SPENT) {
-        // Advance cylinder to next live round automatically if available, else click dry
         let found = -1;
         for (let i = 1; i <= 8; i++) {
           const ci = (this.cylIdx + i) % 8;
@@ -487,13 +575,13 @@ export class HndWeaponController {
       this.cooldown = def.fireRate;
       this.recoil = 1.0;
       this.muzzleFlash = 1.0;
-      this.playAnim('fire', def.fireSeq, 0.052);
+      this.playAnim('fire', def.fireSeq, 0.050);
       audio?.playReal(def.fireSfx, 0.78) || audio?.playGunshot('revolver');
       const ammoType = round === CHAMBER.SILVER ? 'silver' : round === CHAMBER.SALT ? 'salt' : 'lead';
       return { kind: 'gun', weapon: 'revolver', dmg: def.dmg, pellets: 1, spread: def.spread, ammoType };
     }
 
-    // 2. Magazine firearms (Winchester, Coachgun, Dual SMGs)
+    // 2. Magazine firearms (Winchester, Coachgun, Independent-Layer Dual SMGs!)
     if (def.kind === 'gun') {
       const cur = this.mags[def.key] ?? 0;
       if (cur <= 0) {
@@ -501,12 +589,30 @@ export class HndWeaponController {
         if (msg) toastFn?.(msg);
         return null;
       }
+      if (def.key === 'smgs') {
+        const twin = isAlt && cur >= 2;
+        const spend = twin ? 2 : 1;
+        this.mags.smgs = cur - spend;
+        this.cooldown = twin ? 0.17 : def.fireRate;
+        this.recoil = twin ? 0.85 : 0.48;
+        this.muzzleFlash = 1.0;
+        if (twin) {
+          this.dualLeft.firing = true;  this.dualLeft.frame = 1;  this.dualLeft.timer = 0;  this.dualLeft.recoil = 1.0;  this.dualLeft.muzzleFlash = 1.0;
+          this.dualRight.firing = true; this.dualRight.frame = 1; this.dualRight.timer = 0; this.dualRight.recoil = 1.0; this.dualRight.muzzleFlash = 1.0;
+        } else {
+          const layer = this.dualTurn === 0 ? this.dualLeft : this.dualRight;
+          this.dualTurn = 1 - this.dualTurn;
+          layer.firing = true; layer.frame = 1; layer.timer = 0; layer.recoil = 1.0; layer.muzzleFlash = 1.0;
+        }
+        audio?.playReal(def.fireSfx, 0.76) || audio?.playGunshot('smgs');
+        return { kind: 'gun', weapon: 'smgs', dmg: def.dmg, pellets: spend, spread: twin ? def.spread * 1.35 : def.spread, hand: twin ? 'both' : (this.dualTurn === 1 ? 'left' : 'right') };
+      }
       const spend = (def.key === 'coachgun' && isAlt && cur >= 2) ? 2 : 1;
       this.mags[def.key] = cur - spend;
       this.cooldown = def.fireRate;
       this.recoil = spend > 1 ? 1.5 : 1.0;
       this.muzzleFlash = 1.0;
-      this.playAnim('fire', def.fireSeq, 0.055);
+      this.playAnim('fire', def.fireSeq, 0.052);
       audio?.playReal(def.fireSfx, 0.78) || audio?.playGunshot(def.key);
       return { kind: 'gun', weapon: def.key, dmg: def.dmg, pellets: def.pellets * spend, spread: def.spread };
     }
@@ -515,12 +621,23 @@ export class HndWeaponController {
     if (def.kind === 'tool') {
       this.cooldown = def.fireRate;
       this.recoil = 0.6;
-      this.playAnim('fire', def.fireSeq, 0.06);
+      this.playAnim('fire', def.fireSeq, 0.056);
       audio?.playReal(def.fireSfx, 0.75) || audio?.playMelee(def.key);
       return { kind: 'tool', weapon: def.key, dmg: def.dmg };
     }
 
-    // 4. Bullwhip / Boomerang / Bow / Grenades / Dark Staff / Basilissa
+    // 4. Corzo's Bullwhip (Repaired full frame cycle + ULTRAKILL 220ms Timed Parry Window!)
+    if (def.key === 'whip') {
+      this.cooldown = def.fireRate;
+      this.recoil = 0.55;
+      this.parryWindow = 0.22; // Opens timed parry window!
+      this.parryCooldown = 0.36;
+      this.playAnim(isAlt ? 'alt' : 'fire', (isAlt && def.altSeq) ? def.altSeq : def.fireSeq, 0.048);
+      audio?.playReal(def.fireSfx, 0.80);
+      return { kind: 'melee', weapon: 'whip', dmg: isAlt ? def.dmg * 1.15 : def.dmg, parryActive: true, range: def.range };
+    }
+
+    // 5. Boomerang / Bow / Grenades / Dark Staff / Basilissa
     if (def.ammoItem && !inv.has(def.ammoItem, 1)) {
       toastFn?.(`Out of ${def.ammoItem}!`);
       return null;

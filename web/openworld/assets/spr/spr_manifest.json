@@ -846,11 +846,95 @@
    "src": "SURVIVALISM",
    "orig": "DFFAA0.png"
   },
+  "sapling_1": {
+   "w": 32,
+   "h": 32,
+   "src": "SURVIVALISM",
+   "orig": "SEEDA0"
+  },
+  "sapling_2": {
+   "w": 32,
+   "h": 32,
+   "src": "SURVIVALISM",
+   "orig": "SEEDB0"
+  },
+  "sapling_3": {
+   "w": 32,
+   "h": 32,
+   "src": "SURVIVALISM",
+   "orig": "SEEDC0"
+  },
+  "tree_scrub": {
+   "w": 39,
+   "h": 30,
+   "src": "SURVIVALISM",
+   "orig": "BUSNA0.png"
+  },
+  "tree_young": {
+   "w": 80,
+   "h": 102,
+   "src": "SURVIVALISM",
+   "orig": "TRENA0.png"
+  },
+  "workbench": {
+   "w": 32,
+   "h": 32,
+   "src": "SURVIVALISM",
+   "orig": "CRFTA0"
+  },
+  "furnace": {
+   "w": 32,
+   "h": 32,
+   "src": "SURVIVALISM",
+   "orig": "FURNY.png"
+  },
+  "crate": {
+   "w": 39,
+   "h": 24,
+   "src": "SURVIVALISM",
+   "orig": "BOX1A0"
+  },
   "crow_bird": {
    "w": 47,
    "h": 30,
    "src": "FISTFUL",
    "orig": "BBRDA1.png"
+  },
+  "cactus": {
+   "w": 46,
+   "h": 61,
+   "src": "DBP30",
+   "orig": "MFC2A0.lmp"
+  },
+  "shrine_altar": {
+   "w": 80,
+   "h": 123,
+   "src": "DBP30",
+   "orig": "MFELA0.lmp"
+  },
+  "lantern": {
+   "w": 37,
+   "h": 25,
+   "src": "FISTFUL",
+   "orig": "FLBEA0.png"
+  },
+  "campfire": {
+   "w": 80,
+   "h": 84,
+   "src": "SURVIVALISM+HND",
+   "orig": "LOG2A0+CFCFA0.PNG"
+  },
+  "campfire_f2": {
+   "w": 80,
+   "h": 84,
+   "src": "SURVIVALISM+HND",
+   "orig": "LOG2A0+CFCFB0.PNG"
+  },
+  "bedroll": {
+   "w": 72,
+   "h": 34,
+   "src": "SURVIVALISM_CCBY",
+   "orig": "bed.jpg"
   },
   "tree_stump": {
    "w": 48,

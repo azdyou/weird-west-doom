@@ -346,6 +346,7 @@ export class ChunkStreamer {
       spawnPoints: content.spawnPoints,
       harvestNodes: content.harvestNodes || [],
       tntBarrels: content.tntBarrels || [],
+      npcs: content.npcs || [],
     };
     this.chunks.set(key, record);
 
