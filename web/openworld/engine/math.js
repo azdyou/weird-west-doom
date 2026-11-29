@@ -21,6 +21,10 @@ export function hash2f(x, z, seed = 1879) {
   return hash2i(x, z, seed) / 4294967296;
 }
 
+export function hash3i(x, y, z) {
+  return hash2i(x, y, (z | 0) * 97 + 1879) / 4294967296;
+}
+
 export function mulberry32(seed) {
   let a = seed >>> 0;
   return () => {

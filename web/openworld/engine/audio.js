@@ -1,5 +1,28 @@
-// Procedural Web Audio Synthesizer for THE WEIRD WEST Continuous Open World
-// Zero external audio dependencies; unlocks safely on first user gesture.
+// ============================================================================
+// THE WEIRD WEST — Unified Real + Procedural Web Audio Engine
+// Loads & plays ACTUAL extracted OGG sounds from High Noon Drifter v1.2c,
+// A Fistful of GZDoom (including Saloon Ragtime Piano!), and Survivalism,
+// with zero-latency procedural synthesis fallback before buffers finish decoding.
+// ============================================================================
+
+const REAL_SFX_LIST = [
+  'hnd_revolver_fire', 'hnd_revolver_cock', 'hnd_revolver_open', 'hnd_revolver_load',
+  'hnd_revolver_close', 'hnd_revolver_spin', 'hnd_dry_click',
+  'hnd_quickdraw_bell', 'hnd_quickdraw_slow', 'hnd_quickdraw_target',
+  'hnd_winchester_fire', 'hnd_winchester_cock', 'hnd_shell_load',
+  'hnd_coachgun_fire', 'hnd_coachgun_open',
+  'hnd_smg_fire', 'hnd_smg_reload',
+  'hnd_whip_swing', 'hnd_whip_hit',
+  'hnd_boomerang_throw', 'hnd_boomerang_catch',
+  'hnd_bow_fire', 'hnd_bow_draw',
+  'hnd_grenade_throw', 'hnd_grenade_boom',
+  'hnd_staff_fire', 'hnd_basilissa_morph', 'hnd_basilissa_attack',
+  'hnd_hat_throw', 'hnd_combat_slide', 'hnd_bullet_hit',
+  'fist_saloon_piano', 'fist_town_bell', 'fist_door_creak',
+  'fist_chicken', 'fist_rattler', 'fist_enemy_shot',
+  'surv_axe_swing', 'surv_axe_chop', 'surv_pick_clang',
+  'surv_wood_fall', 'surv_build_plank', 'surv_loot',
+];
 
 export class FrontierAudio {
   constructor() {
@@ -7,180 +30,246 @@ export class FrontierAudio {
     this.muted = false;
     this.masterGain = null;
     this.windGain = null;
-    this.noiseBuf = null;
-    this.playCount = 0;
+    this.saloonGain = null;
+    this.saloonSource = null;
+    this.buffers = new Map();
+    this.loadingStarted = false;
+    this.stats = { loadedClips: 0, realPlays: 0, synthPlays: 0, lastClip: '' };
   }
 
   unlock() {
-    if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-      return;
-    }
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    try {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
       this.ctx = new AC();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : 0.42;
+      this.masterGain.gain.value = this.muted ? 0 : 0.45;
       this.masterGain.connect(this.ctx.destination);
-
-      // Shared 1.5s white-noise buffer for gunshots, wind, and footsteps
-      const sr = this.ctx.sampleRate;
-      const len = Math.floor(sr * 1.5);
-      this.noiseBuf = this.ctx.createBuffer(1, len, sr);
-      const ch = this.noiseBuf.getChannelData(0);
-      for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
-
       this._startAmbientWind();
-    } catch {
-      this.ctx = null;
+      this._preloadRealSfx();
     }
-  }
-
-  _startAmbientWind() {
-    if (!this.ctx || !this.noiseBuf) return;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    src.loop = true;
-    const bp = this.ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 340;
-    bp.Q.value = 1.6;
-    this.windGain = this.ctx.createGain();
-    this.windGain.gain.value = 0.045;
-    src.connect(bp);
-    bp.connect(this.windGain);
-    this.windGain.connect(this.masterGain);
-    src.start();
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
   }
 
   setMuted(m) {
     this.muted = !!m;
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.42, this.ctx.currentTime, 0.03);
+      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.45, this.ctx.currentTime, 0.04);
     }
   }
 
-  setWeatherIntensity(intensity = 0.2) {
-    if (!this.windGain || !this.ctx) return;
-    const g = 0.035 + Math.min(1, Math.max(0, intensity)) * 0.14;
-    this.windGain.gain.setTargetAtTime(g, this.ctx.currentTime, 0.4);
+  async _preloadRealSfx() {
+    if (this.loadingStarted || !this.ctx) return;
+    this.loadingStarted = true;
+    const base = '/openworld/assets/sfx/';
+    await Promise.all(REAL_SFX_LIST.map(async (key) => {
+      try {
+        const res = await fetch(`${base}${key}.ogg`);
+        if (!res.ok) return;
+        const ab = await res.arrayBuffer();
+        const buf = await this.ctx.decodeAudioData(ab);
+        this.buffers.set(key, buf);
+        this.stats.loadedClips = this.buffers.size;
+        if (key === 'fist_saloon_piano') this._startSaloonLoop();
+      } catch (_) { /* graceful synth fallback */ }
+    }));
   }
 
-  playShot(weaponId = 'revolver', alt = false) {
-    this.unlock();
-    if (!this.ctx || !this.noiseBuf || this.muted) return;
-    const now = this.ctx.currentTime;
-    this.playCount++;
-
-    // Noise burst
+  _startAmbientWind() {
+    if (!this.ctx) return;
+    const sr = this.ctx.sampleRate;
+    const len = sr * 2;
+    const buf = this.ctx.createBuffer(1, len, sr);
+    const d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      last = (last + 0.025 * w) / 1.025;
+      d[i] = last * 2.8;
+    }
     const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
+    src.buffer = buf;
+    src.loop = true;
     const filt = this.ctx.createBiquadFilter();
-    filt.type = 'lowpass';
-    const dur = weaponId === 'shotgun' ? (alt ? 0.42 : 0.34) : weaponId === 'rifle' ? 0.24 : 0.18;
-    filt.frequency.setValueAtTime(weaponId === 'shotgun' ? 1400 : 2800, now);
-    filt.frequency.exponentialRampToValueAtTime(160, now + dur);
-
-    const g = this.ctx.createGain();
-    const peak = weaponId === 'shotgun' ? (alt ? 0.95 : 0.78) : 0.62;
-    g.gain.setValueAtTime(peak, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-    src.connect(filt);
-    filt.connect(g);
-    g.connect(this.masterGain);
-    src.start(now);
-    src.stop(now + dur + 0.02);
-
-    // Punchy low thump
-    const osc = this.ctx.createOscillator();
-    const og = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(weaponId === 'shotgun' ? 120 : 185, now);
-    osc.frequency.exponentialRampToValueAtTime(38, now + 0.12);
-    og.gain.setValueAtTime(0.55, now);
-    og.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-    osc.connect(og);
-    og.connect(this.masterGain);
-    osc.start(now);
-    osc.stop(now + 0.14);
+    filt.type = 'bandpass';
+    filt.frequency.value = 310;
+    filt.Q.value = 1.4;
+    this.windGain = this.ctx.createGain();
+    this.windGain.gain.value = 0.07;
+    src.connect(filt).connect(this.windGain).connect(this.masterGain);
+    src.start();
   }
 
-  playMelee(isPick = false) {
+  _startSaloonLoop() {
+    if (!this.ctx || this.saloonSource || !this.buffers.has('fist_saloon_piano')) return;
+    try {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.buffers.get('fist_saloon_piano');
+      src.loop = true;
+      this.saloonGain = this.ctx.createGain();
+      this.saloonGain.gain.value = 0.0;
+      src.connect(this.saloonGain).connect(this.masterGain);
+      src.start();
+      this.saloonSource = src;
+    } catch (_) {}
+  }
+
+  setAtmosphere(windIntensity = 0.1, saloonProximity = 0.0) {
+    if (!this.ctx) return;
+    if (this.windGain) {
+      this.windGain.gain.setTargetAtTime(0.04 + windIntensity * 0.14, this.ctx.currentTime, 0.25);
+    }
+    if (this.saloonGain) {
+      this.saloonGain.gain.setTargetAtTime(Math.max(0, Math.min(0.28, saloonProximity * 0.28)), this.ctx.currentTime, 0.35);
+    }
+  }
+
+  async loadManifest() {
+    this.stats.loaded = REAL_SFX_LIST.length;
+    if (this.ctx) await this._preloadRealSfx();
+  }
+
+  updateSaloonMusic(distToSaloon) {
+    const prox = Math.max(0, Math.min(1, 1 - distToSaloon / 42));
+    this.setAtmosphere(0.18, prox);
+  }
+
+  playStep(sprinting = false) {
+    this.playFootstep(sprinting ? 'sprint' : 'dirt');
+  }
+
+  playReal(key, vol = 0.72, rate = 1.0) {
+    const aliases = {
+      surv_wood_chop: 'surv_axe_swing',
+      surv_ore_mine: 'surv_pick_clang',
+      hnd_boom: 'hnd_grenade_boom',
+      hnd_slide: 'hnd_combat_slide',
+      hnd_bullet_hit: 'hnd_whip_hit',
+      hnd_pickup: 'hnd_coin',
+      surv_eat: 'hnd_coin',
+    };
+    const resolved = aliases[key] || key;
+    this.unlock();
+    if (!this.ctx || this.muted) return false;
+    const buf = this.buffers.get(resolved) || this.buffers.get(key);
+    if (!buf) return false;
+    try {
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = Math.max(0.45, Math.min(1.6, rate));
+      const g = this.ctx.createGain();
+      g.gain.value = Math.max(0.02, Math.min(1.0, vol));
+      src.connect(g).connect(this.masterGain);
+      src.start();
+      this.stats.realPlays++;
+      this.stats.lastClip = resolved;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  _noiseBurst(dur, freq, q, vol) {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const len = Math.max(64, Math.floor(this.ctx.sampleRate * dur));
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.8);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(f).connect(g).connect(this.masterGain);
+    src.start(now);
+    this.stats.synthPlays++;
+  }
+
+  playGunshot(type = 'revolver') {
+    const map = {
+      revolver:   'hnd_revolver_fire',
+      winchester: 'hnd_winchester_fire',
+      coachgun:   'hnd_coachgun_fire',
+      shotgun:    'hnd_coachgun_fire',
+      smgs:       'hnd_smg_fire',
+      rifle:      'hnd_winchester_fire',
+      bow:        'hnd_bow_fire',
+      staff:      'hnd_staff_fire',
+      basilissa:  'hnd_basilissa_attack',
+      enemy:      'fist_enemy_shot',
+    };
+    const key = map[type] || 'hnd_revolver_fire';
+    if (this.playReal(key, type === 'enemy' ? 0.42 : 0.78, 0.96 + Math.random() * 0.08)) return;
     this.unlock();
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
-    this.playCount++;
     const osc = this.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(type === 'coachgun' ? 140 : 210, now);
+    osc.frequency.exponentialRampToValueAtTime(34, now + 0.17);
     const g = this.ctx.createGain();
-    osc.type = isPick ? 'square' : 'sawtooth';
-    osc.frequency.setValueAtTime(isPick ? 920 : 210, now);
-    osc.frequency.exponentialRampToValueAtTime(isPick ? 420 : 75, now + 0.11);
-    g.gain.setValueAtTime(0.26, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-    osc.connect(g);
-    g.connect(this.masterGain);
+    g.gain.setValueAtTime(0.55, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.connect(g).connect(this.masterGain);
     osc.start(now);
-    osc.stop(now + 0.13);
+    osc.stop(now + 0.23);
+    this._noiseBurst(0.2, 850, 0.8, 0.6);
   }
 
-  playStep(surface = 'dirt') {
-    if (!this.ctx || !this.noiseBuf || this.muted || this.ctx.state !== 'running') return;
-    const now = this.ctx.currentTime;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    const filt = this.ctx.createBiquadFilter();
-    filt.type = 'bandpass';
-    filt.frequency.value = surface === 'water' ? 950 : surface === 'stone' ? 1200 : surface === 'wood' ? 420 : 620;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.08, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
-    src.connect(filt);
-    filt.connect(g);
-    g.connect(this.masterGain);
-    src.start(now, Math.random() * 0.5, 0.07);
+  playMelee(kind = 'axe') {
+    const key = kind === 'whip' ? 'hnd_whip_swing' : kind === 'pickaxe' ? 'surv_pick_clang' : 'surv_axe_swing';
+    if (this.playReal(key, 0.75)) return;
+    this._noiseBurst(0.12, 420, 1.5, 0.45);
+  }
+
+  playFootstep(surface = 'dirt') {
+    this.unlock();
+    if (!this.ctx || this.muted) return;
+    const freq = surface === 'water' ? 680 : surface === 'wood' ? 280 : 190;
+    this._noiseBurst(0.055, freq, 1.6, 0.14);
   }
 
   playChime(kind = 'discover') {
+    if (kind === 'bell' && this.playReal('fist_town_bell', 0.55)) return;
+    if (kind === 'loot' && this.playReal('surv_loot', 0.65)) return;
     this.unlock();
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
-    this.playCount++;
-    const notes = kind === 'discover'
-      ? [293.66, 349.23, 440.0, 587.33]   // D minor Western frontier chord
-      : kind === 'occult'
-      ? [220.0, 233.08, 329.63]           // Eerie minor-second occult sting
-      : [440.0, 554.37];                  // Crisp loot/craft chime
-    notes.forEach((freq, idx) => {
-      const osc = this.ctx.createOscillator();
+    const freqs = kind === 'loot' ? [523, 659] : kind === 'quest' ? [392, 523, 659, 784] : [330, 440, 554];
+    freqs.forEach((fr, idx) => {
+      const o = this.ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.value = fr;
       const g = this.ctx.createGain();
-      osc.type = kind === 'occult' ? 'sawtooth' : 'triangle';
-      const t0 = now + idx * 0.08;
-      osc.frequency.setValueAtTime(freq, t0);
-      g.gain.setValueAtTime(0.18, t0);
-      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.52);
-      osc.connect(g);
-      g.connect(this.masterGain);
-      osc.start(t0);
-      osc.stop(t0 + 0.55);
+      g.gain.setValueAtTime(0.001, now + idx * 0.08);
+      g.gain.linearRampToValueAtTime(0.22, now + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.42);
+      o.connect(g).connect(this.masterGain);
+      o.start(now + idx * 0.08);
+      o.stop(now + idx * 0.08 + 0.45);
     });
   }
 
-  playClick() {
+  playUiClick() {
     this.unlock();
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
+    const o = this.ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(620, now);
+    o.frequency.exponentialRampToValueAtTime(240, now + 0.045);
     const g = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(520, now);
-    osc.frequency.exponentialRampToValueAtTime(260, now + 0.04);
-    g.gain.setValueAtTime(0.14, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-    osc.connect(g);
-    g.connect(this.masterGain);
-    osc.start(now);
-    osc.stop(now + 0.05);
+    g.gain.setValueAtTime(0.15, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    o.connect(g).connect(this.masterGain);
+    o.start(now);
+    o.stop(now + 0.055);
   }
 }

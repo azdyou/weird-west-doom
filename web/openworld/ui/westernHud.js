@@ -1,883 +1,812 @@
-// Handcrafted Red Dead Redemption-Inspired Retro Western HUD,
-// First-Person Frontier Weapon Viewmodel, and Interactive Daggerfall World Map Renderer.
-// Strictly decluttered active gameplay HUD; all secondary data lives in dedicated menus ([M]/[I]/[J]/[C]/[ESC]).
+// ============================================================================
+// THE WEIRD WEST — Unified Western HUD, Real HND Multi-Frame Weapon Renderer,
+// Guns of Eschaton Cylinder Wheel, Quickdraw Overlay, Survivalism Harvest Meter,
+// Deus Ex + New Vegas Inventory/Stash/Crafting/Atlas/Quests/Dialogue Ledger.
+// ============================================================================
 
-import { clamp } from '../engine/math.js';
-import {
-  FRONTIER_LOCATIONS, ROAD_PATHS, RAILROAD_PATH, RIVER_PATH, LAKE_BASINS, WATER_LEVEL,
-} from '../world/worldConfig.js';
-import { sampleBiome, sampleWorldHeight } from '../world/worldGen.js';
+import { BIOMES, FRONTIER_LOCATIONS, ROAD_PATHS, RAILROAD_PATH, RIVER_PATH, WORLD_HALF } from '../world/worldConfig.js';
 import { WEAPON_MODS, OCCULT_ARTIFACTS } from '../gameplay/doomInfiniteDirector.js';
+import { UNIFIED_WEAPONS, AMMO_TYPES } from '../gameplay/hndWeapons.js';
+import { ITEM_DEFS } from '../gameplay/unifiedInventory.js';
+import { FACTIONS, CRAFTING_RECIPES, BUILD_STRUCTURES, BARTER_STOCK, NPC_DIALOGUES } from '../gameplay/rpgSystems.js';
 
 export class WesternHud {
-  constructor(hudCanvas) {
-    this.canvas = hudCanvas;
-    this.ctx = hudCanvas.getContext('2d');
-    this.banner = { title: '', subtitle: '', timer: 0, maxTimer: 3.6 };
-    this.toast = { text: '', timer: 0 };
-    this.showProfiler = false;
-    this.mapCacheCanvas = null; // Pre-rendered parchment terrain biome base for ultra-fast interactive world map!
-    this.mapView = { cx: 0, cz: 0, zoom: 1.0 }; // Pan & zoom state for [M] World Map
+  constructor(callbacks) {
+    this.cb = callbacks;
+    this.canvas = document.getElementById('hud-canvas');
+    this.ctx = this.canvas.getContext('2d');
+    this.toastText = '';
+    this.toastTimer = 0;
+    this.activeTab = null; // null | 'inventory' | 'crafting' | 'map' | 'quests' | 'dialogue'
+    this.invCategory = 'all';
+    this.activeDialogue = null; // { npcId, nodeId, shopMode }
+    this.waypointId = 'corbucci_fort'; // Default trail compass marker (physical travel!)
+    this.particles2d = []; // Wood chips, ore sparks, muzzle sparks!
+
+    this.ledgerEl = document.getElementById('frontier-ledger');
+    this.ledgerTitleEl = document.getElementById('ledger-title');
+    this.ledgerBodyEl = document.getElementById('ledger-body');
+    this.promptEl = document.getElementById('interact-prompt');
+    this.hudTopEl = document.getElementById('hud-region-banner');
+    this.hudVitalsEl = document.getElementById('hud-vitals');
+    this.hudWeaponEl = document.getElementById('hud-weapon-plate');
+    this.hudHotbarEl = document.getElementById('hud-hotbar');
+
+    document.querySelectorAll('[data-ledger-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => this.openTab(btn.dataset.ledgerTab));
+    });
+    const closeBtn = document.getElementById('ledger-close');
+    if (closeBtn) closeBtn.addEventListener('click', () => this.closeLedger());
+
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
   }
 
-  showRegionBanner(title, subtitle = '') {
-    this.banner.title = title;
-    this.banner.subtitle = subtitle;
-    this.banner.timer = 3.6;
-    this.banner.maxTimer = 3.6;
+  resize() {
+    if (!this.canvas) return;
+    this.canvas.width = window.innerWidth;
+    this.canvas.height = window.innerHeight;
   }
 
-  showToast(text, duration = 2.6) {
-    this.toast.text = text;
-    this.toast.timer = duration;
+  toast(msg, dur = 3.2) {
+    this.toastText = msg;
+    this.toastTimer = dur;
   }
 
-  tick(dt) {
-    if (this.banner.timer > 0) this.banner.timer = Math.max(0, this.banner.timer - dt);
-    if (this.toast.timer > 0) this.toast.timer = Math.max(0, this.toast.timer - dt);
-  }
-
-  // ---- ACTIVE GAMEPLAY HUD RENDER (Clean, Uncluttered Red Dead Western Hierarchy!) ----
-  renderGameplayHud(state) {
-    const c = this.canvas;
-    if (c.width !== c.clientWidth || c.height !== c.clientHeight) {
-      c.width = Math.max(320, c.clientWidth);
-      c.height = Math.max(200, c.clientHeight);
-    }
-    const ctx = this.ctx;
-    const w = c.width;
-    const h = c.height;
-    ctx.clearRect(0, 0, w, h);
-
-    if (state.menuOpen) return; // Zero background HUD clutter behind menus!
-
-    const { director, yaw, worldPos, minuteOfDay, day, weather, nearInteractable,
-            inDungeon, dungeon, moveBob, stateStore, telemetry } = state;
-
-    // 1. Subtle Warm Vignette (deepens gently under low HP or high Supernatural Pressure)
-    const lowHp = clamp(1 - director.hp / director.getMaxHp(), 0, 1);
-    const press = director.pressure / 100;
-    if (lowHp > 0.45 || press > 0.25) {
-      const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, h * 0.34, w * 0.5, h * 0.5, w * 0.72);
-      vig.addColorStop(0, 'rgba(0,0,0,0)');
-      const r = lowHp > 0.45 ? 120 : 88;
-      const b = press > 0.25 && lowHp <= 0.45 ? 64 : 18;
-      const a = Math.max(lowHp > 0.45 ? (lowHp - 0.45) * 0.65 : 0, press * 0.32);
-      vig.addColorStop(1, `rgba(${r}, 14, ${b}, ${a.toFixed(3)})`);
-      ctx.fillStyle = vig;
-      ctx.fillRect(0, 0, w, h);
-    }
-
-    // 2. First-Person Retro Frontier Weapon Viewmodel (Bottom-Right Foreground)
-    this._drawWeaponViewmodel(ctx, w, h, director, moveBob);
-
-    // 3. Minimalist Western Reticle (center dot + crisp subtle hitmarker)
-    const cx = w * 0.5, cy = h * 0.5;
-    ctx.save();
-    ctx.fillStyle = 'rgba(248, 224, 174, 0.88)';
-    ctx.strokeStyle = 'rgba(18, 10, 5, 0.85)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    if (director.hitMarkerTimer > 0) {
-      ctx.strokeStyle = 'rgba(226, 66, 44, 0.95)';
-      ctx.lineWidth = 2;
-      for (const [dx, dy] of [[-1,-1],[1,-1],[-1,1],[1,1]]) {
-        ctx.beginPath();
-        ctx.moveTo(cx + dx * 5, cy + dy * 5);
-        ctx.lineTo(cx + dx * 11, cy + dy * 11);
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
-
-    // 4. Top-Center Minimalist Frontier Compass Ribbon (RDR/Daggerfall inspired)
-    if (!inDungeon) {
-      this._drawCompass(ctx, w, yaw, worldPos, stateStore, director);
-    } else if (dungeon) {
-      this._drawDungeonStrip(ctx, w, dungeon, director);
-    }
-
-    // 5. Bottom-Left RDR-Inspired Antique Brass Health & Stamina Core Rings
-    this._drawRdrCores(ctx, h, director, day, minuteOfDay, weather);
-
-    // 6. Bottom-Right Handcrafted Weapon Plate & Visual Brass Cylinder
-    this._drawWeaponPlate(ctx, w, h, director);
-
-    // 7. Contextual Interaction Prompt (ONLY when near an interactable!)
-    if (nearInteractable) {
-      this._drawContextPrompt(ctx, w, h, nearInteractable.label);
-    }
-
-    // 8. Fading Cinematic Frontier Region Discovery Banner
-    if (this.banner.timer > 0) {
-      this._drawRegionBanner(ctx, w, h);
-    }
-
-    // 9. Concise Action Toast (harvest/loot/save notification, bottom-center above prompt)
-    if (this.toast.timer > 0) {
-      this._drawToast(ctx, w, h);
-    }
-
-    // 10. Optional [F3] Compact Streaming Profiler (Hidden by default!)
-    if (this.showProfiler && telemetry) {
-      this._drawProfiler(ctx, telemetry);
+  spawnImpactParticles(kind = 'wood', count = 12) {
+    const cx = this.canvas.width * 0.5;
+    const cy = this.canvas.height * 0.5;
+    const palette = kind === 'wood' ? ['#b87d3b', '#8d5824', '#d8a866', '#5e3916']
+      : kind === 'ore' ? ['#d4e4f2', '#ffd166', '#9ab0c4', '#ffffff']
+      : kind === 'blood' ? ['#c4261f', '#8e1612', '#f05a30']
+      : ['#ffcf64', '#ff7b29', '#fff2b2'];
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 90 + Math.random() * 240;
+      this.particles2d.push({
+        x: cx + (Math.random() - 0.5) * 28,
+        y: cy + (Math.random() - 0.5) * 22,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 90,
+        size: 3 + Math.random() * 5,
+        color: palette[Math.floor(Math.random() * palette.length)],
+        life: 0.45 + Math.random() * 0.35,
+      });
     }
   }
 
-  _drawRdrCores(ctx, h, director, day, minuteOfDay, weather) {
-    const baseX = 48;
-    const baseY = h - 54;
-    const maxHp = director.getMaxHp();
-    const hpFrac = clamp(director.hp / maxHp, 0, 1);
-    const stFrac = clamp(director.stamina / 100, 0, 1);
+  openTab(tab) {
+    if (this.activeTab === tab) { this.closeLedger(); return; }
+    this.activeTab = tab;
+    this.activeDialogue = null;
+    this.ledgerEl.classList.remove('hidden');
+    if (document.pointerLockElement) document.exitPointerLock();
+    document.querySelectorAll('[data-ledger-tab]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.ledgerTab === tab);
+    });
+    this.refreshLedger();
+  }
 
-    // Subtle dark leather backing plate behind the two core dials
-    ctx.save();
-    ctx.fillStyle = 'rgba(16, 10, 7, 0.72)';
-    ctx.strokeStyle = 'rgba(184, 134, 62, 0.65)';
-    ctx.lineWidth = 1.4;
-    this._roundRect(ctx, 18, h - 92, 168, 76, 8);
-    ctx.fill();
-    ctx.stroke();
+  openDialogue(npcId) {
+    this.activeTab = 'dialogue';
+    this.activeDialogue = { npcId, nodeId: 'start', shopMode: false };
+    this.ledgerEl.classList.remove('hidden');
+    if (document.pointerLockElement) document.exitPointerLock();
+    document.querySelectorAll('[data-ledger-tab]').forEach((b) => b.classList.remove('active'));
+    this.refreshLedger();
+  }
 
-    // Helper for one sculpted circular RDR core ring
-    const drawCore = (x, y, frac, ringCol, iconKind, valText) => {
-      const rad = 21;
-      // Outer dark track
-      ctx.beginPath();
-      ctx.arc(x, y, rad, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(22, 14, 10, 0.92)';
-      ctx.fill();
-      ctx.lineWidth = 4.5;
-      ctx.strokeStyle = 'rgba(72, 54, 38, 0.65)';
-      ctx.stroke();
+  closeLedger() {
+    this.activeTab = null;
+    this.activeDialogue = null;
+    this.ledgerEl.classList.add('hidden');
+  }
 
-      // Active value arc (clockwise from top)
-      ctx.beginPath();
-      ctx.arc(x, y, rad, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * frac);
-      ctx.lineWidth = 4.5;
-      ctx.strokeStyle = ringCol;
-      ctx.stroke();
+  isModalOpen() { return this.activeTab !== null; }
 
-      // Inner filigree brass rim
-      ctx.beginPath();
-      ctx.arc(x, y, rad - 4, 0, Math.PI * 2);
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = 'rgba(205, 162, 86, 0.45)';
-      ctx.stroke();
-
-      // Core Emblem
-      ctx.fillStyle = frac < 0.25 ? '#e04234' : '#f1d8aa';
-      if (iconKind === 'hp') {
-        // Crisp frontier cross/heart emblem
-        ctx.fillRect(x - 2.5, y - 8, 5, 16);
-        ctx.fillRect(x - 8, y - 2.5, 16, 5);
-      } else {
-        // Crisp frontier spur/bolt emblem
-        ctx.beginPath();
-        ctx.moveTo(x + 2, y - 9);
-        ctx.lineTo(x - 6, y + 1);
-        ctx.lineTo(x, y + 1);
-        ctx.lineTo(x - 2, y + 9);
-        ctx.lineTo(x + 6, y - 1);
-        ctx.lineTo(x, y - 1);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.font = '600 10px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#dec498';
-      ctx.fillText(valText, x, y + 32);
+  refreshLedger() {
+    if (!this.activeTab) return;
+    const snap = this.cb.getSnapshot();
+    const titles = {
+      inventory: 'Frontier Satchel & Shared Stash (Deus Ex + New Vegas)',
+      crafting: 'Camp Workbench, Construction, Modpacks & Occult Relics',
+      map: 'Unified Frontier Atlas — 16 Connected Regions (Physical Travel)',
+      quests: 'Bounties, Quests & Kenshi Frontier World States',
+      dialogue: 'Frontier Parley & Barter Ledger',
     };
-
-    drawCore(baseX, baseY - 6, hpFrac, hpFrac < 0.3 ? '#d93829' : '#c84232', 'hp', `${Math.ceil(director.hp)}`);
-    drawCore(baseX + 58, baseY - 6, stFrac, '#d9a441', 'stam', `${Math.ceil(director.stamina)}`);
-
-    // Clean Frontier Clock & Dollars beside cores
-    const hrs = Math.floor((minuteOfDay % 1440) / 60);
-    const mins = Math.floor(minuteOfDay % 60);
-    const ampm = hrs >= 12 ? 'PM' : 'AM';
-    const h12 = hrs % 12 || 12;
-    const tStr = `${h12}:${String(mins).padStart(2, '0')} ${ampm}`;
-
-    ctx.textAlign = 'left';
-    ctx.font = '700 12px Georgia, serif';
-    ctx.fillStyle = '#f2cf82';
-    ctx.fillText(`$${director.gold}`, 134, h - 66);
-    ctx.font = '600 10px Georgia, serif';
-    ctx.fillStyle = '#d4bc94';
-    ctx.fillText(`Day ${day}`, 134, h - 50);
-    ctx.fillStyle = '#a8906e';
-    ctx.fillText(tStr, 134, h - 36);
-    ctx.font = 'italic 9.5px Georgia, serif';
-    ctx.fillStyle = '#9b8364';
-    const shortWeather = weather.name.includes('Dust') ? 'Dust Storm' : weather.name.includes('Fog') ? 'Occult Fog' : 'Clear';
-    ctx.fillText(shortWeather, 134, h - 23);
-    ctx.restore();
+    this.ledgerTitleEl.textContent = titles[this.activeTab] || 'Frontier Ledger';
+    if (this.activeTab === 'inventory') this._renderInventory(snap);
+    else if (this.activeTab === 'crafting') this._renderCrafting(snap);
+    else if (this.activeTab === 'map') this._renderWorldMap(snap);
+    else if (this.activeTab === 'quests') this._renderQuestsFactions(snap);
+    else if (this.activeTab === 'dialogue') this._renderDialogue(snap);
   }
 
-  _drawWeaponPlate(ctx, w, h, director) {
-    const wep = director.getActiveWeapon();
-    const mod = director.getEquippedMod();
-    const pw = 216, ph = 78;
-    const x0 = w - pw - 18, y0 = h - ph - 16;
+  // ---- TAB 1: DEUS EX + NEW VEGAS UNIFIED INVENTORY & BLOOD WEST STASH ----
+  _renderInventory(snap) {
+    const inv = snap.inventory;
+    const dir = snap.director;
+    const cats = [
+      ['all', 'All'], ['weapon', 'Weapons'], ['tool', 'Tools'], ['ammo', 'Ammo'],
+      ['consumable', 'Supplies'], ['material', 'Materials'], ['quest', 'Relics/Quest'],
+    ];
+    const items = inv.getFilteredItems(this.invCategory);
+    const stashItems = inv.stash;
 
-    ctx.save();
-    ctx.fillStyle = 'rgba(16, 10, 7, 0.76)';
-    ctx.strokeStyle = 'rgba(184, 134, 62, 0.72)';
-    ctx.lineWidth = 1.4;
-    this._roundRect(ctx, x0, y0, pw, ph, 7);
-    ctx.fill();
-    ctx.stroke();
+    this.ledgerBodyEl.innerHTML = `
+      <div class="ledger-summary-bar">
+        <span>Satchel Slots: <b>${inv.usedSlots()}/${inv.maxSlots}</b></span>
+        <span>Weight: <b>${inv.totalWeight().toFixed(1)}/${inv.maxWeight} lb</b></span>
+        <span>Gold: <b>$${dir.gold}</b></span>
+        <span>HP: <b>${Math.round(dir.hp)}/${dir.maxHp}</b></span>
+        <span>Hunger: <b>${Math.round(dir.hunger)}%</b></span>
+        <button class="ww-btn-sm" id="btn-sort-inv">Sort</button>
+        <button class="ww-btn-sm" id="btn-stash-mats">Stash All Materials</button>
+        <button class="ww-btn-sm" id="btn-take-similar">Take Similar</button>
+      </div>
+      <div class="inv-cat-row">
+        ${cats.map(([k, l]) => `<button class="ww-tab-mini ${this.invCategory === k ? 'active' : ''}" data-inv-cat="${k}">${l}</button>`).join('')}
+      </div>
+      <div class="ledger-split-2">
+        <div class="ledger-col">
+          <h4>Drifter Satchel (${items.length} stacks)</h4>
+          <div class="inv-list">
+            ${items.length === 0 ? '<div class="empty-note">No items in this category.</div>' : items.map((s) => {
+              const def = ITEM_DEFS[s.id];
+              if (!def) return '';
+              const actLabel = (def.cat === 'weapons' || def.cat === 'tools' || def.cat === 'relics') ? 'Equip'
+                : def.cat === 'consumables' ? 'Use' : null;
+              const wt = ((def.slots || 1) * 0.45 * Math.min(10, s.qty)).toFixed(1);
+              return `
+                <div class="inv-row">
+                  <div class="inv-main">
+                    <span class="inv-name">${def.name} ${s.qty > 1 ? `×${s.qty}` : ''}</span>
+                    <span class="inv-meta">${def.slots || 1} slot · ${wt} lb · $${def.value}</span>
+                    <div class="inv-desc">${def.desc}</div>
+                  </div>
+                  <div class="inv-actions">
+                    ${actLabel ? `<button class="ww-btn-sm" data-inv-use="${s.id}">${actLabel}</button>` : ''}
+                    ${s.qty > 1 ? `<button class="ww-btn-sm" data-inv-split="${s.id}">Split</button>` : ''}
+                    <button class="ww-btn-sm" data-inv-stash="${s.id}">Stash</button>
+                    <button class="ww-btn-sm danger" data-inv-drop="${s.id}">Drop</button>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>
+        <div class="ledger-col">
+          <h4>Blood West Shared Frontier Stash (${stashItems.length} stacks)</h4>
+          <div class="inv-note">Accessible across every safe camp & town stash. Crafting pulls from satchel + stash!</div>
+          <div class="inv-list">
+            ${stashItems.length === 0 ? '<div class="empty-note">Shared Stash is empty.</div>' : stashItems.map((s) => {
+              const def = ITEM_DEFS[s.id];
+              return `
+                <div class="inv-row">
+                  <div class="inv-main">
+                    <span class="inv-name">${def.name} ×${s.qty}</span>
+                    <span class="inv-meta">${def.cat} · $${def.value}</span>
+                  </div>
+                  <div class="inv-actions">
+                    <button class="ww-btn-sm" data-stash-take="${s.id}">Take</button>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+    `;
 
-    // Ornamental top brass rule
-    ctx.fillStyle = 'rgba(201, 138, 58, 0.22)';
-    ctx.fillRect(x0 + 8, y0 + 23, pw - 16, 1);
+    this.ledgerBodyEl.querySelectorAll('[data-inv-cat]').forEach((b) => {
+      b.onclick = () => { this.invCategory = b.dataset.invCat; this.refreshLedger(); };
+    });
+    this.ledgerBodyEl.querySelector('#btn-sort-inv').onclick = () => { inv.sort(); this.refreshLedger(); };
+    this.ledgerBodyEl.querySelector('#btn-stash-mats').onclick = () => {
+      const n = inv.stashAllMaterials();
+      this.toast(`Moved ${n} crafting materials to Shared Stash.`);
+      this.refreshLedger();
+    };
+    this.ledgerBodyEl.querySelector('#btn-take-similar').onclick = () => {
+      const n = inv.takeSimilarFromStash();
+      this.toast(`Pulled ${n} matching stacks from Shared Stash.`);
+      this.refreshLedger();
+    };
+    this.ledgerBodyEl.querySelectorAll('[data-inv-use]').forEach((b) => {
+      b.onclick = () => { this.cb.useInventoryItem(b.dataset.invUse); this.refreshLedger(); };
+    });
+    this.ledgerBodyEl.querySelectorAll('[data-inv-split]').forEach((b) => {
+      b.onclick = () => { inv.splitStack(b.dataset.invSplit); this.refreshLedger(); };
+    });
+    this.ledgerBodyEl.querySelectorAll('[data-inv-stash]').forEach((b) => {
+      b.onclick = () => { inv.moveToStash(b.dataset.invStash, 1); this.refreshLedger(); };
+    });
+    this.ledgerBodyEl.querySelectorAll('[data-inv-drop]').forEach((b) => {
+      b.onclick = () => { this.cb.dropInventoryItem(b.dataset.invDrop); this.refreshLedger(); };
+    });
+    this.ledgerBodyEl.querySelectorAll('[data-stash-take]').forEach((b) => {
+      b.onclick = () => { inv.takeFromStash(b.dataset.stashTake, 1); this.refreshLedger(); };
+    });
+  }
 
-    // Weapon Title
-    ctx.font = '700 12px Georgia, serif';
-    ctx.fillStyle = '#f5d287';
-    ctx.textAlign = 'left';
-    ctx.fillText(wep.name.toUpperCase(), x0 + 12, y0 + 17);
+  // ---- TAB 2: SURVIVALISM CRAFTING, CAMP CONSTRUCTION, MODPACKS & ARTIFACTS ----
+  _renderCrafting(snap) {
+    const inv = snap.inventory;
+    const dir = snap.director;
+    const matSummary = ['timber', 'iron_ore', 'silver_ore', 'coal', 'raw_meat', 'wild_berries', 'pelt']
+      .filter((id) => ITEM_DEFS[id])
+      .map((id) => `${ITEM_DEFS[id].name.split(' ')[0]}: <b>${inv.countAll(id)}</b>`).join(' · ');
 
-    // Equipped Weapon Mod tiny gold badge
-    if (mod && wep.ammoType) {
-      ctx.font = 'italic 10px Georgia, serif';
-      ctx.fillStyle = '#cfa76b';
-      ctx.fillText(mod.name, x0 + 12, y0 + 68);
-    } else {
-      ctx.font = 'italic 10px Georgia, serif';
-      ctx.fillStyle = '#a98e6a';
-      ctx.fillText(`Alt [RMB]: ${wep.altName}`, x0 + 12, y0 + 68);
+    this.ledgerBodyEl.innerHTML = `
+      <div class="ledger-summary-bar"><span>Materials (Satchel+Stash): ${matSummary}</span></div>
+      <div class="ledger-split-2">
+        <div class="ledger-col">
+          <h4>Survivalism Workbench & Campfire Crafting</h4>
+          ${CRAFTING_RECIPES.map((r) => {
+            const reqs = r.in || {};
+            const ok = Object.entries(reqs).every(([k, v]) => inv.countAll(k) >= v);
+            const costTxt = Object.entries(reqs).map(([k, v]) => `${v} ${ITEM_DEFS[k]?.name || k}`).join(', ');
+            return `
+              <div class="inv-row">
+                <div class="inv-main">
+                  <span class="inv-name">${r.name}</span>
+                  <span class="inv-meta">Needs: ${costTxt}</span>
+                  <div class="inv-desc">${r.desc}</div>
+                </div>
+                <button class="ww-btn-sm ${ok ? '' : 'disabled'}" data-craft="${r.id}" ${ok ? '' : 'disabled'}>Craft</button>
+              </div>`;
+          }).join('')}
+
+          <h4 style="margin-top:14px;">Frontier Camp Construction (Places into Live World)</h4>
+          ${BUILD_STRUCTURES.map((b) => {
+            const ok = Object.entries(b.cost).every(([k, v]) => inv.countAll(k) >= v);
+            const costTxt = Object.entries(b.cost).map(([k, v]) => `${v} ${ITEM_DEFS[k]?.name || k}`).join(', ');
+            return `
+              <div class="inv-row">
+                <div class="inv-main">
+                  <span class="inv-name">${b.name}</span>
+                  <span class="inv-meta">Cost: ${costTxt}</span>
+                  <div class="inv-desc">${b.desc}</div>
+                </div>
+                <button class="ww-btn-sm ${ok ? '' : 'disabled'}" data-build="${b.id}" ${ok ? '' : 'disabled'}>Build Here</button>
+              </div>`;
+          }).join('')}
+        </div>
+
+        <div class="ledger-col">
+          <h4>DOOM Infinite Weapon Modpacks (Active: ${dir.getEquippedMod().name})</h4>
+          ${WEAPON_MODS.map((m) => {
+            const owned = dir.unlockedMods.has(m.id);
+            const active = dir.equippedModId === m.id;
+            return `
+              <div class="inv-row ${active ? 'active-card' : ''}">
+                <div class="inv-main">
+                  <span class="inv-name">${m.name} ${active ? '[EQUIPPED]' : ''}</span>
+                  <div class="inv-desc">+ ${m.buff} | - ${m.tradeoff}</div>
+                </div>
+                <button class="ww-btn-sm" data-mod="${m.id}">${active ? 'Active' : owned ? 'Equip' : `Buy $${m.cost}`}</button>
+              </div>`;
+          }).join('')}
+
+          <h4 style="margin-top:14px;">Occult Tradeoff Artifacts (${dir.equippedArtifacts.length}/2 Active)</h4>
+          ${OCCULT_ARTIFACTS.map((a) => {
+            const unlocked = dir.unlockedArtifacts.has(a.id);
+            const equipped = dir.hasArtifact(a.id);
+            return `
+              <div class="inv-row ${equipped ? 'active-card' : ''}">
+                <div class="inv-main">
+                  <span class="inv-name">${a.name} (${a.rarity})</span>
+                  <div class="inv-desc">+ ${a.buff} | - ${a.tradeoff}</div>
+                </div>
+                <button class="ww-btn-sm" data-art="${a.id}" ${unlocked ? '' : 'disabled'}>${!unlocked ? 'Locked' : equipped ? 'Unequip' : 'Equip'}</button>
+              </div>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+
+    this.ledgerBodyEl.querySelectorAll('[data-craft]').forEach((b) => {
+      b.onclick = () => { this.cb.craftRecipe(b.dataset.craft); this.refreshLedger(); };
+    });
+    this.ledgerBodyEl.querySelectorAll('[data-build]').forEach((b) => {
+      b.onclick = () => { this.cb.buildStructure(b.dataset.build); this.closeLedger(); };
+    });
+    this.ledgerBodyEl.querySelectorAll('[data-mod]').forEach((b) => {
+      b.onclick = () => { this.cb.equipMod(b.dataset.mod); this.refreshLedger(); };
+    });
+    this.ledgerBodyEl.querySelectorAll('[data-art]').forEach((b) => {
+      b.onclick = () => { this.cb.toggleArtifact(b.dataset.art); this.refreshLedger(); };
+    });
+  }
+
+  // ---- TAB 3: UNIFIED FRONTIER ATLAS (16 REGIONS — NO TELEPORT SHORTCUTS!) ----
+  _renderWorldMap(snap) {
+    const discovered = snap.stateStore.discovered;
+    const wp = FRONTIER_LOCATIONS.find((l) => l.id === this.waypointId);
+    this.ledgerBodyEl.innerHTML = `
+      <div class="map-wrap">
+        <canvas id="world-map-canvas" width="540" height="440"></canvas>
+        <div class="map-sidebar">
+          <h4>Unified Weird West Regions (${discovered.size}/${FRONTIER_LOCATIONS.length} Discovered)</h4>
+          <p class="inv-note">Doom Free Roam travel: click any destination to set your <b>Compass Trail Waypoint</b>, then ride or walk there across the continuous frontier.</p>
+          <div class="map-loc-list">
+            ${FRONTIER_LOCATIONS.map((loc) => {
+              const dist = Math.round(Math.hypot(loc.x - snap.playerPos.x, loc.z - snap.playerPos.z));
+              const isWp = this.waypointId === loc.id;
+              return `
+                <button class="map-loc-btn ${isWp ? 'active' : ''}" data-wp="${loc.id}">
+                  <div class="map-loc-top"><span>${loc.name}</span><span class="src-tag">${loc.source}</span></div>
+                  <div class="map-loc-sub">${loc.kind} · ${dist}m ${discovered.has(loc.id) ? '· Discovered' : ''}</div>
+                </button>`;
+            }).join('')}
+          </div>
+          ${wp ? `<div class="wp-card"><b>Active Compass Trail:</b> ${wp.name}<br><span>${wp.desc}</span></div>` : ''}
+        </div>
+      </div>
+    `;
+
+    this.ledgerBodyEl.querySelectorAll('[data-wp]').forEach((b) => {
+      b.onclick = () => {
+        this.waypointId = b.dataset.wp;
+        const t = FRONTIER_LOCATIONS.find((l) => l.id === this.waypointId);
+        this.toast(`Compass trail set to ${t.name} — follow the golden marker!`);
+        this.refreshLedger();
+      };
+    });
+
+    const mc = document.getElementById('world-map-canvas');
+    if (!mc) return;
+    const g = mc.getContext('2d');
+    const W = mc.width, H = mc.height;
+    const toX = (wx) => ((wx + WORLD_HALF) / (WORLD_HALF * 2)) * (W - 40) + 20;
+    const toY = (wz) => ((wz + WORLD_HALF) / (WORLD_HALF * 2)) * (H - 40) + 20;
+
+    // Parchment background
+    g.fillStyle = '#d7be92';
+    g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#6c4924';
+    g.lineWidth = 4;
+    g.strokeRect(6, 6, W - 12, H - 12);
+
+    // River (Rio Lobo)
+    g.strokeStyle = '#4e7e8c';
+    g.lineWidth = 6;
+    g.beginPath();
+    RIVER_PATH.forEach(([x, z], i) => (i === 0 ? g.moveTo(toX(x), toY(z)) : g.lineTo(toX(x), toY(z))));
+    g.stroke();
+
+    // Dirt Stagecoach Roads
+    g.strokeStyle = '#8b643b';
+    g.lineWidth = 2.5;
+    for (const seg of ROAD_PATHS) {
+      g.beginPath();
+      seg.forEach(([x, z], i) => (i === 0 ? g.moveTo(toX(x), toY(z)) : g.lineTo(toX(x), toY(z))));
+      g.stroke();
     }
 
-    if (wep.ammoType) {
-      const cap = director.getEffectiveMagSize(wep);
-      const cur = director.magAmmo[wep.id] || 0;
-      const res = director.reserveAmmo[wep.ammoType] || 0;
+    // Iron Railroad Line
+    g.strokeStyle = '#3c322a';
+    g.setLineDash([6, 4]);
+    g.lineWidth = 2.5;
+    g.beginPath();
+    RAILROAD_PATH.forEach(([x, z], i) => (i === 0 ? g.moveTo(toX(x), toY(z)) : g.lineTo(toX(x), toY(z))));
+    g.stroke();
+    g.setLineDash([]);
 
-      // Visual Brass Cylinder / Shell Indicator!
-      const cylX = x0 + 38, cylY = y0 + 44, rad = 13;
-      ctx.beginPath();
-      ctx.arc(cylX, cylY, rad + 4, 0, Math.PI * 2);
-      ctx.fillStyle = '#241810';
-      ctx.fill();
-      ctx.strokeStyle = '#9c7138';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-      const dots = Math.min(8, cap);
-      for (let i = 0; i < dots; i++) {
-        const ang = -Math.PI * 0.5 + (i / dots) * Math.PI * 2;
-        const dx = cylX + Math.cos(ang) * (rad - 2.5);
-        const dy = cylY + Math.sin(ang) * (rad - 2.5);
-        ctx.beginPath();
-        ctx.arc(dx, dy, 3.2, 0, Math.PI * 2);
-        ctx.fillStyle = i < cur ? '#f0be52' : '#3a2b1e';
-        ctx.fill();
+    // Frontier Locations (all 16!)
+    for (const loc of FRONTIER_LOCATIONS) {
+      const lx = toX(loc.x), ly = toY(loc.z);
+      const isWp = loc.id === this.waypointId;
+      g.fillStyle = loc.source.startsWith('DBP30') ? '#b63322'
+        : loc.source.startsWith('Fistful') ? '#9e5c1b'
+        : loc.kind === 'town' ? '#2c6c3b' : '#6b2a7d';
+      g.beginPath();
+      g.arc(lx, ly, isWp ? 7 : 5, 0, Math.PI * 2);
+      g.fill();
+      if (isWp) {
+        g.strokeStyle = '#ffe169';
+        g.lineWidth = 2.5;
+        g.beginPath(); g.arc(lx, ly, 11, 0, Math.PI * 2); g.stroke();
+      }
+      g.fillStyle = '#241508';
+      g.font = 'bold 10px Georgia, serif';
+      g.fillText(loc.name.split(' (')[0], lx + 8, ly + 3);
+    }
+
+    // Player Marker + Facing Cone
+    const px = toX(snap.playerPos.x), py = toY(snap.playerPos.z);
+    g.fillStyle = '#141414';
+    g.beginPath(); g.arc(px, py, 6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffd659';
+    g.beginPath(); g.arc(px, py, 3.8, 0, Math.PI * 2); g.fill();
+  }
+
+  // ---- TAB 4: NEW VEGAS QUESTS & KENSHI FACTIONS / WORLD STATES ----
+  _renderQuestsFactions(snap) {
+    const rpg = snap.rpg;
+    const stats = snap.stateStore.stats;
+    const standingLabel = (r) => r >= 40 ? 'Idolized' : r >= 15 ? 'Accepted' : r <= -40 ? 'Vilified' : r <= -10 ? 'Hostile' : 'Neutral';
+    const fCol = { marshals: '#e0b050', miners: '#6fb4d8', syndicate: '#d9534f', cult: '#a855c9' };
+    this.ledgerBodyEl.innerHTML = `
+      <div class="ledger-split-2">
+        <div class="ledger-col">
+          <h4>Active Bounties & Frontier Quests (State: ${rpg.getTownStateLabel()})</h4>
+          ${rpg.quests.map((q) => `
+            <div class="inv-row ${q.status === 'completed' ? 'active-card' : ''}">
+              <div class="inv-main">
+                <span class="inv-name">${q.title} [${q.status.toUpperCase()}]</span>
+                <div class="inv-desc">${q.desc}</div>
+                <span class="inv-meta">Reward: ${q.reward}</span>
+              </div>
+              <button class="ww-btn-sm" data-track="${q.id}">Track</button>
+            </div>`).join('')}
+
+          <h4 style="margin-top:14px;">Kenshi Dynamic World States</h4>
+          <div class="inv-row"><div class="inv-main">
+            <span class="inv-name">Corbucci Stronghold (DBP30 MF05)</span>
+            <div class="inv-desc">${rpg.worldStates.corbucciCleared ? 'LIBERATED — Marshal patrols reclaim the frontier!' : 'OCCUPIED — Black Hand Burt holds Corbucci Stronghold.'}</div>
+          </div></div>
+          <div class="inv-row"><div class="inv-main">
+            <span class="inv-name">Survivalism & Frontier Progress</span>
+            <div class="inv-desc">Timber Felled: ${stats.treesFelled || 0} · Ore Mined: ${stats.oresMined || 0} · Game Hunted: ${rpg.worldStates.wildlifeHunted} · Foes Defeated: ${stats.foesDefeated}</div>
+          </div></div>
+        </div>
+
+        <div class="ledger-col">
+          <h4>Frontier Faction Reputation (Kenshi + New Vegas)</h4>
+          ${rpg.factions.map((f) => {
+            const pct = Math.max(0, Math.min(100, (f.rep + 100) / 2));
+            const col = fCol[f.id] || '#d8a33a';
+            return `
+              <div class="inv-row">
+                <div class="inv-main" style="width:100%">
+                  <div style="display:flex;justify-content:space-between;">
+                    <span class="inv-name" style="color:${col}">${f.name}</span>
+                    <b>${standingLabel(f.rep)} (${f.rep >= 0 ? '+' : ''}${f.rep})</b>
+                  </div>
+                  <div class="rep-bar"><div class="rep-fill" style="width:${pct}%;background:${col}"></div></div>
+                  <div class="inv-desc">${f.desc}</div>
+                </div>
+              </div>`;
+          }).join('')}
+
+          <h4 style="margin-top:14px;">Drifter Skills (New Vegas Checks · ${rpg.skillPoints} pts)</h4>
+          <div class="inv-row"><div class="inv-main">
+            <span class="inv-name">Guns: ${Math.round(rpg.skills.guns)} · Barter: ${Math.round(rpg.skills.barter)} · Survival: ${Math.round(rpg.skills.survival)} · Occult: ${Math.round(rpg.skills.occult)}</span>
+            <div class="inv-desc">Used in NPC dialogue skill checks across Dustwater Crossing, El Passo & Fort Rio Lobo!</div>
+          </div></div>
+        </div>
+      </div>
+    `;
+
+    const qTargets = { clear_mine: 'black_hollow_mine', rio_bridge: 'rio_lobo', hunt_burt: 'corbucci_fort', seal_tempio: 'tempio_diablo' };
+    this.ledgerBodyEl.querySelectorAll('[data-track]').forEach((b) => {
+      b.onclick = () => {
+        this.waypointId = qTargets[b.dataset.track] || 'corbucci_fort';
+        this.toast('Compass trail locked onto quest region!');
+        this.closeLedger();
+      };
+    });
+  }
+
+  // ---- TAB 5: FALLOUT: NEW VEGAS DIALOGUE & BARTER ----
+  _renderDialogue(snap) {
+    const { npcId, shopMode, replyText } = this.activeDialogue;
+    const rpg = snap.rpg;
+    const dir = snap.director;
+    const inv = snap.inventory;
+    const npc = NPC_DIALOGUES[npcId] || NPC_DIALOGUES.sheriff_vance;
+
+    if (shopMode) {
+      const mult = rpg.getPriceMultiplier ? rpg.getPriceMultiplier() : 1.0;
+      this.ledgerBodyEl.innerHTML = `
+        <div class="ledger-summary-bar">
+          <span>Your Gold: <b>$${dir.gold}</b></span>
+          <span>Barter Skill: <b>${Math.round(rpg.skills.barter)}</b></span>
+          <button class="ww-btn-sm" id="btn-back-talk">Back to Parley</button>
+        </div>
+        <div class="ledger-split-2">
+          <div class="ledger-col">
+            <h4>${npc.name} — Frontier Stock (Buy)</h4>
+            ${BARTER_STOCK.map((itemId) => {
+              const def = ITEM_DEFS[itemId];
+              if (!def) return '';
+              const qty = def.cat === 'ammo' ? 8 : 1;
+              const price = Math.max(2, Math.round(def.value * qty * mult));
+              return `<div class="inv-row">
+                <div class="inv-main"><span class="inv-name">${def.name} ×${qty}</span><div class="inv-desc">${def.desc}</div></div>
+                <button class="ww-btn-sm" data-buy="${itemId}" data-price="${price}" data-qty="${qty}">Buy $${price}</button>
+              </div>`;
+            }).join('')}
+          </div>
+          <div class="ledger-col">
+            <h4>Your Satchel (Sell)</h4>
+            ${inv.items.filter((s) => ITEM_DEFS[s.id] && ITEM_DEFS[s.id].cat !== 'weapons' && ITEM_DEFS[s.id].cat !== 'tools').map((s) => {
+              const def = ITEM_DEFS[s.id];
+              const sp = Math.max(2, Math.round(def.value * 0.65));
+              return `<div class="inv-row">
+                <div class="inv-main"><span class="inv-name">${def.name} ×${s.qty}</span></div>
+                <button class="ww-btn-sm" data-sell="${s.id}" data-price="${sp}">Sell 1 ($${sp})</button>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+      this.ledgerBodyEl.querySelector('#btn-back-talk').onclick = () => {
+        this.activeDialogue.shopMode = false; this.refreshLedger();
+      };
+      this.ledgerBodyEl.querySelectorAll('[data-buy]').forEach((b) => {
+        b.onclick = () => {
+          const price = Number(b.dataset.price), qty = Number(b.dataset.qty);
+          if (dir.gold < price) { this.toast('Not enough gold!'); return; }
+          dir.gold -= price; inv.add(b.dataset.buy, qty);
+          rpg.skills.barter = Math.min(100, rpg.skills.barter + 1);
+          this.toast(`Bought ${ITEM_DEFS[b.dataset.buy].name} ×${qty}!`);
+          this.refreshLedger();
+        };
+      });
+      this.ledgerBodyEl.querySelectorAll('[data-sell]').forEach((b) => {
+        b.onclick = () => {
+          const price = Number(b.dataset.price);
+          if (inv.remove(b.dataset.sell, 1)) { dir.gold += price; this.toast(`Sold for $${price}.`); this.refreshLedger(); }
+        };
+      });
+      return;
+    }
+
+    const bodyText = replyText || (typeof npc.greeting === 'function' ? npc.greeting(rpg) : npc.greeting);
+    const hasBarterOpt = (npc.options || []).some((o) => o.openBarter);
+    this.ledgerBodyEl.innerHTML = `
+      <div class="dlg-box">
+        <div class="dlg-header"><b>${npc.name}</b> — <span>${npc.role}</span></div>
+        <p class="dlg-text">"${bodyText}"</p>
+        <div class="dlg-choices">
+          ${(npc.options || []).map((opt, idx) => {
+            const sc = opt.skillCheck;
+            const tag = sc ? `[${sc.skill.toUpperCase()} ${Math.round(rpg.skills[sc.skill])}/${sc.req}] ` : '';
+            const cleanLbl = sc ? opt.label.replace(/^\[[^\]]+\]\s*/, '') : opt.label;
+            return `<button class="dlg-choice-btn" data-choice="${idx}">${tag}${cleanLbl}</button>`;
+          }).join('')}
+          ${hasBarterOpt ? '' : '<button class="dlg-choice-btn" id="btn-open-barter">[Barter] Let\'s trade frontier supplies &amp; ammunition.</button>'}
+          <button class="dlg-choice-btn" id="btn-close-dlg">Take care out there. [Leave]</button>
+        </div>
+      </div>
+    `;
+    this.ledgerBodyEl.querySelectorAll('[data-choice]').forEach((b) => {
+      b.onclick = () => {
+        const opt = npc.options[Number(b.dataset.choice)];
+        if (opt.openBarter) { this.activeDialogue.shopMode = true; this.refreshLedger(); return; }
+        const sc = opt.skillCheck;
+        const passed = !sc || (rpg.skills[sc.skill] >= sc.req);
+        if (typeof opt.effect === 'function') {
+          this.activeDialogue.replyText = opt.effect(rpg, inv, passed, dir);
+        }
+        this.refreshLedger();
+      };
+    });
+    const barterBtn = this.ledgerBodyEl.querySelector('#btn-open-barter');
+    if (barterBtn) barterBtn.onclick = () => { this.activeDialogue.shopMode = true; this.refreshLedger(); };
+    this.ledgerBodyEl.querySelector('#btn-close-dlg').onclick = () => this.closeLedger();
+  }
+
+  // ============================================================================
+  // LIVE FRAME HUD + REAL HIGH NOON DRIFTER MULTI-FRAME WEAPON RENDERER
+  // ============================================================================
+  renderFrame(dt, state) {
+    const ctx = this.ctx;
+    const W = this.canvas.width, H = this.canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    const { director, weapons, playerPos, yaw, timeStr, regionName, interactPrompt, harvestTarget, inDungeon, moveBob } = state;
+
+    // 1. High Noon Drifter Quickdraw Golden Sepia Vignette & Basilissa Overdrive Aura
+    if (weapons.quickdrawActive) {
+      const grad = ctx.createRadialGradient(W * 0.5, H * 0.5, H * 0.2, W * 0.5, H * 0.5, W * 0.7);
+      grad.addColorStop(0, 'rgba(255, 200, 80, 0.04)');
+      grad.addColorStop(1, 'rgba(130, 62, 12, 0.42)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (weapons.basilissaTimer > 0) {
+      ctx.strokeStyle = `rgba(255, 70, 40, ${0.45 + Math.sin(performance.now() * 0.015) * 0.2})`;
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, W - 10, H - 10);
+    }
+    if (director.damageFlash > 0) {
+      ctx.fillStyle = `rgba(185, 20, 15, ${director.damageFlash * 0.35})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // 2. REAL HIGH NOON DRIFTER + SURVIVALISM MULTI-FRAME FIRST-PERSON WEAPON
+    const draw = weapons.getDrawInfo();
+    if (draw && draw.img) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      const slideRoll = weapons.slideTimer > 0 ? -0.14 : 0;
+      const bobX = Math.sin(moveBob * 0.5) * 9;
+      const bobY = Math.abs(Math.cos(moveBob * 0.5)) * 8 + (weapons.drawProgress < 1 ? (1 - weapons.drawProgress) * 140 : 0);
+      const scale = H / 200; // Authentic Doom 320x200 vertical scaling!
+
+      if (slideRoll !== 0) {
+        ctx.translate(W * 0.5, H * 0.65);
+        ctx.rotate(slideRoll);
+        ctx.translate(-W * 0.5, -H * 0.65);
       }
 
-      // Large crisp Ammo Fraction
-      ctx.textAlign = 'right';
-      if (director.reloadTimer > 0) {
-        ctx.font = '700 13px Georgia, serif';
-        ctx.fillStyle = '#f09c42';
-        ctx.fillText('RELOADING...', x0 + pw - 12, y0 + 48);
+      if (draw.isStandard) {
+        // EXACT grAb Doom 320x200 offset placement + flush bottom anchoring (compensates for classic 32px Doom statusbar!)
+        const doomLeft = (W - 320 * scale) * 0.5;
+        const dx = doomLeft + (-draw.xoff) * scale + bobX;
+        const rawDy = (-draw.yoff) * scale;
+        const bottomGap = H - (rawDy + draw.h * scale);
+        const statusbarShift = bottomGap > 0 ? Math.min(bottomGap + 8, 38 * scale) : 0;
+        const dy = rawDy + statusbarShift + bobY + (weapons.recoilKick * 18);
+        ctx.drawImage(draw.img, dx, dy, draw.w * scale, draw.h * scale);
       } else {
-        ctx.font = '700 22px Georgia, serif';
-        ctx.fillStyle = cur === 0 ? '#d94834' : '#f7e5c3';
-        ctx.fillText(`${cur}`, x0 + pw - 52, y0 + 50);
-        ctx.font = '600 13px Georgia, serif';
-        ctx.fillStyle = '#a98e6a';
-        ctx.fillText(`/ ${res}`, x0 + pw - 12, y0 + 50);
+        // Hi-res / wide frames (Bow, Mask of Basilissa, Dark Staff, Axe, Pickaxe, 2x Reloads)
+        const targetH = Math.min(H * 0.62, draw.h * (H / 340));
+        const aspect = draw.w / Math.max(1, draw.h);
+        const targetW = targetH * aspect;
+        const dx = (W - targetW) * 0.5 + bobX;
+        const dy = H - targetH + 14 + bobY + (weapons.recoilKick * 22);
+        ctx.drawImage(draw.img, dx, dy, targetW, targetH);
       }
-    } else {
-      ctx.textAlign = 'right';
-      ctx.font = '600 12px Georgia, serif';
-      ctx.fillStyle = '#d9be92';
-      ctx.fillText('HARVEST & MELEE', x0 + pw - 12, y0 + 47);
+      ctx.restore();
     }
 
-    // Subtle menu shortcut hint line tucked cleanly below weapon plate
-    ctx.textAlign = 'right';
-    ctx.font = '600 9.5px system-ui, sans-serif';
-    ctx.fillStyle = 'rgba(218, 192, 148, 0.58)';
-    ctx.fillText('[M] Map · [I] Satchel · [J] Journal · [C] Stats · [ESC] Camp', w - 20, h - 4);
-    ctx.restore();
+    // 3. 2D Wood-Chip / Ore-Spark / Muzzle Particles
+    for (let i = this.particles2d.length - 1; i >= 0; i--) {
+      const p = this.particles2d[i];
+      p.life -= dt;
+      if (p.life <= 0) { this.particles2d.splice(i, 1); continue; }
+      p.vy += 480 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, p.size, p.size);
+    }
+
+    // 4. Clean Red Dead Reticle + Hitmarker + Quickdraw Lock Indicator
+    const cx = W * 0.5, cy = H * 0.5;
+    ctx.strokeStyle = weapons.quickdrawActive ? '#ffd659' : 'rgba(255, 240, 200, 0.85)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, weapons.quickdrawActive ? 14 : 3.5, 0, Math.PI * 2);
+    ctx.stroke();
+    if (director.hitMarker > 0) {
+      ctx.strokeStyle = '#ff4b36';
+      ctx.lineWidth = 2.2;
+      for (const [sx, sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]) {
+        ctx.beginPath(); ctx.moveTo(cx + sx * 6, cy + sy * 6); ctx.lineTo(cx + sx * 13, cy + sy * 13); ctx.stroke();
+      }
+    }
+
+    // 5. Survivalism Real Tree / Ore Vein Harvest Progress Bar
+    if (harvestTarget && harvestTarget.hp < harvestTarget.maxHp) {
+      const pct = Math.max(0, harvestTarget.hp / harvestTarget.maxHp);
+      const bw = 210, bh = 10, bx = cx - bw * 0.5, by = cy + 28;
+      ctx.fillStyle = 'rgba(18, 12, 8, 0.82)';
+      ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+      ctx.fillStyle = harvestTarget.kind === 'tree' ? '#c98838' : '#7ec2df';
+      ctx.fillRect(bx, by, bw * pct, bh);
+      ctx.fillStyle = '#f8e6c2';
+      ctx.font = 'bold 11px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${harvestTarget.label} — ${Math.round(pct * 100)}%`, cx, by - 6);
+    }
+
+    // 6. Top Compass Ribbon (Minimal Red Dead + Skyrim Frontier Compass)
+    this._drawCompass(ctx, W, yaw, playerPos);
+
+    // 7. Center Toast Banner
+    if (this.toastTimer > 0) {
+      this.toastTimer -= dt;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, this.toastTimer * 2);
+      ctx.font = 'bold 14px Georgia, serif';
+      const tw = ctx.measureText(this.toastText).width + 32;
+      ctx.fillStyle = 'rgba(20, 12, 7, 0.84)';
+      ctx.fillRect(cx - tw * 0.5, 64, tw, 30);
+      ctx.strokeStyle = '#c89242';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(cx - tw * 0.5, 64, tw, 30);
+      ctx.fillStyle = '#f6dfb0';
+      ctx.textAlign = 'center';
+      ctx.fillText(this.toastText, cx, 84);
+      ctx.restore();
+    }
+
+    // 8. Update DOM Minimal Western HUD Plates (fast text sync)
+    if (this.hudTopEl) {
+      const qdTxt = weapons.quickdrawActive ? ' · QUICKDRAW DEADEYE' : '';
+      const maskTxt = weapons.basilissaTimer > 0 ? ` · BASILISSA ${weapons.basilissaTimer.toFixed(0)}s` : '';
+      this.hudTopEl.textContent = `${regionName} · ${timeStr}${inDungeon ? ' [SUBTERRANEAN]' : ''}${qdTxt}${maskTxt}`;
+    }
+
+    if (this.hudVitalsEl) {
+      const pt = director.getPressureTier();
+      this.hudVitalsEl.innerHTML = `
+        <div class="v-row"><span>HP</span><div class="v-bar"><div style="width:${(director.hp/director.maxHp)*100}%;background:#c9382b"></div></div><b>${Math.round(director.hp)}</b></div>
+        <div class="v-row"><span>STM</span><div class="v-bar"><div style="width:${director.stamina}%;background:#d8a33a"></div></div><b>${Math.round(director.stamina)}</b></div>
+        <div class="v-row"><span>HGR</span><div class="v-bar"><div style="width:${director.hunger}%;background:#7aa84d"></div></div><b>${Math.round(director.hunger)}</b></div>
+        <div class="v-row"><span>OMN</span><div class="v-bar"><div style="width:${director.pressure}%;background:#9b45b8"></div></div><b>${pt.name}</b></div>
+        <div class="v-meta">Gold <b>$${director.gold}</b> · Lv <b>${director.level}</b> · ${weapons.hatActive ? 'Hat Deployed!' : '[G] Hat'}</div>
+      `;
+    }
+
+    if (this.hudWeaponEl) {
+      const def = weapons.getWeaponDef();
+      const ammoReserve = def.ammoItem ? state.inventory.count(def.ammoItem) : '∞';
+      let cylHtml = '';
+      if (def.key === 'revolver') {
+        const dots = weapons.cylinder.map((c, idx) => {
+          const cls = c === 'lead' ? 'c-lead' : c === 'silver' ? 'c-silver' : c === 'salt' ? 'c-salt' : c === 'spent' ? 'c-spent' : 'c-empty';
+          return `<span class="cyl-dot ${cls} ${idx === weapons.cylIndex ? 'cur' : ''}" title="${c}"></span>`;
+        }).join('');
+        const ammoInfo = AMMO_TYPES[weapons.selectedAmmoType];
+        cylHtml = `<div class="cyl-row">${dots} <span class="cyl-tag">${ammoInfo.label} [X] · ${weapons.revolverCocked ? 'COCKED' : 'HAMMER [F]'}</span></div>`;
+      }
+      this.hudWeaponEl.innerHTML = `
+        <div class="wp-title">${def.name} <span class="wp-src">${def.source}</span></div>
+        <div class="wp-ammo">${def.mag > 0 ? `${weapons.magAmmo[def.key] ?? 0} / ${ammoReserve}` : ammoReserve} <span class="wp-st">${weapons.state.toUpperCase()}</span></div>
+        ${cylHtml}
+        <div class="wp-hints">[R] Reload · [Q] Quickdraw · [C] Slide · [V] Spin · [B] Mask · [Tab] Ledger</div>
+      `;
+    }
+
+    if (this.hudHotbarEl) {
+      this.hudHotbarEl.innerHTML = UNIFIED_WEAPONS.map((w, idx) => {
+        const active = idx === weapons.currentSlot;
+        const lbl = idx < 9 ? `${idx + 1}` : idx === 9 ? '0' : idx === 10 ? '-' : '=';
+        return `<span class="hb-slot ${active ? 'active' : ''}"><b>${lbl}</b> ${w.name.split(' ')[0]}</span>`;
+      }).join('');
+    }
+
+    if (this.promptEl) {
+      if (interactPrompt && !this.isModalOpen()) {
+        this.promptEl.textContent = interactPrompt;
+        this.promptEl.classList.remove('hidden');
+      } else {
+        this.promptEl.classList.add('hidden');
+      }
+    }
   }
 
-  _drawCompass(ctx, w, yaw, worldPos, stateStore, director) {
-    const cw = 320, ch = 26;
-    const x0 = (w - cw) * 0.5, y0 = 12;
-
+  _drawCompass(ctx, W, yaw, playerPos) {
+    const cx = W * 0.5, y = 22, halfW = 175;
     ctx.save();
-    ctx.fillStyle = 'rgba(16, 10, 7, 0.68)';
-    ctx.strokeStyle = 'rgba(184, 134, 62, 0.55)';
-    ctx.lineWidth = 1.2;
-    this._roundRect(ctx, x0, y0, cw, ch, 4);
-    ctx.fill();
-    ctx.stroke();
+    ctx.fillStyle = 'rgba(18, 11, 6, 0.72)';
+    ctx.fillRect(cx - halfW, y - 10, halfW * 2, 22);
+    ctx.strokeStyle = 'rgba(210, 160, 82, 0.55)';
+    ctx.strokeRect(cx - halfW, y - 10, halfW * 2, 22);
 
-    ctx.save();
     ctx.beginPath();
-    ctx.rect(x0 + 6, y0, cw - 12, ch);
+    ctx.rect(cx - halfW + 4, y - 10, halfW * 2 - 8, 22);
     ctx.clip();
 
-    // Forward vector is (sin(yaw), -cos(yaw)), so yaw=0 is North (-Z), yaw=PI/2 is East (+X)
-    const headingDeg = ((yaw * 180 / Math.PI) % 360 + 360) % 360;
-    const pxPerDeg = cw / 150;
-    const cardinals = [
-      { deg: 0, lbl: 'N' }, { deg: 45, lbl: 'NE' }, { deg: 90, lbl: 'E' }, { deg: 135, lbl: 'SE' },
-      { deg: 180, lbl: 'S' }, { deg: 225, lbl: 'SW' }, { deg: 270, lbl: 'W' }, { deg: 315, lbl: 'NW' },
-    ];
+    const dirs = [['N', -Math.PI * 0.5], ['NE', -Math.PI * 0.25], ['E', 0], ['SE', Math.PI * 0.25], ['S', Math.PI * 0.5], ['SW', Math.PI * 0.75], ['W', Math.PI], ['NW', -Math.PI * 0.75]];
+    const forwardAng = yaw - Math.PI * 0.5;
+    const normAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+    ctx.font = 'bold 11px Georgia, serif';
     ctx.textAlign = 'center';
-    for (const c of cardinals) {
-      let diff = ((c.deg - headingDeg + 540) % 360) - 180;
-      const px = w * 0.5 + diff * pxPerDeg;
-      ctx.font = c.lbl.length === 1 ? '700 11px Georgia, serif' : '600 9.5px Georgia, serif';
-      ctx.fillStyle = c.lbl === 'N' ? '#f2ba59' : '#c7ae86';
-      ctx.fillText(c.lbl, px, y0 + 17);
-    }
-
-    // Subtle landmark ticks on compass (discovered or nearby <= 220m, plus hidden shrines if Brimstone Lantern active!)
-    const revealsHidden = director.hasArtifact('brimstone_lantern');
-    for (const loc of FRONTIER_LOCATIONS) {
-      const dist = Math.hypot(loc.x - worldPos.x, loc.z - worldPos.z);
-      if (dist > 240 && !stateStore.discoveredLocations.has(loc.id)) continue;
-      if (loc.hidden && !revealsHidden && !stateStore.discoveredLocations.has(loc.id) && dist > 75) continue;
-      const ang = Math.atan2(loc.x - worldPos.x, -(loc.z - worldPos.z));
-      const deg = ((ang * 180 / Math.PI) % 360 + 360) % 360;
-      const diff = ((deg - headingDeg + 540) % 360) - 180;
-      if (Math.abs(diff) > 74) continue;
-      const px = w * 0.5 + diff * pxPerDeg;
-      ctx.fillStyle = loc.safe ? '#ffd27d' : loc.dungeon ? '#72c8ff' : '#d66f42';
-      ctx.beginPath();
-      ctx.moveTo(px, y0 + 3);
-      ctx.lineTo(px + 3.5, y0 + 7);
-      ctx.lineTo(px, y0 + 11);
-      ctx.lineTo(px - 3.5, y0 + 7);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // Center brass notch
-    ctx.fillStyle = '#ffd27d';
-    ctx.beginPath();
-    ctx.moveTo(w * 0.5, y0 + ch);
-    ctx.lineTo(w * 0.5 - 4, y0 + ch + 5);
-    ctx.lineTo(w * 0.5 + 4, y0 + ch + 5);
-    ctx.closePath();
-    ctx.fill();
-
-    // Subtle Supernatural Pressure Omen Pill ONLY when pressure > 10
-    if (director.pressure > 10) {
-      const tier = director.getPressureTier();
-      ctx.font = '700 10px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = tier.tier >= 3 ? '#f05a4f' : '#cc8bf0';
-      ctx.fillText(`✦ ${tier.name.toUpperCase()} (${Math.round(director.pressure)}%) ✦`, w * 0.5, y0 + ch + 18);
-    }
-    ctx.restore();
-  }
-
-  _drawDungeonStrip(ctx, w, dungeon, director) {
-    const cw = 390, ch = 36;
-    const x0 = (w - cw) * 0.5, y0 = 12;
-    ctx.save();
-    ctx.fillStyle = 'rgba(18, 10, 12, 0.80)';
-    ctx.strokeStyle = 'rgba(176, 114, 212, 0.72)';
-    ctx.lineWidth = 1.3;
-    this._roundRect(ctx, x0, y0, cw, ch, 5);
-    ctx.fill();
-    ctx.stroke();
-    ctx.textAlign = 'center';
-    ctx.font = '700 12px Georgia, serif';
-    ctx.fillStyle = '#f2cf82';
-    ctx.fillText(dungeon.location.name.toUpperCase(), w * 0.5, y0 + 15);
-    ctx.font = 'italic 10px Georgia, serif';
-    ctx.fillStyle = '#c89be8';
-    const muts = dungeon.mutations.map((m) => m.name).join(' · ');
-    ctx.fillText(`Expedition: ${muts} · Pressure ${Math.round(director.pressure)}%`, w * 0.5, y0 + 29);
-    ctx.restore();
-  }
-
-  _drawContextPrompt(ctx, w, h, label) {
-    ctx.save();
-    ctx.font = '600 13px Georgia, serif';
-    const text = `[E]  ${label}`;
-    const tw = Math.max(210, ctx.measureText(text).width + 36);
-    const x0 = (w - tw) * 0.5, y0 = h - 104;
-    ctx.fillStyle = 'rgba(18, 11, 7, 0.84)';
-    ctx.strokeStyle = '#d49a42';
-    ctx.lineWidth = 1.4;
-    this._roundRect(ctx, x0, y0, tw, 32, 5);
-    ctx.fill();
-    ctx.stroke();
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#fae1ab';
-    ctx.fillText(text, w * 0.5, y0 + 21);
-    ctx.restore();
-  }
-
-  _drawRegionBanner(ctx, w, h) {
-    const t = this.banner.timer;
-    const alpha = t > 3.1 ? (3.6 - t) / 0.5 : t < 0.7 ? t / 0.7 : 1;
-    ctx.save();
-    ctx.globalAlpha = clamp(alpha, 0, 1);
-    const y = h * 0.19;
-    ctx.textAlign = 'center';
-    ctx.font = '700 26px Georgia, "Times New Roman", serif';
-    ctx.fillStyle = '#180c05';
-    ctx.fillText(this.banner.title.toUpperCase(), w * 0.5 + 2, y + 2);
-    ctx.fillStyle = '#f6d58b';
-    ctx.fillText(this.banner.title.toUpperCase(), w * 0.5, y);
-
-    // Ornamental brass frontier rule
-    ctx.strokeStyle = 'rgba(218, 162, 74, 0.85)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(w * 0.5 - 150, y + 10);
-    ctx.lineTo(w * 0.5 + 150, y + 10);
-    ctx.stroke();
-
-    if (this.banner.subtitle) {
-      ctx.font = 'italic 13px Georgia, serif';
-      ctx.fillStyle = '#e6cfa8';
-      ctx.fillText(this.banner.subtitle, w * 0.5, y + 28);
-    }
-    ctx.restore();
-  }
-
-  _drawToast(ctx, w, h) {
-    const a = clamp(this.toast.timer / 0.5, 0, 1);
-    ctx.save();
-    ctx.globalAlpha = a;
-    ctx.font = '600 12px Georgia, serif';
-    const tw = Math.min(w - 60, ctx.measureText(this.toast.text).width + 32);
-    const x0 = (w - tw) * 0.5, y0 = h - 142;
-    ctx.fillStyle = 'rgba(18, 12, 8, 0.82)';
-    ctx.strokeStyle = 'rgba(201, 138, 58, 0.65)';
-    ctx.lineWidth = 1;
-    this._roundRect(ctx, x0, y0, tw, 26, 4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#f3dcb0';
-    ctx.fillText(this.toast.text, w * 0.5, y0 + 17);
-    ctx.restore();
-  }
-
-  _drawWeaponViewmodel(ctx, w, h, director, moveBob) {
-    const wep = director.getActiveWeapon();
-    const kick = director.recoilKick;
-    const relDip = director.reloadTimer > 0 ? Math.sin(director.reloadTimer * 5) * 32 + 46 : 0;
-    const bx = Math.sin(moveBob * 0.5) * 8;
-    const by = Math.abs(Math.cos(moveBob * 0.5)) * 7 + relDip;
-    const cx = w * 0.65 + bx;
-    const cy = h + 8 + by - kick * 28;
-    const isSilver = director.equippedModId === 'silver_barrel';
-
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(-kick * 0.22);
-
-    // Warm golden muzzle flash burst
-    if (director.muzzleFlash > 0.1 && wep.ammoType) {
-      const r = 42 + director.muzzleFlash * 46;
-      const g = ctx.createRadialGradient(-34, -182, 5, -34, -182, r);
-      g.addColorStop(0, 'rgba(255, 254, 224, 0.98)');
-      g.addColorStop(0.42, 'rgba(255, 174, 48, 0.78)');
-      g.addColorStop(1, 'rgba(255, 84, 18, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(-34, -182, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    if (wep.id === 'revolver') {
-      // Sculpted Peacekeeper .45 Single-Action Army Revolver + leather-gloved gunslinger hand!
-      // Duster sleeve & leather glove gripping walnut butt
-      ctx.fillStyle = '#3b2517';
-      ctx.strokeStyle = '#140b06';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(26, 20); ctx.lineTo(106, 20); ctx.lineTo(74, -56); ctx.lineTo(14, -48); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      // Leather glove knuckles & thumb on hammer
-      ctx.fillStyle = '#5c3820';
-      ctx.beginPath();
-      ctx.roundRect(10, -68, 48, 46, 10);
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#472a16';
-      ctx.fillRect(14, -56, 38, 8);
-      ctx.fillRect(16, -42, 36, 8);
-      // Checkered walnut revolver grip peeking from palm
-      ctx.fillStyle = '#6c3a1d';
-      ctx.beginPath();
-      ctx.moveTo(14, -22); ctx.lineTo(42, -22); ctx.lineTo(30, -78); ctx.lineTo(4, -74); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      // Hammer spur & trigger guard
-      ctx.fillStyle = '#8b929c';
-      ctx.beginPath();
-      ctx.moveTo(16, -86); ctx.lineTo(34, -104); ctx.lineTo(38, -96); ctx.lineTo(22, -78); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      // Main blued-steel / silver-inlaid frame
-      const metalDark = isSilver ? '#8ea2b4' : '#3a4048';
-      const metalMid  = isSilver ? '#c6d8e6' : '#58606b';
-      const metalHi   = isSilver ? '#eef7ff' : '#8e98a6';
-      ctx.fillStyle = metalMid;
-      ctx.beginPath();
-      ctx.moveTo(-14, -76); ctx.lineTo(28, -76); ctx.lineTo(22, -112); ctx.lineTo(-18, -112); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      // Fluted brass/silver revolving cylinder
-      ctx.fillStyle = isSilver ? '#d8e4ee' : '#c6933d';
-      ctx.beginPath();
-      ctx.roundRect(-16, -122, 34, 38, 5);
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = isSilver ? '#8d9eae' : '#8a6222';
-      ctx.fillRect(-10, -118, 5, 30);
-      ctx.fillRect(0, -118, 5, 30);
-      ctx.fillRect(10, -118, 4, 30);
-      // Long tapered octagonal Peacekeeper barrel + ejector rod
-      ctx.fillStyle = metalDark;
-      ctx.beginPath();
-      ctx.moveTo(-14, -116); ctx.lineTo(-48, -196); ctx.lineTo(-24, -200); ctx.lineTo(14, -116); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      // Crisp top rib specular highlight
-      ctx.fillStyle = metalHi;
-      ctx.beginPath();
-      ctx.moveTo(-6, -116); ctx.lineTo(-39, -197); ctx.lineTo(-32, -198); ctx.lineTo(2, -116); ctx.closePath();
-      ctx.fill();
-      // Brass blade front sight
-      ctx.fillStyle = '#f6c859';
-      ctx.fillRect(-40, -206, 5, 11);
-      ctx.strokeRect(-40, -206, 5, 11);
-    } else if (wep.id === 'shotgun') {
-      // Coach Double-Barrel Shotgun with walnut forend, twin barrels & brass bead sight
-      ctx.fillStyle = '#5a3118';
-      ctx.strokeStyle = '#140b06';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(22, 24); ctx.lineTo(96, 24); ctx.lineTo(44, -84); ctx.lineTo(-4, -76); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      // Twin side-by-side barrels
-      ctx.fillStyle = isSilver ? '#b8cad8' : '#353b42';
-      ctx.beginPath();
-      ctx.moveTo(-10, -78); ctx.lineTo(-52, -192); ctx.lineTo(-26, -196); ctx.lineTo(14, -78); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = isSilver ? '#d0e0ec' : '#4a525c';
-      ctx.beginPath();
-      ctx.moveTo(12, -78); ctx.lineTo(-26, -196); ctx.lineTo(-1, -198); ctx.lineTo(34, -78); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      // Center rib + brass bead
-      ctx.fillStyle = '#c8973f';
-      ctx.fillRect(-29, -200, 6, 6);
-    } else if (wep.id === 'rifle') {
-      // Frontier Lever-Action Repeater with brass Henry receiver
-      ctx.fillStyle = '#60351a';
-      ctx.strokeStyle = '#140b06';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(26, 24); ctx.lineTo(94, 24); ctx.lineTo(36, -84); ctx.lineTo(-2, -76); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ce9a3e';
-      ctx.fillRect(-10, -118, 42, 46);
-      ctx.strokeRect(-10, -118, 42, 46);
-      ctx.fillStyle = isSilver ? '#c2d4e2' : '#3b414a';
-      ctx.beginPath();
-      ctx.moveTo(-4, -116); ctx.lineTo(-52, -214); ctx.lineTo(-32, -218); ctx.lineTo(16, -116); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-    } else {
-      // Frontier Woodsman Axe / Mining Pick with forged steel bevel
-      ctx.fillStyle = '#6c4220';
-      ctx.strokeStyle = '#180e08';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(20, 24); ctx.lineTo(44, 24); ctx.lineTo(-12, -168); ctx.lineTo(-30, -162); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#7e8894';
-      ctx.beginPath();
-      ctx.moveTo(-20, -160); ctx.lineTo(-80, -184); ctx.lineTo(-74, -116); ctx.lineTo(-12, -130); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#d8e2eb';
-      ctx.beginPath();
-      ctx.moveTo(-80, -184); ctx.lineTo(-74, -116); ctx.lineTo(-65, -120); ctx.lineTo(-70, -180); ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  _drawProfiler(ctx, t) {
-    ctx.save();
-    ctx.fillStyle = 'rgba(10, 8, 6, 0.84)';
-    ctx.strokeStyle = '#9c7138';
-    ctx.lineWidth = 1;
-    this._roundRect(ctx, 12, 12, 268, 148, 5);
-    ctx.fill();
-    ctx.stroke();
-    ctx.font = '11px monospace';
-    ctx.fillStyle = '#e7d1b0';
-    ctx.textAlign = 'left';
-    const lines = [
-      `FPS: ${t.fps.toFixed(1)} | Draws: ${t.drawCalls} | Sprites: ${t.drawnSprites}`,
-      `World: (${t.worldX.toFixed(1)}, ${t.worldZ.toFixed(1)}) Chunk (${t.chunkX},${t.chunkZ})`,
-      `Chunks: ${t.loadedChunks} loaded (${t.drawnChunks} vis / ${t.culledChunks} culled)`,
-      `Stream: +${t.totalLoads} loads / -${t.totalUnloads} unloads | Pool:${t.pooledBuffers}`,
-      `GPU Meshes: ${t.activeGpuMeshes} (disposed:${t.disposedMeshes})`,
-      `Seam Max Err: ${t.boundaryMaxError.toFixed(4)}m (${t.boundaryPairsChecked} edges)`,
-      `Foes: ${t.activeEnemies}/12 (AI:${t.aiTicked}) | Corpses: ${t.activeCorpses}/10`,
-      `Recenter Shifts: ${t.recenterCount} | Heap: ${t.jsHeapMB} MB`,
-    ];
-    lines.forEach((ln, i) => ctx.fillText(ln, 20, 30 + i * 16));
-    ctx.restore();
-  }
-
-  _roundRect(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-  }
-
-  // ---- DAGGERFALL-STYLE INTERACTIVE PARCHMENT WORLD MAP RENDERER ([M]) ----
-  _ensureMapBase() {
-    if (this.mapCacheCanvas) return this.mapCacheCanvas;
-    const sw = 330, sh = 200; // Full-bleed 16.5:10 aspect matching 660x400 map canvas!
-    const cv = document.createElement('canvas');
-    cv.width = sw; cv.height = sh;
-    const c = cv.getContext('2d');
-    const img = c.createImageData(sw, sh);
-    const spanX = 1280, spanZ = 780;
-    for (let py = 0; py < sh; py++) {
-      const wz = (py / sh - 0.5) * spanZ;
-      for (let px = 0; px < sw; px++) {
-        const wx = (px / sw - 0.5) * spanX;
-        const h = sampleWorldHeight(wx, wz);
-        const b = sampleBiome(wx, wz);
-        const idx = (py * sw + px) * 4;
-        if (h <= WATER_LEVEL) {
-          img.data[idx] = 56; img.data[idx + 1] = 104; img.data[idx + 2] = 122; img.data[idx + 3] = 255;
-        } else {
-          const elev = clamp((h - 2) / 26, 0, 1);
-          const contour = (Math.floor(h * 0.5) % 2 === 0) ? 0.96 : 1.04;
-          const r = (b.color[0] * 0.55 + 0.42) * (0.76 + elev * 0.32) * contour * 255;
-          const g = (b.color[1] * 0.52 + 0.36) * (0.76 + elev * 0.32) * contour * 255;
-          const bl = (b.color[2] * 0.45 + 0.25) * (0.76 + elev * 0.32) * contour * 255;
-          img.data[idx] = clamp(r, 0, 255);
-          img.data[idx + 1] = clamp(g, 0, 255);
-          img.data[idx + 2] = clamp(bl, 0, 255);
-          img.data[idx + 3] = 255;
-        }
+    for (const [label, ang] of dirs) {
+      const diff = normAng(ang - forwardAng);
+      const sx = cx + (diff / (Math.PI * 0.55)) * halfW;
+      if (Math.abs(sx - cx) <= halfW) {
+        ctx.fillStyle = label === 'N' ? '#ffcf6e' : '#dbc49a';
+        ctx.fillText(label, sx, y + 5);
       }
     }
-    c.putImageData(img, 0, 0);
-    this.mapCacheCanvas = cv;
-    return cv;
-  }
 
-  renderWorldMap(canvas, worldPos, yaw, stateStore, director) {
-    const ctx = canvas.getContext('2d');
-    const w = canvas.width, h = canvas.height;
-    const base = this._ensureMapBase();
-    const scale = (w / 1280) * this.mapView.zoom;
-    const toPx = (wx, wz) => [
-      w * 0.5 + (wx - this.mapView.cx) * scale,
-      h * 0.5 + (wz - this.mapView.cz) * scale,
-    ];
-
-    ctx.fillStyle = '#24180f';
-    ctx.fillRect(0, 0, w, h);
-
-    // Draw full-bleed antique parchment biome terrain raster
-    const [bx0, bz0] = toPx(-640, -390);
-    const [bx1, bz1] = toPx(640, 390);
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(base, bx0, bz0, bx1 - bx0, bz1 - bz0);
-
-    // Draw Rio Rojo River spine
-    ctx.strokeStyle = '#3b7d94';
-    ctx.lineWidth = Math.max(2, 5 * this.mapView.zoom);
-    ctx.beginPath();
-    RIVER_PATH.forEach(([x, z], i) => {
-      const [px, pz] = toPx(x, z);
-      if (i === 0) ctx.moveTo(px, pz); else ctx.lineTo(px, pz);
-    });
-    ctx.stroke();
-
-    // Draw Lakes
-    ctx.fillStyle = '#3b7d94';
-    for (const lk of LAKE_BASINS) {
-      const [px, pz] = toPx(lk.x, lk.z);
+    // Active Compass Trail Waypoint Diamond!
+    const wp = FRONTIER_LOCATIONS.find((l) => l.id === this.waypointId);
+    if (wp) {
+      const angTo = Math.atan2(wp.z - playerPos.z, wp.x - playerPos.x);
+      const diff = normAng(angTo - forwardAng);
+      const sx = cx + Math.max(-halfW + 10, Math.min(halfW - 10, (diff / (Math.PI * 0.55)) * halfW));
+      ctx.fillStyle = '#ffd54f';
       ctx.beginPath();
-      ctx.arc(px, pz, lk.radius * scale * 0.72, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(sx, y - 6); ctx.lineTo(sx + 5, y); ctx.lineTo(sx, y + 6); ctx.lineTo(sx - 5, y);
+      ctx.closePath(); ctx.fill();
     }
-
-    // Draw Frontier Dirt Road Network
-    ctx.strokeStyle = 'rgba(84, 52, 26, 0.85)';
-    ctx.lineWidth = Math.max(1.5, 2.2 * this.mapView.zoom);
-    ctx.setLineDash([4, 3]);
-    for (const road of ROAD_PATHS) {
-      ctx.beginPath();
-      road.forEach(([x, z], i) => {
-        const [px, pz] = toPx(x, z);
-        if (i === 0) ctx.moveTo(px, pz); else ctx.lineTo(px, pz);
-      });
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-
-    // Draw Continuous Iron Railroad Line
-    ctx.strokeStyle = '#1e1b18';
-    ctx.lineWidth = Math.max(2, 2.6 * this.mapView.zoom);
-    ctx.beginPath();
-    RAILROAD_PATH.forEach(([x, z], i) => {
-      const [px, pz] = toPx(x, z);
-      if (i === 0) ctx.moveTo(px, pz); else ctx.lineTo(px, pz);
-    });
-    ctx.stroke();
-
-    // Draw Named Settlements, Mines, Cemeteries & Hidden Shrines
-    const revealsHidden = director.hasArtifact('brimstone_lantern');
-    const hitTargets = [];
-    for (const loc of FRONTIER_LOCATIONS) {
-      const disc = stateStore.discoveredLocations.has(loc.id);
-      if (loc.hidden && !disc && !revealsHidden) continue;
-      const [px, pz] = toPx(loc.x, loc.z);
-      ctx.beginPath();
-      ctx.arc(px, pz, loc.safe ? 6.5 : 5, 0, Math.PI * 2);
-      ctx.fillStyle = loc.safe ? '#ffd27d' : loc.dungeon ? '#72c8ff' : '#d65c36';
-      ctx.fill();
-      ctx.strokeStyle = '#1a0e06';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-
-      ctx.font = disc ? '700 11px Georgia, serif' : 'italic 10px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#160c05';
-      ctx.fillText(loc.name, px + 1, pz - 9);
-      ctx.fillStyle = disc ? '#fff2d2' : '#d9c09b';
-      ctx.fillText(loc.name, px, pz - 10);
-      hitTargets.push({ loc, px, pz, disc });
-    }
-
-    // Draw Player Directional Arrow
-    const [plX, plZ] = toPx(worldPos.x, worldPos.z);
-    ctx.save();
-    ctx.translate(plX, plZ);
-    ctx.rotate(yaw);
-    ctx.fillStyle = '#ff3d2e';
-    ctx.strokeStyle = '#fff2d0';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(0, -9); ctx.lineTo(6, 7); ctx.lineTo(0, 3); ctx.lineTo(-6, 7); ctx.closePath();
-    ctx.fill(); ctx.stroke();
     ctx.restore();
-
-    // Antique parchment vignette + ornate Compass Rose & 100m Scale Bar
-    const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.28, w * 0.5, h * 0.5, w * 0.62);
-    vig.addColorStop(0, 'rgba(30, 16, 6, 0)');
-    vig.addColorStop(1, 'rgba(22, 12, 5, 0.44)');
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, w, h);
-
-    // Compass rose (bottom-right)
-    const rx = w - 42, ry = h - 42;
-    ctx.save();
-    ctx.translate(rx, ry);
-    ctx.strokeStyle = 'rgba(246, 214, 152, 0.85)';
-    ctx.fillStyle = 'rgba(24, 14, 7, 0.72)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#f2c86b';
-    ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(5, 0); ctx.lineTo(0, -4); ctx.lineTo(-5, 0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#b99358';
-    ctx.beginPath(); ctx.moveTo(0, 18); ctx.lineTo(4, 0); ctx.lineTo(-4, 0); ctx.closePath(); ctx.fill();
-    ctx.font = '700 10px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#fce5b3';
-    ctx.fillText('N', 0, -25);
-    ctx.restore();
-
-    // Scale bar (bottom-left)
-    const barPx = Math.max(24, Math.min(140, 100 * scale));
-    ctx.fillStyle = 'rgba(22, 12, 6, 0.72)';
-    ctx.fillRect(14, h - 30, barPx + 20, 20);
-    ctx.strokeStyle = '#f0c775';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(24, h - 18); ctx.lineTo(24 + barPx, h - 18);
-    ctx.moveTo(24, h - 22); ctx.lineTo(24, h - 14);
-    ctx.moveTo(24 + barPx, h - 22); ctx.lineTo(24 + barPx, h - 14);
-    ctx.stroke();
-    ctx.font = '600 9px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#f5dfb2';
-    ctx.fillText('100m', 24 + barPx * 0.5, h - 21);
-
-    return hitTargets;
   }
-}
-
-export function renderInventoryHtml(director, stateStore) {
-  const modsHtml = WEAPON_MODS.map((m) => {
-    const owned = director.unlockedMods.has(m.id);
-    const active = director.equippedModId === m.id;
-    const btnText = active ? 'Equipped' : owned ? 'Equip Mod' : `Buy ($${m.cost})`;
-    return `
-      <div class="ledger-card ${active ? 'active' : ''}">
-        <div class="lc-head"><strong>${m.name}</strong><span class="lc-tag">${owned ? 'Owned' : `$${m.cost}`}</span></div>
-        <div class="lc-buff">▲ ${m.buff}</div>
-        <div class="lc-trade">▼ ${m.tradeoff}</div>
-        <button class="ww-btn" data-action="mod" data-id="${m.id}">${btnText}</button>
-      </div>`;
-  }).join('');
-
-  const artHtml = OCCULT_ARTIFACTS.map((a) => {
-    const owned = director.unlockedArtifacts.has(a.id);
-    const active = director.hasArtifact(a.id);
-    const btnText = !owned ? 'Locked (Defeat Boss)' : active ? 'Unequip' : 'Equip Relic';
-    return `
-      <div class="ledger-card ${active ? 'active' : ''} ${!owned ? 'locked' : ''}">
-        <div class="lc-head"><strong>${a.name}</strong><span class="lc-tag rarity-${a.rarity.toLowerCase()}">${a.rarity}</span></div>
-        <div class="lc-buff">▲ ${a.buff}</div>
-        <div class="lc-trade">▼ ${a.tradeoff}</div>
-        <button class="ww-btn" ${!owned ? 'disabled' : ''} data-action="artifact" data-id="${a.id}">${btnText}</button>
-      </div>`;
-  }).join('');
-
-  return `
-    <div class="inv-grid">
-      <div class="inv-col">
-        <h3>Frontier Satchel &amp; Supplies</h3>
-        <div class="stat-list">
-          <div><span>Frontier Dollars</span><strong>$${director.gold}</strong></div>
-          <div><span>Timber Logs</span><strong>${director.materials.timber}</strong></div>
-          <div><span>Iron Ore</span><strong>${director.materials.iron}</strong></div>
-          <div><span>Silver Ore</span><strong>${director.materials.silver}</strong></div>
-          <div><span>Frontier Tonics</span><strong>${director.materials.tonics}</strong></div>
-          <div><span>.45 Lead / Shells / Rifle</span><strong>${director.reserveAmmo.lead} / ${director.reserveAmmo.shells} / ${director.reserveAmmo.rifle}</strong></div>
-        </div>
-        <div class="btn-stack">
-          <button class="ww-btn primary" data-action="tonic">Drink Frontier Tonic (+45 HP / +35 Stamina)</button>
-          <button class="ww-btn" data-action="craft_tonic">Craft Tonic (1 Timber + 1 Silver)</button>
-          <button class="ww-btn" data-action="craft_ammo">Cast .45 &amp; Shells (1 Iron -> +12 Lead, +4 Shells)</button>
-          <button class="ww-btn" data-action="place_camp">Build Persistent Campfire Here (2 Timber)</button>
-        </div>
-      </div>
-      <div class="inv-col">
-        <h3>Weapon Modpacks <small>(DOOM Infinite Layer)</small></h3>
-        ${modsHtml}
-      </div>
-      <div class="inv-col">
-        <h3>Occult Artifacts <small>(${director.equippedArtifacts.length}/2 Active)</small></h3>
-        ${artHtml}
-      </div>
-    </div>`;
 }

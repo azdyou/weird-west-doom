@@ -1,1007 +1,1270 @@
-// Main Game Loop & Orchestrator for THE WEIRD WEST — Daggerfall-Inspired Continuous Open World
-// Connects:
-//   - ChunkStreamer (floating-origin streaming, shared-edge heightmaps, GPU disposal & pooling)
-//   - WorldStateStore (persistent chunk delta store & versioned localStorage Save/Load)
-//   - DungeonGenerator (enterable modular RDB + DynaMap subterranean Mines & Crypts)
-//   - DoomInfiniteDirector (weapons, alt-fire, weapon mods, tradeoff artifacts, strict enemy/corpse budgets)
-//   - FrontierRenderer (hand-rolled WebGL2, procedural sky, weather, lighting, frustum culling)
-//   - WesternHud (handcrafted Red Dead Redemption-inspired retro Western HUD & dedicated menus)
-//   - Clean window.__weirdWestWorld API for live telemetry & automated Playwright acceptance tests!
+// ============================================================================
+// THE WEIRD WEST — ONE UNIFIED GAME CONTROLLER
+// Fuses:
+//   - Continuous Daggerfall-scale WebGL2 Open World (16 regions, physical travel)
+//   - High Noon Drifter (All 10 real multi-frame weapons + Whip deflect + Boomerang +
+//     Hat distraction + Quickdraw Deadeye + Combat Slide + Gun Spin + Mask of Basilissa)
+//   - Guns of Eschaton (8-chamber Lead/Silver/Salt cylinder, manual cocking & reload)
+//   - A Fistful of GZDoom & DBP30: The Magnificent Five (All 5 maps MF01..MF05,
+//     real Western architecture, props, TNT barrels, Saloon Piano, 20-class bestiary)
+//   - Survivalism (Real tree chopping -> falling trees -> stumps -> timber logs,
+//     ore mining, hunting, hunger, workbench crafting, camp construction)
+//   - Deus Ex + New Vegas Inventory, Blood West Shared Stash, Fallout: New Vegas
+//     dialogue/skill-checks/barter/quests, Kenshi factions & dynamic world states!
+// ============================================================================
 
-import { clamp } from './engine/math.js';
+import { clamp, lerp } from './engine/math.js';
+import { FrontierRenderer, WEATHER_MODES } from './engine/renderer.js';
 import { FrontierAudio } from './engine/audio.js';
-import { FrontierRenderer, WEATHER_MODES, evaluateDaylight } from './engine/renderer.js';
-import { FRONTIER_LOCATIONS, LOCATION_BY_ID, VIEW_RADIUS, CHUNK_SIZE, WATER_LEVEL } from './world/worldConfig.js';
-import { sampleBiome, sampleWorldHeight, getLocationAt, isInSafeTown, StreamingWorldState } from './world/worldGen.js';
+import {
+  BIOMES, CHUNK_SIZE, FRONTIER_LOCATIONS,
+  getLocationAt, getNearestLocation, getWorldRegionName,
+} from './world/worldConfig.js';
+import { sampleBiome, sampleWorldHeight } from './world/worldGen.js';
 import { WorldStateStore } from './world/worldStateStore.js';
 import { ChunkStreamer } from './world/chunkStreamer.js';
 import { DungeonExpedition } from './world/dungeonGenerator.js';
-import { DoomInfiniteDirector, WEAPONS } from './gameplay/doomInfiniteDirector.js';
-import { WesternHud, renderInventoryHtml } from './ui/westernHud.js';
+import { DoomInfiniteDirector } from './gameplay/doomInfiniteDirector.js';
+import { UnifiedInventory, ITEM_DEFS } from './gameplay/unifiedInventory.js';
+import { HndWeaponController, UNIFIED_WEAPONS } from './gameplay/hndWeapons.js';
+import { RpgWorldSimulation, CRAFTING_RECIPES, BUILD_STRUCTURES } from './gameplay/rpgSystems.js';
+import { WesternHud } from './ui/westernHud.js';
 
-export class WeirdWestOpenWorld {
+const SAVE_KEY = 'weird_west_unified_save_v1';
+
+class UnifiedWeirdWestGame {
   constructor() {
-    this.glCanvas = document.getElementById('gl-canvas');
-    this.hudCanvas = document.getElementById('hud-canvas');
-    this.menuOverlay = document.getElementById('menu-overlay');
-    this.menuBody = document.getElementById('menu-body');
-    this.menuTitle = document.getElementById('menu-title');
-
+    this.canvas = document.getElementById('gl-canvas');
+    this.renderer = new FrontierRenderer(this.canvas);
     this.audio = new FrontierAudio();
-    this.renderer = new FrontierRenderer(this.glCanvas);
+    this.minuteOfDay = 10.25 * 60; // Crisp sunlit 10:15 AM Frontier morning!
+    this.weatherIdx = 0;           // WEATHER_MODES[0] = Clear Frontier
     this.stateStore = new WorldStateStore();
-    this.streamer = new ChunkStreamer(this.renderer, this.stateStore, VIEW_RADIUS);
+    this.streamer = new ChunkStreamer(this.renderer, this.stateStore);
     this.director = new DoomInfiniteDirector();
-    this.hud = new WesternHud(this.hudCanvas);
+    this.inventory = new UnifiedInventory();
+    this.weapons = new HndWeaponController();
+    this.rpg = new RpgWorldSimulation();
 
-    // Player physical state in floating-origin scene coordinates + persistent native world coords
+    this.hud = new WesternHud({
+      getSnapshot: () => ({
+        playerPos: this.player.pos,
+        yaw: this.player.yaw,
+        director: this.director,
+        inventory: this.inventory,
+        rpg: this.rpg,
+        stateStore: this.stateStore,
+        weapons: this.weapons,
+      }),
+      useInventoryItem: (id) => this.useInventoryItem(id),
+      dropInventoryItem: (id) => this.dropInventoryItem(id),
+      craftRecipe: (id) => this.craftRecipe(id),
+      buildStructure: (id) => this.buildStructure(id),
+      equipMod: (id) => {
+        if (this.director.equipOrBuyMod(id)) {
+          this.audio.playReal('hnd_coin', 0.6);
+          this.hud.toast(`Equipped modpack: ${this.director.getEquippedMod().name}`);
+        } else {
+          this.hud.toast('Not enough gold for that modpack!');
+        }
+      },
+      toggleArtifact: (id) => {
+        if (this.director.toggleArtifact(id)) {
+          this.audio.playReal('hnd_pickup', 0.6);
+          this.hud.toast('Updated equipped Occult Artifacts.');
+        }
+      },
+      handleDialogueAction: (act, npcId) => this.handleDialogueAction(act, npcId),
+    });
+
+    // Player physical state — starts on the sunlit Dustwater Crossing main street facing the Saloon & Frontier!
+    const spawnX = 0, spawnZ = 34;
     this.player = {
-      sceneX: 0, sceneY: 7.5, sceneZ: 8,
-      worldX: 0, worldZ: 8,
-      vy: 0,
-      yaw: 0, pitch: -0.04,
-      eyeHeight: 1.72,
+      pos: { x: spawnX, y: sampleWorldHeight(spawnX, spawnZ), z: spawnZ },
+      vel: { x: 0, y: 0, z: 0 },
+      yaw: 0,      // Facing North (-Z) right down Main Street toward Saloon, Frontier Trail & Black Hollow!
+      pitch: -0.02,
       onGround: true,
+      crouching: false,
+      eyeHeight: 1.72,
       moveBob: 0,
-      velX: 0, velZ: 0,
+      stepTimer: 0,
     };
 
-    // World Clock & Weather (Daggerfall WorldTime / WeatherManager)
-    this.day = 1;
-    this.minuteOfDay = 10 * 60 + 15; // 10:15 AM crisp sunlit frontier morning
-    this.timeScale = 0.7; // Game minutes per real second
-    this.weatherIndex = 0;
-
-    // Dungeon / Mine interior state (preserves exact exterior return anchor!)
+    // Active world simulation objects
     this.inDungeon = false;
     this.dungeon = null;
-    this.dungeonMeshes = [];
-    this.exteriorReturn = null;
-    this.dungeonVisits = new Map();
+    this.savedExterior = null;
+    this.dungeonVisits = {};
 
-    // Input & UI state
+    this.worldDrops = [];       // Physical pickable 3D drops (timber_log, ore, gold, meat, whiskey)
+    this.fallingTrees = [];     // Active real Survivalism falling-tree tilt animations!
+    this.playerProjectiles = [];// Boomerang, Bow Arrows, Bouncing TNT Grenades, Hat, Dark Staff Flames!
+    this.fxBursts = [];         // Animated 3D explosion bursts (fx_expl_1..3)
+    this.activeHat = null;      // { wx, wy, wz, vx, vy, vz, landed, life }
+    this.harvestTarget = null;  // Currently aimed/damaged tree or ore node for HUD meter
+    this.nearestInteract = null;
+
     this.keys = new Set();
-    this.activeMenu = null; // null | 'map' | 'inventory' | 'journal' | 'character' | 'settings'
-    this.nearInteractable = null;
-    this.lastLocationId = 'dustwater';
-    this.lastBiomeKey = 'desert';
-
-    // Frame timing & telemetry
+    this.mouseDown = false;
+    this.pointerLocked = false;
+    this.running = false;       // False while on Unified Main Menu
+    this.lastTime = 0;
+    this.fpsEma = 60;
+    this.frameCount = 0;
+    this.autosaveTimer = 0;
     this.ready = false;
-    this.running = false;
-    this.frames = 0;
-    this.fps = 60;
-    this.timeSec = 0;
-    this.stepAccum = 0;
-    this.lastFrameTs = 0;
-    this.errors = [];
-    this.mapHitTargets = [];
-  }
-
-  async boot() {
-    const texLoaded = await this.renderer.loadAssets('/openworld/assets');
-    // Initialize streaming centered at Dustwater Crossing (0, 8) looking North down Main Street!
-    const sp = this.streamer.initAtWorld(0, 8);
-    this.player.sceneX = sp.sceneX;
-    this.player.sceneZ = sp.sceneZ;
-    this.player.worldX = 0;
-    this.player.worldZ = 8;
-    this.player.sceneY = sampleWorldHeight(0, 8);
-    this.streamer.flushQueue(49); // Build full starting 7x7 horizon cleanly on boot!
 
     this._bindInputs();
-    this.hud.showRegionBanner('Dustwater Crossing', 'Continuous Weird West Frontier · Safe Sanctuary');
-    this.ready = true;
-    this.running = true;
-    this.lastFrameTs = performance.now();
+    this._bindMenu();
+    this._exposeDiagnostics();
+  }
 
-    const loop = (ts) => {
-      if (!this.running) return;
-      const rawDt = (ts - this.lastFrameTs) / 1000;
-      this.lastFrameTs = ts;
-      const dt = Math.min(0.06, Math.max(0.001, rawDt));
-      this.fps = this.fps * 0.9 + (1 / Math.max(0.005, rawDt)) * 0.1;
-      try {
-        this.step(dt);
-        this.render();
-      } catch (err) {
-        this.errors.push(String(err));
-        console.error('[WeirdWestOpenWorld]', err);
-      }
-      requestAnimationFrame(loop);
+  async init() {
+    const statusEl = document.getElementById('menu-load-status');
+    const setStatus = (t) => { if (statusEl) statusEl.textContent = t; };
+    setStatus('Loading real Western textures, 143 animated sprites, HND weapon frames & frontier audio...');
+
+    await Promise.all([
+      this.renderer.loadAssets('/openworld/assets'),
+      this.weapons.load('/openworld/assets/hnd'),
+      this.audio.loadManifest('/openworld/assets/sfx'),
+    ]);
+
+    // Stream initial frontier chunks right behind the live main-menu vista!
+    this.streamer.initAtWorld(this.player.pos.x, this.player.pos.z);
+    for (let i = 0; i < 12; i++) {
+      const sp = this.streamer.streaming.worldToScene(this.player.pos.x, this.player.pos.z);
+      this.streamer.update(sp.x, sp.z, 0, 0, 4);
+    }
+    this.stateStore.discover('dustwater_crossing');
+    this.ready = true;
+
+    const hasSave = !!localStorage.getItem(SAVE_KEY);
+    const contBtn = document.getElementById('btn-continue-game');
+    if (contBtn) contBtn.classList.toggle('hidden', !hasSave);
+    setStatus('Frontier ready — 16 unified regions, 12 real HND/Survivalism weapons & 20 animated foe classes loaded.');
+
+    this.lastTime = performance.now();
+    requestAnimationFrame((t) => this._loop(t));
+  }
+
+  _bindMenu() {
+    const menuEl = document.getElementById('unified-main-menu');
+    const startGame = (loadSaved) => {
+      this.audio.unlock();
+      if (loadSaved) this.loadGame();
+      this.running = true;
+      if (menuEl) menuEl.classList.add('hidden');
+      document.getElementById('hud-root')?.classList.remove('hidden');
+      this.canvas.requestPointerLock?.();
+      this.hud.toast(loadSaved ? 'Welcome back to the Weird West!' : 'Welcome to Dustwater Crossing — explore, chop timber, hunt & gun down the Syndicate!');
     };
-    requestAnimationFrame(loop);
-    return { texLoaded };
+
+    document.getElementById('btn-new-game')?.addEventListener('click', () => startGame(false));
+    document.getElementById('btn-continue-game')?.addEventListener('click', () => startGame(true));
+    document.getElementById('btn-toggle-controls')?.addEventListener('click', () => {
+      document.getElementById('menu-controls-card')?.classList.toggle('hidden');
+    });
   }
 
   _bindInputs() {
     window.addEventListener('keydown', (e) => {
       const code = e.code;
-      if (code === 'F3') {
-        e.preventDefault();
-        this.hud.showProfiler = !this.hud.showProfiler;
-        return;
-      }
-      if (code === 'F5') { e.preventDefault(); this.quickSave(); return; }
-      if (code === 'F9') { e.preventDefault(); this.quickLoad(); return; }
-
+      if (code === 'Tab') { e.preventDefault(); if (this.running) this.hud.openTab('inventory'); return; }
+      if (!this.running) return;
       if (code === 'Escape') {
-        e.preventDefault();
-        if (this.activeMenu) this.closeMenu();
-        else this.openMenu('settings');
-        return;
+        if (this.hud.isModalOpen()) { this.hud.closeLedger(); return; }
       }
-      if (code === 'KeyM') { e.preventDefault(); this.toggleMenu('map'); return; }
-      if (code === 'KeyI' || code === 'Tab') { e.preventDefault(); this.toggleMenu('inventory'); return; }
-      if (code === 'KeyJ') { e.preventDefault(); this.toggleMenu('journal'); return; }
-      if (code === 'KeyC') { e.preventDefault(); this.toggleMenu('character'); return; }
-
-      if (this.activeMenu) return;
+      if (code === 'KeyI') { this.hud.openTab('inventory'); return; }
+      if (code === 'KeyM') { this.hud.openTab('map'); return; }
+      if (code === 'KeyJ') { this.hud.openTab('quests'); return; }
+      if (code === 'KeyK') { this.hud.openTab('crafting'); return; }
+      if (this.hud.isModalOpen()) return;
 
       this.keys.add(code);
-      if (code === 'Digit1') this.director.weaponIndex = 0;
-      if (code === 'Digit2') this.director.weaponIndex = 1;
-      if (code === 'Digit3') this.director.weaponIndex = 2;
-      if (code === 'Digit4') this.director.weaponIndex = 3;
-      if (code === 'KeyR') {
-        if (this.director.startReload()) {
-          this.audio.playClick();
-          this.hud.showToast('Reloading...');
-        }
-      }
-      if (code === 'KeyE') this.interact();
-      if (code === 'KeyH') {
-        if (this.director.useTonic()) {
-          this.audio.playChime('loot');
-          this.hud.showToast('Drank Frontier Tonic (+45 HP, +35 Stamina)');
-        }
-      }
-      if (code === 'KeyF') this.fireWeapon(false);
+
+      // Weapon Slots 1..9, 0, -, = (All 12 unified real HND + Survivalism weapons!)
+      const slotKeys = ['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal'];
+      const sIdx = slotKeys.indexOf(code);
+      if (sIdx >= 0) { this.weapons.selectSlot(sIdx, this.audio); return; }
+
+      if (code === 'KeyR') this.weapons.reload(this.inventory, this.audio, (m) => this.hud.toast(m));
+      if (code === 'KeyX') this.weapons.cycleAmmoType((m) => this.hud.toast(m));
+      if (code === 'KeyQ') this.weapons.toggleQuickdraw(this.audio, (m) => this.hud.toast(m));
+      if (code === 'KeyV') this.weapons.spinWeapon(this.audio);
+      if (code === 'KeyB') this.weapons.activateMaskOfBasilissa(this.audio, (m) => this.hud.toast(m));
+      if (code === 'KeyC') this._triggerSlideOrCrouch();
+      if (code === 'KeyG') this._handleHatThrow();
+      if (code === 'KeyF') this._handleHammerOrQuickLoot();
+      if (code === 'KeyE') this._handleInteract();
+      if (code === 'F5') { e.preventDefault(); this.saveGame(true); }
+      if (code === 'F9') { e.preventDefault(); this.loadGame(); }
+      if (code === 'KeyT') { this.minuteOfDay = (this.minuteOfDay + 120) % 1440; this.hud.toast(`Time advanced to ${this._formatClock()}`); }
+      if (code === 'KeyU') { this.weatherIdx = (this.weatherIdx + 1) % WEATHER_MODES.length; this.hud.toast(`Weather: ${WEATHER_MODES[this.weatherIdx].name}`); }
     });
 
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
+      if (e.code === 'ControlLeft') this.player.crouching = false;
     });
 
-    this.hudCanvas.addEventListener('mousedown', (e) => {
+    window.addEventListener('wheel', (e) => {
+      if (!this.running || this.hud.isModalOpen()) return;
+      const dir = e.deltaY > 0 ? 1 : -1;
+      const next = (this.weapons.currentSlot + dir + UNIFIED_WEAPONS.length) % UNIFIED_WEAPONS.length;
+      this.weapons.selectSlot(next, this.audio);
+    }, { passive: true });
+
+    this.canvas.addEventListener('mousedown', (e) => {
+      if (!this.running || this.hud.isModalOpen()) return;
       this.audio.unlock();
-      if (this.activeMenu) return;
-      if (document.pointerLockElement !== this.hudCanvas) {
-        this.hudCanvas.requestPointerLock?.();
-      }
-      if (e.button === 0) this.fireWeapon(false);
-      else if (e.button === 2) this.fireWeapon(true);
-    });
-
-    this.hudCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
-
-    document.addEventListener('mousemove', (e) => {
-      if (this.activeMenu) return;
-      if (document.pointerLockElement === this.hudCanvas) {
-        this.player.yaw += e.movementX * 0.0024;
-        this.player.pitch = clamp(this.player.pitch - e.movementY * 0.0022, -1.2, 1.2);
+      if (!this.pointerLocked) { this.canvas.requestPointerLock?.(); }
+      if (e.button === 0) {
+        this.mouseDown = true;
+        this._fireCurrentWeapon(false);
+      } else if (e.button === 2) {
+        this._fireCurrentWeapon(true); // Alt-fire: Whip Deflect / Fan Hammer / Charged Shot!
       }
     });
+    window.addEventListener('mouseup', (e) => { if (e.button === 0) this.mouseDown = false; });
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    // Tab buttons inside dedicated Frontier Menu overlay
-    document.querySelectorAll('.menu-tab').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.audio.playClick();
-        this.openMenu(btn.dataset.tab);
-      });
+    document.addEventListener('pointerlockchange', () => {
+      this.pointerLocked = (document.pointerLockElement === this.canvas);
     });
-    document.getElementById('menu-close')?.addEventListener('click', () => {
-      this.audio.playClick();
-      this.closeMenu();
+    window.addEventListener('mousemove', (e) => {
+      if (!this.pointerLocked || !this.running || this.hud.isModalOpen()) return;
+      this.player.yaw += e.movementX * 0.0022;
+      this.player.pitch = clamp(this.player.pitch - e.movementY * 0.0022, -1.25, 1.25);
     });
   }
 
-  toggleMenu(tab) {
-    if (this.activeMenu === tab) this.closeMenu();
-    else this.openMenu(tab);
+  _triggerSlideOrCrouch() {
+    const moving = this.keys.has('KeyW') || this.keys.has('KeyS') || this.keys.has('KeyA') || this.keys.has('KeyD');
+    if (moving && this.director.stamina >= 18) {
+      if (this.weapons.startSlide(this.audio)) {
+        this.director.stamina -= 18;
+        this.hud.toast('Gunslinger Combat Slide!');
+      }
+    } else {
+      this.player.crouching = !this.player.crouching;
+      this.hud.toast(this.player.crouching ? 'Blood West Stealth Crouch ON' : 'Standing');
+    }
   }
 
-  openMenu(tab) {
-    this.activeMenu = tab;
-    this.keys.clear();
-    if (document.pointerLockElement) document.exitPointerLock?.();
-    this.menuOverlay.hidden = false;
-    document.querySelectorAll('.menu-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-    this._renderActiveMenu();
-  }
-
-  closeMenu() {
-    this.activeMenu = null;
-    this.menuOverlay.hidden = true;
-  }
-
-  _renderActiveMenu() {
-    const tab = this.activeMenu;
-    if (!tab) return;
-    const titles = {
-      map: 'FRONTIER ATLAS — WORLD MAP & FAST TRAVEL',
-      inventory: 'GUNSLINGER SATCHEL — WEAPON MODS & OCCULT ARTIFACTS',
-      journal: 'FRONTIER JOURNAL — DISCOVERIES & EXPEDITION LEDGER',
-      character: 'CHARACTER SHEET — STATS & SUPERNATURAL PRESSURE',
-      settings: 'FRONTIER CAMP — SAVES, WEATHER & ENGINE SETTINGS',
+  _handleHatThrow() {
+    if (this.activeHat) {
+      // Recall hat!
+      this.activeHat = null;
+      this.weapons.hatActive = false;
+      this.audio.playReal('hnd_pickup', 0.6);
+      this.hud.toast("Retrieved Corzo's Hat.");
+      return;
+    }
+    const dir = this._getAimDir();
+    this.activeHat = {
+      wx: this.player.pos.x + dir.x * 1.2,
+      wy: this.player.pos.y + 1.5,
+      wz: this.player.pos.z + dir.z * 1.2,
+      vx: dir.x * 20, vy: dir.y * 12 + 3.2, vz: dir.z * 20,
+      landed: false, life: 18,
     };
-    this.menuTitle.textContent = titles[tab] || 'FRONTIER MENU';
+    this.weapons.hatActive = true;
+    this.audio.playReal('hnd_hat_throw', 0.72);
+    this.hud.toast('Threw Hat — nearby outlaws turn to investigate!');
+  }
 
-    if (tab === 'map') {
-      this.hud.mapView.cx = clamp(this.player.worldX * 0.35, -240, 240);
-      this.hud.mapView.cz = clamp(this.player.worldZ * 0.35, -240, 240);
-      this.menuBody.innerHTML = `
-        <div class="map-wrap">
-          <canvas id="world-map-canvas" width="660" height="400"></canvas>
-          <div class="map-side">
-            <h3>Frontier Legend</h3>
-            <p><span class="dot gold"></span> Safe Frontier Towns (Click to Fast Travel)</p>
-            <p><span class="dot blue"></span> Enterable Mines &amp; Crypts</p>
-            <p><span class="dot red"></span> Outlaw Camps &amp; Ruins</p>
-            <div class="map-controls">
-              <button class="ww-btn" id="map-zoom-in">Zoom +</button>
-              <button class="ww-btn" id="map-zoom-out">Zoom −</button>
-              <button class="ww-btn" id="map-center">Center Player</button>
-            </div>
-            <h3>Discovered Fast Travel</h3>
-            <div class="ft-list" id="ft-list"></div>
-          </div>
-        </div>`;
-      const mc = document.getElementById('world-map-canvas');
-      const redraw = () => {
-        this.mapHitTargets = this.hud.renderWorldMap(
-          mc, { x: this.player.worldX, z: this.player.worldZ }, this.player.yaw, this.stateStore, this.director
-        );
-      };
-      redraw();
-      document.getElementById('map-zoom-in').onclick = () => { this.hud.mapView.zoom = clamp(this.hud.mapView.zoom * 1.3, 0.7, 3.2); redraw(); };
-      document.getElementById('map-zoom-out').onclick = () => { this.hud.mapView.zoom = clamp(this.hud.mapView.zoom / 1.3, 0.7, 3.2); redraw(); };
-      document.getElementById('map-center').onclick = () => { this.hud.mapView.cx = this.player.worldX; this.hud.mapView.cz = this.player.worldZ; redraw(); };
-      mc.onclick = (ev) => {
-        const rect = mc.getBoundingClientRect();
-        const mx = (ev.clientX - rect.left) * (mc.width / rect.width);
-        const my = (ev.clientY - rect.top) * (mc.height / rect.height);
-        for (const t of this.mapHitTargets) {
-          if (Math.hypot(mx - t.px, my - t.pz) < 16 && t.disc) {
-            this.fastTravelTo(t.loc.id);
-            return;
-          }
-        }
-      };
-      const ftList = document.getElementById('ft-list');
-      for (const loc of FRONTIER_LOCATIONS) {
-        if (!this.stateStore.discoveredLocations.has(loc.id)) continue;
-        const btn = document.createElement('button');
-        btn.className = 'ww-btn';
-        btn.textContent = `${loc.safe ? '★ ' : '◈ '}${loc.name}`;
-        btn.onclick = () => this.fastTravelTo(loc.id);
-        ftList.appendChild(btn);
+  _handleHammerOrQuickLoot() {
+    // 1. Check nearby world drops first (Quick-Loot [F]!)
+    let picked = 0;
+    for (let i = this.worldDrops.length - 1; i >= 0; i--) {
+      const d = this.worldDrops[i];
+      if (Math.hypot(d.wx - this.player.pos.x, d.wz - this.player.pos.z) <= 5.5) {
+        this.inventory.add(d.itemId, d.qty);
+        this.worldDrops.splice(i, 1);
+        picked++;
       }
-    } else if (tab === 'inventory') {
-      this.menuBody.innerHTML = renderInventoryHtml(this.director, this.stateStore);
-      this.menuBody.querySelectorAll('button[data-action]').forEach((btn) => {
-        btn.onclick = () => {
-          const act = btn.dataset.action;
-          const id = btn.dataset.id;
-          if (act === 'mod') {
-            const res = this.director.buyOrEquipMod(id);
-            this.hud.showToast(res.msg);
-          } else if (act === 'artifact') {
-            this.director.toggleArtifact(id);
-            this.hud.showToast('Updated active Occult Artifacts.');
-          } else if (act === 'tonic') {
-            this.hud.showToast(this.director.useTonic() ? 'Drank Frontier Tonic!' : 'No tonics or HP already full.');
-          } else if (act === 'craft_tonic') {
-            if (this.director.materials.timber >= 1 && this.director.materials.silver >= 1) {
-              this.director.materials.timber--; this.director.materials.silver--;
-              this.director.materials.tonics++;
-              this.hud.showToast('Brewed +1 Frontier Tonic!');
-            } else this.hud.showToast('Need 1 Timber + 1 Silver.');
-          } else if (act === 'craft_ammo') {
-            if (this.director.materials.iron >= 1) {
-              this.director.materials.iron--;
-              this.director.reserveAmmo.lead += 12;
-              this.director.reserveAmmo.shells += 4;
-              this.hud.showToast('Cast +12 .45 Lead & +4 Shotgun Shells!');
-            } else this.hud.showToast('Need 1 Iron Ore.');
-          } else if (act === 'place_camp') {
-            this.placePersistentCampfire();
-          }
-          this.audio.playClick();
-          this._renderActiveMenu();
-        };
-      });
-    } else if (tab === 'journal') {
-      const discCount = this.stateStore.discoveredLocations.size;
-      const locItems = FRONTIER_LOCATIONS.map((l) => {
-        const d = this.stateStore.discoveredLocations.has(l.id);
-        const clr = this.stateStore.clearedDungeons.has(l.id);
-        return `<div class="j-loc ${d ? 'done' : ''}">
-          <strong>${d ? l.name : (l.hidden ? '??? (Hidden Shrine)' : l.name)}</strong>
-          <span>${clr ? 'Cleared' : d ? 'Discovered' : 'Unexplored'} · ${l.type.replace('_', ' ')}</span>
-        </div>`;
-      }).join('');
-      const entries = this.stateStore.journalEntries.map((e) => `
-        <div class="j-entry"><strong>Day ${e.day} — ${e.title}</strong><p>${e.text}</p></div>
-      `).join('');
-      this.menuBody.innerHTML = `
-        <div class="two-col">
-          <div><h3>Frontier Log</h3>${entries}</div>
-          <div><h3>Landmarks (${discCount} / ${FRONTIER_LOCATIONS.length})</h3><div class="j-locs">${locItems}</div></div>
-        </div>`;
-    } else if (tab === 'character') {
-      const tier = this.director.getPressureTier();
-      const mod = this.director.getEquippedMod();
-      const arts = this.director.getArtifactObjects();
-      this.menuBody.innerHTML = `
-        <div class="two-col">
-          <div class="stat-list">
-            <h3>Gunslinger Profile</h3>
-            <div><span>Level / XP</span><strong>Lv.${this.director.level} (${this.director.xp} / ${this.director.level * 120})</strong></div>
-            <div><span>Health</span><strong>${Math.ceil(this.director.hp)} / ${this.director.getMaxHp()}</strong></div>
-            <div><span>Movement Speed</span><strong>${Math.round(this.director.getMoveSpeedMult() * 100)}%</strong></div>
-            <div><span>Stamina Regen</span><strong>${Math.round(this.director.getStaminaRegenMult() * 100)}%</strong></div>
-            <div><span>Loot &amp; Gold Multiplier</span><strong>${this.director.getGoldMult().toFixed(2)}×</strong></div>
-            <div><span>Supernatural Pressure</span><strong>${Math.round(this.director.pressure)}% (${tier.name})</strong></div>
-            <div><span>Equipped Weapon Mod</span><strong>${mod ? mod.name : 'None'}</strong></div>
-          </div>
-          <div class="stat-list">
-            <h3>Frontier Ledger</h3>
-            <div><span>Distance Traversed</span><strong>${Math.round(this.stateStore.stats.distanceWalked)} m</strong></div>
-            <div><span>Chunks Explored</span><strong>${this.stateStore.stats.chunksVisited.size}</strong></div>
-            <div><span>Trees Chopped / Ore Mined</span><strong>${this.stateStore.stats.treesChopped} / ${this.stateStore.stats.oreMined}</strong></div>
-            <div><span>Hostiles Defeated</span><strong>${this.stateStore.stats.foesDefeated}</strong></div>
-            <div><span>Expeditions Cleared</span><strong>${this.stateStore.stats.expeditionsCleared}</strong></div>
-            <div><span>Persisted World Mutations</span><strong>${this.stateStore.getPersistedMutationCount()}</strong></div>
-            <div><span>Active Artifacts</span><strong>${arts.length ? arts.map((a) => a.name).join(', ') : 'None'}</strong></div>
-          </div>
-        </div>`;
-    } else if (tab === 'settings') {
-      const slots = this.stateStore.listSlots();
-      const weatherBtns = WEATHER_MODES.map((m, idx) =>
-        `<button class="ww-btn ${idx === this.weatherIndex ? 'primary' : ''}" data-weather="${idx}">${m.name}</button>`
-      ).join('');
-      const slotsHtml = slots.length
-        ? slots.map((s) => `<div class="save-row"><span>${s.slot} · Day ${s.day} · ${s.location}</span><button class="ww-btn" data-load-slot="${s.slot}">Load</button></div>`).join('')
-        : '<p class="muted">No saved frontier journeys yet. Press [F5] or click Save Below.</p>';
-      this.menuBody.innerHTML = `
-        <div class="two-col">
-          <div>
-            <h3>Frontier Saves (Browser Storage)</h3>
-            <div class="btn-row">
-              <button class="ww-btn primary" id="btn-qsave">Quick Save [F5]</button>
-              <button class="ww-btn" id="btn-qload">Quick Load [F9]</button>
-              <button class="ww-btn" id="btn-prof">Toggle Profiler [F3]</button>
-            </div>
-            <div class="save-list">${slotsHtml}</div>
-            <h3>Switch Engine Mode</h3>
-            <div class="btn-row">
-              <a class="ww-btn" href="/">Frontier Launcher (GZDoom WASM)</a>
-              <a class="ww-btn" href="/classic.html">Classic E1M1 (Chocolate Doom)</a>
-            </div>
-          </div>
-          <div>
-            <h3>Time of Day &amp; Weather</h3>
-            <div class="btn-row">
-              <button class="ww-btn" data-hour="7">Dawn (7:00)</button>
-              <button class="ww-btn" data-hour="12">High Noon</button>
-              <button class="ww-btn" data-hour="18">Crimson Dusk</button>
-              <button class="ww-btn" data-hour="23">Starry Night</button>
-            </div>
-            <div class="btn-row" style="margin-top:8px;">${weatherBtns}</div>
-            <h3>Audio &amp; Controls</h3>
-            <div class="btn-row">
-              <button class="ww-btn" id="btn-mute-ow">Audio: ${this.audio.muted ? 'MUTED' : 'ON'}</button>
-            </div>
-            <p class="muted" style="margin-top:10px;">WASD Move · Shift Sprint · Space Jump · Mouse Look · LMB Fire · RMB Alt-Fire · 1–4 Weapons · R Reload · E Interact · H Tonic · M Map · I Satchel · J Journal · C Stats</p>
-          </div>
-        </div>`;
-
-      document.getElementById('btn-qsave').onclick = () => { this.quickSave(); this._renderActiveMenu(); };
-      document.getElementById('btn-qload').onclick = () => { this.quickLoad(); this.closeMenu(); };
-      document.getElementById('btn-prof').onclick = () => { this.hud.showProfiler = !this.hud.showProfiler; };
-      document.getElementById('btn-mute-ow').onclick = () => { this.audio.setMuted(!this.audio.muted); this._renderActiveMenu(); };
-      this.menuBody.querySelectorAll('[data-hour]').forEach((b) => {
-        b.onclick = () => { this.minuteOfDay = Number(b.dataset.hour) * 60; this.hud.showToast(`Time set to ${b.textContent}`); };
-      });
-      this.menuBody.querySelectorAll('[data-weather]').forEach((b) => {
-        b.onclick = () => { this.weatherIndex = Number(b.dataset.weather); this.audio.setWeatherIntensity(WEATHER_MODES[this.weatherIndex].wind); this._renderActiveMenu(); };
-      });
-      this.menuBody.querySelectorAll('[data-load-slot]').forEach((b) => {
-        b.onclick = () => { this.loadSlot(b.dataset.loadSlot); this.closeMenu(); };
-      });
+    }
+    if (picked > 0) {
+      this.audio.playReal('hnd_pickup', 0.68);
+      this.hud.toast(`Quick-looted ${picked} frontier item${picked > 1 ? 's' : ''}!`);
+      return;
+    }
+    // 2. Otherwise cock the Guns of Eschaton Thunderhawk Revolver hammer!
+    if (this.weapons.getWeaponDef().key === 'revolver') {
+      this.weapons.cockHammer(this.audio);
+      this.hud.toast('Thunderhawk Hammer Cocked!');
     }
   }
 
-  // ---- CORE SIMULATION STEP ----
-  step(dt) {
-    this.frames++;
-    this.timeSec += dt;
-    this.hud.tick(dt);
-    if (this.activeMenu) return;
-
-    // World Clock advancement
-    this.minuteOfDay += dt * this.timeScale;
-    if (this.minuteOfDay >= 1440) {
-      this.minuteOfDay -= 1440;
-      this.day++;
-    }
-    const dayInfo = evaluateDaylight(this.minuteOfDay);
-
-    // Keyboard turning fallback (ArrowLeft / ArrowRight / Q / E-free turning)
-    if (this.keys.has('ArrowLeft')) this.player.yaw -= 1.85 * dt;
-    if (this.keys.has('ArrowRight')) this.player.yaw += 1.85 * dt;
-    if (this.keys.has('ArrowUp')) this.player.pitch = clamp(this.player.pitch + 1.1 * dt, -1.1, 1.1);
-    if (this.keys.has('ArrowDown')) this.player.pitch = clamp(this.player.pitch - 1.1 * dt, -1.1, 1.1);
-
-    // Movement vector in XZ
-    let fwd = 0, str = 0;
-    if (this.keys.has('KeyW')) fwd += 1;
-    if (this.keys.has('KeyS')) fwd -= 1;
-    if (this.keys.has('KeyD')) str += 1;
-    if (this.keys.has('KeyA')) str -= 1;
-
-    const moving = fwd !== 0 || str !== 0;
-    const sprinting = moving && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) && this.director.stamina > 5;
-    const baseSpeed = (sprinting ? 14.5 : 8.6) * this.director.getMoveSpeedMult();
-
-    let dx = 0, dz = 0;
-    if (moving) {
-      const len = Math.hypot(fwd, str);
-      fwd /= len; str /= len;
-      const sy = Math.sin(this.player.yaw), cy = Math.cos(this.player.yaw);
-      dx = (sy * fwd + cy * str) * baseSpeed * dt;
-      dz = (-cy * fwd + sy * str) * baseSpeed * dt;
-      this.player.velX = dx / dt;
-      this.player.velZ = dz / dt;
-      this.player.moveBob += dt * (sprinting ? 13 : 9);
-      this.stepAccum += Math.hypot(dx, dz);
-      if (this.stepAccum > 2.6) {
-        this.stepAccum = 0;
-        const surf = this.inDungeon ? 'stone' : (this.player.sceneY < WATER_LEVEL + 0.3 ? 'water' : 'dirt');
-        this.audio.playStep(surf);
-      }
-    } else {
-      this.player.velX *= 0.8;
-      this.player.velZ *= 0.8;
-    }
-
-    // Apply collision resolution against nearby building/dungeon AABBs
-    const colliders = this.inDungeon
-      ? this.dungeon.colliders
-      : this.streamer.getNearbyColliders(this.player.worldX, this.player.worldZ);
-    const pad = 0.55;
-    const curWx = this.inDungeon ? this.player.sceneX : this.player.worldX;
-    const curWz = this.inDungeon ? this.player.sceneZ : this.player.worldZ;
-
-    let tryX = curWx + dx;
-    let tryZ = curWz + dz;
-    for (const c of colliders) {
-      if (tryX > c.minX - pad && tryX < c.maxX + pad && curWz > c.minZ - pad && curWz < c.maxZ + pad) tryX = curWx;
-      if (tryX > c.minX - pad && tryX < c.maxX + pad && tryZ > c.minZ - pad && tryZ < c.maxZ + pad) tryZ = curWz;
-    }
-    const movedX = tryX - curWx;
-    const movedZ = tryZ - curWz;
-    this.player.sceneX += movedX;
-    this.player.sceneZ += movedZ;
-    this.stateStore.stats.distanceWalked += Math.hypot(movedX, movedZ);
-
-    // Jump & Gravity
-    if (this.keys.has('Space') && this.player.onGround) {
-      this.player.vy = 6.8;
-      this.player.onGround = false;
-    }
-    this.player.vy -= 18.0 * dt;
-    this.player.sceneY += this.player.vy * dt;
-
-    if (this.inDungeon) {
-      if (this.player.sceneY <= 0) {
-        this.player.sceneY = 0;
-        this.player.vy = 0;
-        this.player.onGround = true;
-      }
-    } else {
-      // Update continuous chunk streaming & floating-origin recentering!
-      const stepRes = this.streamer.update(this.player.sceneX, this.player.sceneZ, this.player.velX, this.player.velZ, 2);
-      if (stepRes.shifted) {
-        // Shift player's scene coordinates by exact floating-origin delta so world coords stay continuous!
-        this.player.sceneX += stepRes.dx;
-        this.player.sceneZ += stepRes.dz;
-      }
-      const wc = this.streamer.streaming.sceneToWorld(this.player.sceneX, this.player.sceneZ);
-      this.player.worldX = wc.x;
-      this.player.worldZ = wc.z;
-
-      const groundY = Math.max(WATER_LEVEL - 0.55, sampleWorldHeight(wc.x, wc.z));
-      if (this.player.sceneY <= groundY) {
-        this.player.sceneY = groundY;
-        this.player.vy = 0;
-        this.player.onGround = true;
-      }
-
-      // Check Location Discovery & Region Banners
-      const nearLoc = getLocationAt(wc.x, wc.z, 12);
-      const biome = sampleBiome(wc.x, wc.z);
-      if (nearLoc && nearLoc.loc.id !== this.lastLocationId) {
-        this.lastLocationId = nearLoc.loc.id;
-        const fresh = this.stateStore.discoverLocation(nearLoc.loc, this.day);
-        if (fresh) {
-          this.director.grantXp(40);
-          this.audio.playChime('discover');
-          this.hud.showRegionBanner(nearLoc.loc.name, `Discovered (+40 XP) · ${nearLoc.loc.safe ? 'Safe Frontier Sanctuary' : biome.name}`);
-        } else {
-          this.hud.showRegionBanner(nearLoc.loc.name, nearLoc.loc.safe ? 'Safe Frontier Sanctuary' : biome.name);
-        }
-      } else if (!nearLoc && this.lastLocationId !== null) {
-        this.lastLocationId = null;
-      }
-      if (!nearLoc && biome.key !== this.lastBiomeKey) {
-        this.lastBiomeKey = biome.key;
-        this.hud.showRegionBanner(biome.name, 'Continuous Weird West Wilderness');
-      }
-
-      // Sync budgeted wilderness enemies
-      this.director.syncExteriorSpawns(this.streamer.chunks, wc.x, wc.z, dayInfo.isNight);
-    }
-
-    // Tick DOOM Infinite Pressure, Vitals & Budgeted Enemy AI
-    const curBiomeKey = this.inDungeon ? 'mine' : sampleBiome(this.player.worldX, this.player.worldZ).key;
-    const pWx = this.inDungeon ? this.player.sceneX : this.player.worldX;
-    const pWz = this.inDungeon ? this.player.sceneZ : this.player.worldZ;
-    this.director.tickPressureAndVitals(dt, pWx, pWz, this.inDungeon, dayInfo.isNight, curBiomeKey, sprinting);
-    this.director.tickEnemies(dt, pWx, this.player.sceneY, pWz, this.inDungeon, (dmg, foeName) => {
-      this.hud.showToast(`${foeName} struck you (-${dmg} HP)`);
-      if (this.director.hp <= 0) {
-        // Respawn safely at Dustwater Crossing with intact persistent world!
-        this.director.hp = this.director.getMaxHp();
-        this.director.pressure = 0;
-        if (this.inDungeon) this.exitDungeon();
-        this.fastTravelTo('dustwater');
-        this.hud.showRegionBanner('Dustwater Crossing', 'Revived at Frontier Sanctuary');
-      }
-    });
-
-    // Find closest contextual [E] interactable
-    const list = this.inDungeon
-      ? this.dungeon.interactables
-      : this.streamer.getNearbyInteractables(this.player.worldX, this.player.worldZ);
-    let best = null, bestD = 999;
-    for (const item of list) {
-      const d = Math.hypot(item.wx - pWx, item.wz - pWz);
-      if (d <= item.radius && d < bestD) { best = item; bestD = d; }
-    }
-    this.nearInteractable = best;
+  _getAimDir() {
+    const cy = Math.cos(this.player.yaw), sy = Math.sin(this.player.yaw);
+    const cp = Math.cos(this.player.pitch), sp = Math.sin(this.player.pitch);
+    // Forward vector matching FrontierRenderer camera (yaw=0 looks -Z!)
+    return { x: sy * cp, y: sp, z: -cy * cp };
   }
 
-  // ---- COMBAT, ALT-FIRE & HARVESTING ----
-  fireWeapon(alt = false) {
-    const shot = this.director.tryFire(alt);
-    if (!shot) return;
-    if (shot.isMelee) this.audio.playMelee(alt);
-    else this.audio.playShot(shot.weaponId, alt);
+  // ============================================================================
+  // UNIFIED WEAPON FIRE, HND SPECIALS, TNT BARRELS & REAL SURVIVALISM HARVESTING
+  // ============================================================================
+  _fireCurrentWeapon(isAlt = false) {
+    const def = this.weapons.getWeaponDef();
 
-    // If melee axe/pickaxe hits a nearby harvestable tree or ore vein, harvest it!
-    if (shot.isMelee && this.nearInteractable && (this.nearInteractable.kind === 'tree' || this.nearInteractable.kind.startsWith('ore_'))) {
-      this.interact();
+    // Quickdraw Deadeye burst execution when firing while Quickdraw is active!
+    if (this.weapons.quickdrawActive && def.kind === 'gun') {
+      const locked = this.director.enemies.filter((e) => e.lockedTarget);
+      if (locked.length > 0) {
+        for (const e of locked) {
+          e.lockedTarget = false;
+          const idx = this.director.enemies.indexOf(e);
+          if (idx >= 0) {
+            this._damageEnemy(idx, Math.round(def.dmg * 1.85), true);
+          }
+        }
+        this.weapons.toggleQuickdraw(this.audio);
+        this.audio.playGunshot(def.key);
+        this.hud.toast(`QUICKDRAW DEADEYE — ${locked.length} target${locked.length > 1 ? 's' : ''} dropped!`);
+        return;
+      }
+    }
+
+    const res = this.weapons.fire(this.inventory, this.audio, isAlt, (m) => this.hud.toast(m));
+    if (!res) return;
+
+    const dir = this._getAimDir();
+    const eye = { x: this.player.pos.x, y: this.player.pos.y + this.player.eyeHeight, z: this.player.pos.z };
+
+    // 1. REAL SURVIVALISM TREE CHOPPING & ORE MINING (Woodsman's Axe / Prospector's Pickaxe!)
+    if (res.kind === 'tool') {
+      const hitHarvest = this._strikeHarvestNode(eye, dir, res.weapon);
+      if (hitHarvest) return;
+      // Also allow melee whack on close enemies!
+      this._fireHitscan(eye, dir, res.dmg, 1, 3.8, 0.02, false);
       return;
     }
 
-    // Raycast hitscan against active enemies
-    const ox = this.inDungeon ? this.player.sceneX : this.player.worldX;
-    const oy = this.player.sceneY + this.player.eyeHeight;
-    const oz = this.inDungeon ? this.player.sceneZ : this.player.worldZ;
-    const fx = Math.sin(this.player.yaw) * Math.cos(this.player.pitch);
-    const fy = Math.sin(this.player.pitch);
-    const fz = -Math.cos(this.player.yaw) * Math.cos(this.player.pitch);
+    // 2. CORZO'S BULLWHIP — Melee crack + Projectile Deflection!
+    if (res.kind === 'melee') {
+      const deflected = this.director.deflectNearbyProjectiles(this.player.pos, dir.x, dir.z, this.audio);
+      if (deflected > 0) this.hud.toast(`BULLWHIP DEFLECTED ${deflected} PROJECTILE${deflected > 1 ? 'S' : ''}!`);
+      this._fireHitscan(eye, dir, res.dmg, 1, 5.2, 0.04, false);
+      return;
+    }
 
-    let hitIdx = -1, bestDist = shot.range;
-    for (let i = 0; i < this.director.enemies.length; i++) {
+    // 3. RETURNING BOOMERANG (Flies out, hits enemies, retrieves drops, returns to hand!)
+    if (res.kind === 'boomerang') {
+      this.playerProjectiles.push({
+        kind: 'boomerang', tex: 'proj_boomerang',
+        wx: eye.x + dir.x * 1.1, wy: eye.y - 0.15, wz: eye.z + dir.z * 1.1,
+        vx: dir.x * 26, vy: dir.y * 12, vz: dir.z * 26,
+        dmg: res.dmg, life: 2.2, returning: false, t: 0, w: 0.9, h: 0.55,
+      });
+      return;
+    }
+
+    // 4. BOW ARROW / TNT GRENADE / DARK STAFF FLAME PROJECTILES
+    if (res.kind === 'arrow') {
+      this.playerProjectiles.push({
+        kind: 'arrow', tex: 'proj_arrow',
+        wx: eye.x + dir.x * 1.1, wy: eye.y - 0.1, wz: eye.z + dir.z * 1.1,
+        vx: dir.x * 38, vy: dir.y * 38 + 2.5, vz: dir.z * 38,
+        dmg: res.dmg, life: 2.5, w: 0.7, h: 0.45,
+      });
+      return;
+    }
+    if (res.kind === 'grenade') {
+      this.playerProjectiles.push({
+        kind: 'grenade', tex: 'proj_grenade',
+        wx: eye.x + dir.x * 1.0, wy: eye.y - 0.1, wz: eye.z + dir.z * 1.0,
+        vx: dir.x * 19, vy: dir.y * 14 + 5.5, vz: dir.z * 19,
+        dmg: res.dmg, life: 1.5, w: 0.55, h: 0.65,
+      });
+      return;
+    }
+    if (res.kind === 'staff') {
+      this.playerProjectiles.push({
+        kind: 'staff', tex: 'fx_flame',
+        wx: eye.x + dir.x * 1.2, wy: eye.y - 0.1, wz: eye.z + dir.z * 1.2,
+        vx: dir.x * 28, vy: dir.y * 28, vz: dir.z * 28,
+        dmg: res.dmg, life: 1.8, w: 1.1, h: 1.1, emissive: true,
+      });
+      return;
+    }
+
+    // 5. HITSCAN FIREARMS (Thunderhawk, Winchester, Coachgun, Dual SMGs) + TNT Barrel Detonation!
+    const mod = this.director.getEquippedMod();
+    let dmg = res.dmg;
+    if (this.weapons.basilissaTimer > 0) dmg = Math.round(dmg * 1.6);
+    if (mod.id === 'brimstone_choke') dmg += 12;
+    this._fireHitscan(eye, dir, dmg, res.pellets || 1, 75, res.spread || 0.015, res.ammoType === 'silver');
+    this.rpg.skills.guns = Math.min(100, this.rpg.skills.guns + 0.15);
+  }
+
+  _fireHitscan(eye, dir, dmg, pellets, maxRange, spread, isSilver) {
+    for (let p = 0; p < pellets; p++) {
+      const dx = dir.x + (Math.random() - 0.5) * spread;
+      const dy = dir.y + (Math.random() - 0.5) * spread;
+      const dz = dir.z + (Math.random() - 0.5) * spread;
+      const len = Math.hypot(dx, dy, dz) || 1;
+      const rx = dx / len, ry = dy / len, rz = dz / len;
+
+      // Check explosive Fistful/DBP30 TNT Barrels first!
+      const hitBarrel = this._raycastTntBarrel(eye, rx, ry, rz, maxRange);
+      if (hitBarrel) { this._detonateBarrel(hitBarrel); continue; }
+
+      // Raycast active enemies
+      let bestIdx = -1, bestT = maxRange;
+      for (let i = 0; i < this.director.enemies.length; i++) {
+        const e = this.director.enemies[i];
+        const ex = e.wx - eye.x, ey = (e.wy + e.h * 0.55) - eye.y, ez = e.wz - eye.z;
+        const proj = ex * rx + ey * ry + ez * rz;
+        if (proj < 0.4 || proj > bestT) continue;
+        const perpX = ex - rx * proj, perpY = ey - ry * proj, perpZ = ez - rz * proj;
+        const hitR = Math.max(0.72, e.w * 0.48);
+        if (Math.hypot(perpX, perpZ) <= hitR && Math.abs(perpY) <= e.h * 0.58) {
+          bestT = proj;
+          bestIdx = i;
+        }
+      }
+      if (bestIdx >= 0) {
+        this._damageEnemy(bestIdx, dmg, isSilver);
+      }
+    }
+  }
+
+  _damageEnemy(idx, baseDmg, isSilver) {
+    const e = this.director.enemies[idx];
+    if (!e) return;
+    const mod = this.director.getEquippedMod();
+    let mult = 1.0;
+    if (e.occult && (isSilver || mod.id === 'silver_barrel')) mult *= 1.45;
+    if (e.occult && this.director.hasArtifact('preacher_rosary')) mult *= 1.35;
+    if (this.player.crouching && !e.alerted) mult *= 1.75; // Blood West Stealth Ambush Crit!
+
+    const finalDmg = Math.max(1, Math.round(baseDmg * mult));
+    e.hp -= finalDmg;
+    e.hurtFlash = 1.0;
+    e.alerted = true;
+    this.director.hitMarker = 1.0;
+    this.hud.spawnImpactParticles('blood', 7);
+    this.audio.playReal('hnd_bullet_hit', 0.52);
+
+    if (e.hp <= 0) {
+      const res = this.director.killEnemy(idx, this.stateStore, this.rpg, (wx, wy, wz, itemId, qty, tex) => {
+        this.worldDrops.push({ wx, wy, wz, itemId, qty, tex, bob: Math.random() * 6 });
+      });
+      if (res) {
+        this.hud.toast(res.wildlife
+          ? `Hunted ${res.name} — loot dropped! [F]`
+          : `Defeated ${res.name}! +$${res.gold}`);
+      }
+    }
+  }
+
+  _raycastTntBarrel(eye, rx, ry, rz, maxRange) {
+    for (const ch of this.streamer.chunks.values()) {
+      for (const b of (ch.tntBarrels || [])) {
+        if (b.exploded) continue;
+        const bx = b.wx - eye.x, by = (b.wy + 0.7) - eye.y, bz = b.wz - eye.z;
+        const proj = bx * rx + by * ry + bz * rz;
+        if (proj < 0.5 || proj > maxRange) continue;
+        if (Math.hypot(bx - rx * proj, bz - rz * proj) < 0.9 && Math.abs(by - ry * proj) < 1.0) {
+          return { barrel: b, chunk: ch };
+        }
+      }
+    }
+    return null;
+  }
+
+  _detonateBarrel({ barrel, chunk }) {
+    barrel.exploded = true;
+    const sIdx = chunk.sprites.findIndex((s) => s.id === barrel.id);
+    if (sIdx >= 0) chunk.sprites.splice(sIdx, 1);
+    this._triggerExplosion(barrel.wx, barrel.wy + 0.8, barrel.wz, 9.5, 95);
+  }
+
+  _triggerExplosion(wx, wy, wz, radius, dmg) {
+    this.audio.playReal('hnd_boom', 0.85);
+    this.fxBursts.push({ wx, wy, wz, t: 0, dur: 0.45, size: 3.4 });
+    for (let i = this.director.enemies.length - 1; i >= 0; i--) {
       const e = this.director.enemies[i];
-      const vx = e.wx - ox;
-      const vy = (e.wy + e.h * 0.55) - oy;
-      const vz = e.wz - oz;
-      const proj = vx * fx + vy * fy + vz * fz;
-      if (proj < 0.5 || proj > bestDist) continue;
-      const perp2 = (vx - fx * proj) ** 2 + (vy - fy * proj) ** 2 + (vz - fz * proj) ** 2;
-      const hitRad = Math.max(0.85, e.w * 0.6) + shot.spread * proj * 0.8;
-      if (perp2 <= hitRad * hitRad) {
-        bestDist = proj;
-        hitIdx = i;
-      }
+      const d = Math.hypot(e.wx - wx, e.wz - wz);
+      if (d <= radius) this._damageEnemy(i, Math.round(dmg * (1 - d / (radius * 1.25))), false);
     }
-
-    if (hitIdx >= 0) {
-      const e = this.director.enemies[hitIdx];
-      let dmg = shot.damage * Math.max(1, shot.pellets * 0.65);
-      if (e.isOccult) dmg *= shot.occultMult;
-      e.hp -= dmg;
-      e.hurtFlash = 1.0;
-      e.state = 'chase';
-      if (shot.burnBonus > 0) e.burnTimer = 2.5;
-      this.director.hitMarkerTimer = 0.22;
-
-      if (e.hp <= 0) {
-        const res = this.director.killEnemy(hitIdx, this.stateStore);
-        this.audio.playChime(res.boss ? 'discover' : 'loot');
-        this.hud.showToast(`Defeated ${res.name} (+$${res.rewardGold}, +${res.rewardXp} XP${res.leveled ? ' — LEVEL UP!' : ''})`);
+    // Chain-react nearby TNT barrels!
+    for (const ch of this.streamer.chunks.values()) {
+      for (const b of (ch.tntBarrels || [])) {
+        if (!b.exploded && Math.hypot(b.wx - wx, b.wz - wz) <= radius) {
+          this._detonateBarrel({ barrel: b, chunk: ch });
+        }
       }
     }
   }
 
-  // ---- CONTEXTUAL [E] INTERACTION (Harvest, Loot, NPCs, Workbench, Campfire, Mines/Dungeons) ----
-  interact() {
-    const it = this.nearInteractable;
-    if (!it) return;
+  // ============================================================================
+  // REAL SURVIVALISM TREE CHOPPING -> FALLING TREE -> STUMP -> TIMBER LOG DROPS
+  // AND REAL ORE VEIN MINING WITH SPARKS & PERSISTENT STATE!
+  // ============================================================================
+  _strikeHarvestNode(eye, dir, weaponKey) {
+    const fwdX = Math.sin(this.player.yaw), fwdZ = -Math.cos(this.player.yaw);
+    let best = null, bestDist = 5.6;
+    for (const ch of this.streamer.chunks.values()) {
+      for (const node of (ch.harvestNodes || [])) {
+        if (node.harvested) continue;
+        const dx = node.wx - eye.x, dz = node.wz - eye.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > bestDist) continue;
+        const dot = (dx * fwdX + dz * fwdZ) / Math.max(0.01, dist);
+        if (dot > 0.65) { bestDist = dist; best = { node, chunk: ch }; }
+      }
+    }
+    if (!best) return false;
 
-    if (it.kind === 'tree' || it.kind === 'ore_iron' || it.kind === 'ore_silver') {
-      this.audio.playMelee(it.kind !== 'tree');
-      if (it.kind === 'tree') {
-        this.director.materials.timber += 2;
-        this.stateStore.stats.treesChopped++;
-        this.hud.showToast('Harvested +2 Frontier Timber (Persisted in Chunk)');
-      } else if (it.kind === 'ore_silver') {
-        this.director.materials.silver += 2;
-        this.stateStore.stats.oreMined++;
-        this.hud.showToast('Mined +2 Silver Ore (Persisted in Chunk)');
+    const { node, chunk } = best;
+    const isTree = node.kind === 'tree';
+    const toolBonus = (isTree && weaponKey === 'axe') || (!isTree && weaponKey === 'pickaxe') ? 35 : 15;
+    node.hp -= toolBonus;
+    this.harvestTarget = node;
+    this.hud.spawnImpactParticles(isTree ? 'wood' : 'ore', 14);
+    this.audio.playReal(isTree ? 'surv_wood_chop' : 'surv_ore_mine', 0.8);
+
+    if (node.hp <= 0) {
+      node.harvested = true;
+      this.harvestTarget = null;
+      this.stateStore.markHarvested(chunk.key, node.id);
+
+      // Remove standing tree/vein sprite & interact prompt from chunk immediately!
+      const sIdx = chunk.sprites.findIndex((s) => s.id === node.id);
+      if (sIdx >= 0) chunk.sprites.splice(sIdx, 1);
+      const iIdx = chunk.interactables.findIndex((it) => it.id === node.id);
+      if (iIdx >= 0) chunk.interactables.splice(iIdx, 1);
+
+      if (isTree) {
+        // 1. REAL FALLING TREE SEQUENCE (Tilts 0 -> 86° over 1.05s with timber crash!)
+        this.fallingTrees.push({
+          tex: node.tex, wx: node.wx, wy: node.wy, wz: node.wz,
+          w: node.w, h: node.h, t: 0, dur: 1.05,
+        });
+        // 2. Replace with permanent Tree Stump right in the world!
+        chunk.sprites.push({
+          id: `${node.id}_stump`, tex: 'tree_stump',
+          wx: node.wx, wy: node.wy, wz: node.wz, w: 1.25, h: 0.95,
+        });
+        // 3. Spawn 3 physical pickable Timber Logs on the ground (plus auto-harvest 1 log!)
+        this.inventory.add('wood', 2);
+        for (let k = 0; k < 2; k++) {
+          const ang = k * 2.1 + 0.4;
+          this.worldDrops.push({
+            wx: node.wx + Math.cos(ang) * 1.4,
+            wy: sampleWorldHeight(node.wx + Math.cos(ang) * 1.4, node.wz + Math.sin(ang) * 1.4),
+            wz: node.wz + Math.sin(ang) * 1.4,
+            itemId: 'wood', qty: 2, tex: 'timber_log', bob: k,
+          });
+        }
+        this.stateStore.stats.treesFelled = (this.stateStore.stats.treesFelled || 0) + 1;
+        this.rpg.skills.survival = Math.min(100, this.rpg.skills.survival + 2);
+        this.audio.playReal('surv_tree_fall', 0.85);
+        this.hud.toast(`TIMBER! Felled ${node.label} (+2 Timber Logs + felled logs on ground [F])`);
       } else {
-        this.director.materials.iron += 2;
-        this.stateStore.stats.oreMined++;
-        this.hud.showToast('Mined +2 Iron Ore (Persisted in Chunk)');
+        // Real Ore Vein / Berry Bush harvest!
+        const itemId = node.yieldItem || 'iron_ore';
+        this.inventory.add(itemId, 3);
+        this.worldDrops.push({
+          wx: node.wx + 0.6, wy: node.wy, wz: node.wz + 0.5,
+          itemId: 'stone', qty: 2, tex: 'rock_prop', bob: 0,
+        });
+        this.stateStore.stats.oresMined = (this.stateStore.stats.oresMined || 0) + 1;
+        this.rpg.skills.survival = Math.min(100, this.rpg.skills.survival + 2);
+        this.audio.playReal('hnd_coin', 0.72);
+        this.hud.toast(`Mined ${node.label}! +3 ${ITEM_DEFS[itemId].name}`);
       }
-      this.director.grantXp(12);
-      if (this.inDungeon) {
-        this.dungeon.sprites = this.dungeon.sprites.filter((s) => s.id !== it.id);
-        this.dungeon.interactables = this.dungeon.interactables.filter((s) => s.id !== it.id);
-      } else if (it.chunkKey) {
-        this.stateStore.markHarvested(it.chunkKey, it.id);
-        this.streamer.rebuildChunk(it.chunkKey);
-      }
-    } else if (it.kind === 'crate') {
-      this.audio.playChime('loot');
-      const bonus = Math.round(25 * this.director.getGoldMult());
-      this.director.gold += bonus;
-      this.director.reserveAmmo.lead += 8;
-      this.director.materials.tonics += 1;
-      this.stateStore.stats.cratesOpened++;
-      this.hud.showToast(`Looted Frontier Chest (+$${bonus}, +8 .45 Lead, +1 Tonic)`);
-      if (it.chunkKey) {
-        this.stateStore.markLooted(it.chunkKey, it.id);
-        this.streamer.rebuildChunk(it.chunkKey);
-      }
-    } else if (it.kind === 'workbench') {
-      this.audio.playClick();
-      this.openMenu('inventory');
-    } else if (it.kind === 'rest_fire') {
-      this.audio.playChime('discover');
-      this.director.hp = this.director.getMaxHp();
-      this.director.stamina = 100;
-      this.director.pressure = Math.max(0, this.director.pressure - 40);
-      this.minuteOfDay = (this.minuteOfDay + 240) % 1440;
-      this.hud.showToast('Rested by the frontier fire — Health & Stamina restored.');
-    } else if (it.kind === 'npc') {
-      this.audio.playClick();
-      this.hud.showToast(`${it.npcName}: "Check Black Hollow Mine to the NE or follow the rails east to Redrock Junction."`, 4.0);
-    } else if (it.kind === 'occult_shrine') {
-      this.audio.playChime('occult');
-      const g = Math.round(45 * this.director.getGoldMult());
-      this.director.gold += g;
-      this.director.pressure = clamp(this.director.pressure + 25, 0, 100);
-      this.director.unlockedArtifacts.add('eschaton_shard');
-      this.hud.showToast(`Occult Altar answered: +$${g}, unlocked Eschaton Shard (+25% Supernatural Pressure)`);
-    } else if (it.kind === 'dungeon_entrance') {
-      this.enterDungeon(it.locationId);
-    } else if (it.kind === 'dungeon_chest') {
-      this.audio.playChime('discover');
-      const g = Math.round(90 * this.director.getGoldMult());
-      this.director.gold += g;
-      this.director.materials.silver += 3;
-      this.director.grantXp(85);
-      this.stateStore.clearedDungeons.add(this.dungeon.location.id);
-      this.stateStore.stats.expeditionsCleared++;
-      this.dungeon.sprites = this.dungeon.sprites.filter((s) => s.id !== it.id);
-      this.dungeon.interactables = this.dungeon.interactables.filter((s) => s.id !== it.id);
-      this.hud.showToast(`Claimed Relic Vault (+$${g}, +3 Silver, +85 XP) — Expedition Cleared!`);
-    } else if (it.kind === 'dungeon_exit') {
-      this.exitDungeon();
+      this.director.addXp(18);
     }
-  }
-
-  placePersistentCampfire() {
-    if (this.inDungeon) { this.hud.showToast('Cannot build campfires underground.'); return; }
-    if (this.director.materials.timber < 2) { this.hud.showToast('Need 2 Timber to build a campfire.'); return; }
-    this.director.materials.timber -= 2;
-    const cx = this.player.worldX + Math.sin(this.player.yaw) * 3.0;
-    const cz = this.player.worldZ - Math.cos(this.player.yaw) * 3.0;
-    const ch = StreamingWorldState.chunkOf(cx, cz);
-    const key = StreamingWorldState.key(ch.x, ch.z);
-    this.stateStore.addCampfire(key, cx, cz);
-    this.streamer.rebuildChunk(key);
-    this.hud.showToast('Built Persistent Frontier Campfire!');
-  }
-
-  // ---- ENTERABLE MODULAR MINE / CRYPT EXPEDITIONS (RDB + DynaMap) ----
-  enterDungeon(locationId) {
-    const loc = LOCATION_BY_ID[locationId];
-    if (!loc) return;
-    const visits = (this.dungeonVisits.get(locationId) || 0) + 1;
-    this.dungeonVisits.set(locationId, visits);
-
-    this.exteriorReturn = {
-      worldX: this.player.worldX,
-      worldZ: this.player.worldZ,
-      yaw: this.player.yaw,
-    };
-
-    // Dispose any previous dungeon meshes
-    for (const m of this.dungeonMeshes) this.renderer.disposeMesh(m);
-    this.dungeonMeshes = [];
-
-    this.dungeon = new DungeonExpedition(loc, visits);
-    for (const [texKey, b] of this.dungeon.builder.buckets.entries()) {
-      if (b.indices.length === 0) continue;
-      this.dungeonMeshes.push(
-        this.renderer.createBuildingMesh(new Float32Array(b.verts), new Uint16Array(b.indices), texKey)
-      );
-    }
-
-    this.inDungeon = true;
-    this.player.sceneX = this.dungeon.spawnPos.x;
-    this.player.sceneY = 0;
-    this.player.sceneZ = this.dungeon.spawnPos.z;
-    this.player.yaw = 0;
-    this.director.spawnDungeonEnemies(this.dungeon.spawnPoints);
-    this.audio.playChime('occult');
-    this.hud.showRegionBanner(loc.name, `Expedition · ${this.dungeon.mutations.map((m) => m.name).join(' + ')}`);
-  }
-
-  exitDungeon() {
-    if (!this.inDungeon) return;
-    for (const m of this.dungeonMeshes) this.renderer.disposeMesh(m);
-    this.dungeonMeshes = [];
-    this.inDungeon = false;
-    this.dungeon = null;
-    this.director.enemies = [];
-    this.director.corpses = [];
-
-    const ret = this.exteriorReturn || { worldX: 0, worldZ: 8, yaw: 0 };
-    const sp = this.streamer.initAtWorld(ret.worldX, ret.worldZ);
-    this.player.sceneX = sp.sceneX;
-    this.player.sceneZ = sp.sceneZ;
-    this.player.worldX = ret.worldX;
-    this.player.worldZ = ret.worldZ;
-    this.player.sceneY = sampleWorldHeight(ret.worldX, ret.worldZ);
-    this.player.yaw = ret.yaw;
-    this.streamer.flushQueue(49);
-    this.audio.playChime('discover');
-    this.hud.showRegionBanner('Returned to the Frontier', 'Exact exterior world coordinates restored');
-  }
-
-  // ---- FAST TRAVEL (Daggerfall World Map) ----
-  fastTravelTo(locationId) {
-    const loc = LOCATION_BY_ID[locationId];
-    if (!loc) return;
-    if (this.inDungeon) this.exitDungeon();
-    this.closeMenu();
-    const tx = loc.x;
-    const tz = loc.z + (loc.safe ? 8 : 12);
-    const sp = this.streamer.initAtWorld(tx, tz);
-    this.player.sceneX = sp.sceneX;
-    this.player.sceneZ = sp.sceneZ;
-    this.player.worldX = tx;
-    this.player.worldZ = tz;
-    this.player.sceneY = sampleWorldHeight(tx, tz);
-    this.player.yaw = 0;
-    this.director.enemies = [];
-    this.streamer.flushQueue(49);
-    // Advance clock realistically based on distance traveled
-    this.minuteOfDay = (this.minuteOfDay + 90) % 1440;
-    this.audio.playChime('discover');
-    this.hud.showRegionBanner(loc.name, loc.safe ? 'Fast Traveled · Safe Frontier Town' : 'Fast Traveled');
-  }
-
-  // ---- VERSIONED SAVE / LOAD ----
-  quickSave(slot = 'QuickSave') {
-    if (this.inDungeon) { this.hud.showToast('Exit the expedition to save on the frontier.'); return false; }
-    const loc = getLocationAt(this.player.worldX, this.player.worldZ, 24);
-    const res = this.stateStore.saveToSlot(slot, {
-      locationName: loc ? loc.loc.name : sampleBiome(this.player.worldX, this.player.worldZ).name,
-      day: this.day,
-      minuteOfDay: this.minuteOfDay,
-      weatherIndex: this.weatherIndex,
-      player: {
-        worldX: this.player.worldX,
-        worldZ: this.player.worldZ,
-        yaw: this.player.yaw,
-        pitch: this.player.pitch,
-      },
-      director: this.director.serialize(),
-    });
-    this.hud.showToast(res.ok ? `Saved "${slot}" (${(res.bytes / 1024).toFixed(1)} KB)` : `Save failed: ${res.error}`);
-    return res.ok;
-  }
-
-  quickLoad() {
-    return this.loadSlot('QuickSave');
-  }
-
-  loadSlot(slot) {
-    const data = this.stateStore.loadFromSlot(slot);
-    if (!data) { this.hud.showToast(`No save found in "${slot}".`); return false; }
-    if (this.inDungeon) this.exitDungeon();
-    this.day = data.day || 1;
-    this.minuteOfDay = data.minuteOfDay ?? 615;
-    this.weatherIndex = data.weatherIndex ?? 0;
-    this.director.deserialize(data.director);
-    this.director.enemies = [];
-    const wx = data.player?.worldX ?? 0;
-    const wz = data.player?.worldZ ?? 8;
-    const sp = this.streamer.initAtWorld(wx, wz);
-    this.player.sceneX = sp.sceneX;
-    this.player.sceneZ = sp.sceneZ;
-    this.player.worldX = wx;
-    this.player.worldZ = wz;
-    this.player.sceneY = sampleWorldHeight(wx, wz);
-    this.player.yaw = data.player?.yaw ?? 0;
-    this.player.pitch = data.player?.pitch ?? -0.04;
-    this.streamer.flushQueue(49);
-    this.hud.showRegionBanner(`Loaded ${slot}`, data.locationName || 'Frontier');
     return true;
   }
 
-  // ---- RENDER PASS ----
-  render() {
-    const weather = WEATHER_MODES[this.weatherIndex] || WEATHER_MODES[0];
-    const camPos = [
-      this.player.sceneX,
-      this.player.sceneY + this.player.eyeHeight + Math.sin(this.player.moveBob) * 0.045,
-      this.player.sceneZ,
-    ];
+  // ============================================================================
+  // INTERACTIONS, DIALOGUE, INVENTORY USE, CRAFTING, CONSTRUCTION & DUNGEONS
+  // ============================================================================
+  _handleInteract() {
+    if (!this.nearestInteract) return;
+    const it = this.nearestInteract;
+
+    if (it.kind === 'npc' || it.kind === 'npc_dialogue') {
+      this.hud.openDialogue(it.npcId || 'sheriff_vance');
+      return;
+    }
+    if (it.kind === 'workbench' || it.kind === 'campfire') {
+      this.hud.openTab('crafting');
+      return;
+    }
+    if (it.kind === 'stash') {
+      this.hud.openTab('inventory');
+      return;
+    }
+    if (it.kind === 'bedroll') {
+      this.minuteOfDay = (this.minuteOfDay + 360) % 1440;
+      this.director.hp = this.director.maxHp;
+      this.director.stamina = this.director.maxStamina;
+      this.saveGame(false);
+      this.hud.toast(`Rested until ${this._formatClock()} — Health & Stamina restored & saved!`);
+      return;
+    }
+    if (it.kind === 'bounty_board') {
+      this.hud.openTab('quests');
+      return;
+    }
+    if (it.kind === 'dungeon_enter' || it.kind === 'dungeon_portal') {
+      this._enterDungeon(it.dungeonId || it.locId);
+      return;
+    }
+    if (it.kind === 'dungeon_exit') {
+      this._exitDungeon();
+      return;
+    }
+    if (it.kind === 'occult_shrine') {
+      this.director.gold += 65;
+      this.director.addPressure(22);
+      this.audio.playReal('hnd_pickup', 0.8);
+      this.hud.toast('Activated Cursed Altar! +$65 Gold, +22 Supernatural Pressure!');
+      return;
+    }
+    if (it.kind === 'dungeon_chest') {
+      this.director.gold += 140;
+      this.director.addXp(120);
+      this.inventory.add('silver_ore', 4);
+      this.inventory.add('ammo_silver', 12);
+      this.rpg.worldStates.blackHollowCleansed = true;
+      this.audio.playReal('hnd_coin', 0.85);
+      this.hud.toast('Claimed Expedition Relic Vault! +$140 Gold, +4 Silver Ore, +12 Silver Rounds!');
+      return;
+    }
+    if (it.kind === 'ore_silver' || it.kind === 'harvest_berry') {
+      const rewardId = it.kind === 'ore_silver' ? 'silver_ore' : 'herb';
+      this.inventory.add(rewardId, 2);
+      this.audio.playReal('hnd_pickup', 0.7);
+      this.hud.toast(`Gathered +2 ${ITEM_DEFS[rewardId].name}!`);
+    }
+  }
+
+  handleDialogueAction(action) {
+    if (action === 'accept_bounty_burt') {
+      this.hud.waypointId = 'corbucci_fort';
+      this.hud.toast('Bounty accepted: Corbucci Fort (DBP30 MF05) marked on your compass!');
+    } else if (action === 'accept_quest_mine') {
+      this.hud.waypointId = 'black_hollow_mine';
+      this.hud.toast('Quest tracked: Black Hollow Silver Mine marked on your compass!');
+    } else if (action === 'accept_quest_tacos') {
+      this.hud.waypointId = 'tacos_canyon';
+      this.hud.toast('Quest tracked: Faceful of Tacos Canyon (Fistful) marked on your compass!');
+    } else if (action === 'claim_burt_reward') {
+      if (this.rpg.worldStates.corbucciCleared) {
+        this.director.gold += 250;
+        this.director.addXp(220);
+        const q = this.rpg.quests.find((x) => x.id === 'bounty_burt');
+        if (q) q.status = 'completed';
+        this.hud.toast('Black Hand Burt bounty paid! +$250 Gold, +220 XP!');
+      } else {
+        this.hud.toast('Black Hand Burt still holds Corbucci Fort to the northeast!');
+      }
+    } else if (action === 'give_silver_bonus') {
+      this.inventory.add('ammo_silver', 12);
+      this.hud.toast('Marshal Vance handed you +12 Silver .45 Rounds!');
+    } else if (action === 'give_bandage_bonus') {
+      this.inventory.add('bandage', 2);
+      this.hud.toast('Doc Hollister gave you +2 Frontier Bandages!');
+    } else if (action === 'heal_full') {
+      this.director.hp = this.director.maxHp;
+      this.director.hunger = this.director.maxHunger;
+      this.hud.toast('Patched up! Full Health & Hunger restored.');
+    }
+  }
+
+  useInventoryItem(id) {
+    const def = ITEM_DEFS[id];
+    if (!def) return;
+    if (def.cat === 'weapons' || def.cat === 'tools' || def.cat === 'relics') {
+      const idx = UNIFIED_WEAPONS.findIndex((w) => w.id === def.weaponId);
+      if (idx >= 0) {
+        this.weapons.selectSlot(idx, this.audio);
+        this.hud.closeLedger();
+      }
+      return;
+    }
+    if (def.cat === 'consumables' && this.inventory.remove(id, 1)) {
+      if (def.healHp) this.director.hp = Math.min(this.director.maxHp, this.director.hp + def.healHp);
+      if (def.healHunger) this.director.hunger = Math.min(this.director.maxHunger, this.director.hunger + def.healHunger);
+      if (def.healStam) this.director.stamina = Math.min(this.director.maxStamina, this.director.stamina + def.healStam);
+      this.audio.playReal(def.healHunger ? 'surv_eat' : 'hnd_pickup', 0.72);
+      this.hud.toast(`Used ${def.name}!`);
+    }
+  }
+
+  dropInventoryItem(id) {
+    if (this.inventory.remove(id, 1)) {
+      const dir = this._getAimDir();
+      const wx = this.player.pos.x + dir.x * 2.0;
+      const wz = this.player.pos.z + dir.z * 2.0;
+      this.worldDrops.push({
+        wx, wy: this.inDungeon ? 0 : sampleWorldHeight(wx, wz), wz,
+        itemId: id, qty: 1, tex: id === 'wood' ? 'timber_log' : 'gold_bag', bob: 0,
+      });
+      this.hud.toast(`Dropped ${ITEM_DEFS[id].name} onto the ground.`);
+    }
+  }
+
+  craftRecipe(recipeId) {
+    const r = CRAFTING_RECIPES.find((x) => x.id === recipeId);
+    if (!r) return;
+    const reqs = r.in || {};
+    if (!Object.entries(reqs).every(([k, v]) => this.inventory.countAll(k) >= v)) {
+      this.hud.toast('Missing required materials!');
+      return;
+    }
+    for (const [k, v] of Object.entries(reqs)) this.inventory.consumeFromAll(k, v);
+    for (const [k, v] of Object.entries(r.out || {})) this.inventory.add(k, v);
+    this.rpg.skills.survival = Math.min(100, this.rpg.skills.survival + 2);
+    this.audio.playReal('hnd_pickup', 0.75);
+    this.hud.toast(`Crafted ${r.name}!`);
+  }
+
+  buildStructure(structId) {
+    const b = BUILD_STRUCTURES.find((x) => x.id === structId);
+    if (!b || this.inDungeon) { this.hud.toast('Build camps outdoors on the frontier!'); return; }
+    if (!Object.entries(b.cost).every(([k, v]) => this.inventory.countAll(k) >= v)) {
+      this.hud.toast('Not enough materials to construct that!');
+      return;
+    }
+    for (const [k, v] of Object.entries(b.cost)) this.inventory.consumeFromAll(k, v);
+    const dir = this._getAimDir();
+    const wx = this.player.pos.x + dir.x * 3.8;
+    const wz = this.player.pos.z + dir.z * 3.8;
+    const wy = sampleWorldHeight(wx, wz);
+    const cx = Math.floor(wx / CHUNK_SIZE);
+    const cz = Math.floor(wz / CHUNK_SIZE);
+    const key = `${cx},${cz}`;
+    this.stateStore.addCamp(key, wx, wy, wz, b.id);
+    // Force immediate chunk rebuild so the constructed Campfire/Bedroll/Stash/Barricade renders live!
+    const existing = this.streamer.chunks.get(key);
+    if (existing) {
+      this.streamer._disposeChunkRecord(existing);
+      this.streamer.chunks.delete(key);
+      this.streamer._buildChunk(cx, cz, 0);
+    }
+    this.audio.playReal('surv_wood_chop', 0.8);
+    this.hud.toast(`Constructed ${b.name} right into the persistent frontier!`);
+  }
+
+  _enterDungeon(locId) {
+    const loc = FRONTIER_LOCATIONS.find((l) => l.id === locId);
+    if (!loc) return;
+    this.savedExterior = {
+      x: this.player.pos.x, y: this.player.pos.y, z: this.player.pos.z,
+      yaw: this.player.yaw, pitch: this.player.pitch,
+    };
+    this.dungeonVisits[locId] = (this.dungeonVisits[locId] || 0) + 1;
+    this.dungeon = new DungeonExpedition(loc, this.dungeonVisits[locId]);
+    this.dungeonMeshes = [];
+    for (const [texKey, batch] of this.dungeon.builder.buckets.entries()) {
+      if (batch.indices.length > 0) {
+        this.dungeonMeshes.push(
+          this.renderer.createBuildingMesh(new Float32Array(batch.verts), new Uint16Array(batch.indices), texKey)
+        );
+      }
+    }
+    this.inDungeon = true;
+    this.director.enemies = [];
+    this.director.corpses = [];
+    this.director.enemyProjectiles = [];
+    this.director.spawnedIds.clear();
+    this.player.pos = { ...this.dungeon.spawnPos };
+    this.player.yaw = 0;
+    this.hud.toast(`Entered ${loc.name} — Mutations: ${this.dungeon.mutations.map((m) => m.name).join(' + ')}`);
+  }
+
+  _exitDungeon() {
+    if (!this.inDungeon) return;
+    this.inDungeon = false;
+    if (this.dungeonMeshes) {
+      for (const m of this.dungeonMeshes) this.renderer.disposeMesh(m);
+      this.dungeonMeshes = [];
+    }
+    this.dungeon = null;
+    this.director.enemies = [];
+    this.director.corpses = [];
+    this.director.enemyProjectiles = [];
+    this.director.spawnedIds.clear();
+    if (this.savedExterior) {
+      this.player.pos = { x: this.savedExterior.x, y: this.savedExterior.y, z: this.savedExterior.z };
+      this.player.yaw = this.savedExterior.yaw;
+      this.player.pitch = this.savedExterior.pitch;
+      this.streamer.initAtWorld(this.player.pos.x, this.player.pos.z);
+    }
+    this.hud.toast('Returned to the Frontier Surface!');
+  }
+
+  _formatClock() {
+    const m = Math.floor(((this.minuteOfDay % 1440) + 1440) % 1440);
+    const h24 = Math.floor(m / 60);
+    const min = String(m % 60).padStart(2, '0');
+    const ap = h24 >= 12 ? 'PM' : 'AM';
+    const h12 = h24 % 12 || 12;
+    return `${h12}:${min} ${ap}`;
+  }
+
+  saveGame(showToast = true) {
+    const payload = {
+      version: 1,
+      player: { pos: this.player.pos, yaw: this.player.yaw, pitch: this.player.pitch },
+      minuteOfDay: this.minuteOfDay,
+      weatherIdx: this.weatherIdx,
+      director: this.director.serialize(),
+      inventory: this.inventory.serialize(),
+      weapons: this.weapons.serialize(),
+      rpg: this.rpg.serialize(),
+      worldState: this.stateStore.serialize(),
+      waypointId: this.hud.waypointId,
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    if (showToast) this.hud.toast('Unified Frontier Saved [F5]!');
+  }
+
+  loadGame() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      const d = JSON.parse(raw);
+      if (d.player?.pos) {
+        this.player.pos = { ...d.player.pos };
+        this.player.yaw = d.player.yaw ?? 0;
+        this.player.pitch = d.player.pitch ?? 0;
+      }
+      if (typeof d.minuteOfDay === 'number') this.minuteOfDay = d.minuteOfDay;
+      if (typeof d.weatherIdx === 'number') this.weatherIdx = d.weatherIdx;
+      this.director.deserialize(d.director);
+      this.inventory.deserialize(d.inventory);
+      this.weapons.deserialize(d.weapons);
+      this.rpg.deserialize(d.rpg);
+      this.stateStore.deserialize(d.worldState);
+      if (d.waypointId) this.hud.waypointId = d.waypointId;
+      this.streamer.initAtWorld(this.player.pos.x, this.player.pos.z);
+      for (let i = 0; i < 8; i++) {
+        const sp = this.streamer.streaming.worldToScene(this.player.pos.x, this.player.pos.z);
+        this.streamer.update(sp.x, sp.z, 0, 0, 4);
+      }
+      this.hud.toast('Loaded Unified Frontier Save [F9]!');
+      return true;
+    } catch (_) { return false; }
+  }
+
+  // ============================================================================
+  // MAIN 60FPS SIMULATION & RENDER LOOP
+  // ============================================================================
+  _loop(now) {
+    requestAnimationFrame((t) => this._loop(t));
+    const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+    this.lastTime = now;
+    if (!this.ready) return;
+
+    this.frameCount++;
+    if (dt > 0.001) this.fpsEma = lerp(this.fpsEma, 1 / dt, 0.08);
+    const timeScale = this.weapons.getTimeScale();
+
+    if (this.running && !this.hud.isModalOpen()) {
+      this._updatePlayer(dt);
+      this.minuteOfDay = (this.minuteOfDay + dt * timeScale * 1.1) % 1440;
+      this.weapons.update(dt, this.audio);
+
+      // Auto-fire for held full-auto Dual SMGs!
+      if (this.mouseDown && this.weapons.getWeaponDef().auto && this.weapons.state === 'idle') {
+        this._fireCurrentWeapon(false);
+      }
+
+      // Quickdraw Deadeye target painting near center reticle!
+      if (this.weapons.quickdrawActive) {
+        const dir = this._getAimDir();
+        for (const e of this.director.enemies) {
+          const dx = e.wx - this.player.pos.x, dz = e.wz - this.player.pos.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 42 && (dx * dir.x + dz * dir.z) / Math.max(0.1, dist) > 0.92) {
+            e.lockedTarget = true;
+          }
+        }
+      }
+
+      // Continuous Open-World Streaming & Discovery
+      if (!this.inDungeon) {
+        const sp = this.streamer.streaming.worldToScene(this.player.pos.x, this.player.pos.z);
+        this.streamer.update(sp.x, sp.z, this.player.vel.x, this.player.vel.z, 2);
+        const loc = getLocationAt(this.player.pos.x, this.player.pos.z);
+        if (loc && this.stateStore.discover(loc.id)) {
+          this.hud.toast(`Discovered ${loc.name} (${loc.source})!`);
+          this.director.addXp(30);
+        }
+        // Spatialized Fistful Saloon Ragtime Piano near Dustwater & El Passo Saloons!
+        const dDust = Math.hypot(this.player.pos.x - (-15), this.player.pos.z - (-15));
+        const dElP = Math.hypot(this.player.pos.x - (-275), this.player.pos.z - (-115));
+        this.audio.updateSaloonMusic(Math.min(dDust, dElP));
+      }
+
+      // Update active unified enemies, wildlife, Hat distraction & deflectable projectiles!
+      this.director.syncSpawnsFromChunks(
+        this.streamer.chunks, this.player.pos, this.stateStore,
+        this.inDungeon, this.dungeon?.spawnPoints || null
+      );
+      this.director.update(dt, this.player.pos, this.keys.has('ShiftLeft') && this.director.stamina > 5, this.inDungeon, this.audio, {
+        timeScale,
+        crouching: this.player.crouching,
+        hatPos: this.activeHat,
+      });
+
+      this._updateDynamicWorld(dt * timeScale);
+      this._scanNearestInteractable();
+
+      // Gentle 45s autosave
+      this.autosaveTimer += dt;
+      if (this.autosaveTimer > 45) { this.autosaveTimer = 0; this.saveGame(false); }
+    } else if (!this.running) {
+      // Gentle scenic camera sway on the live Unified Main Menu!
+      this.player.yaw = Math.sin(now * 0.00018) * 0.16;
+    }
+
+    // Build dynamic 3D sprite batch (falling trees, thrown hat, boomerang, arrows, grenades, flames, explosions, enemy projectiles, ground loot drops!)
+    const dynamicSprites = this._gatherDynamicSprites();
+
+    // Render 3D WebGL2 World via FrontierRenderer.renderFrame!
+    const pressureTier = this.director.getPressureTier();
+    const eyeY = this.player.pos.y + (this.weapons.slideTimer > 0 ? 0.92 : this.player.crouching ? 1.15 : this.player.eyeHeight);
+    const camScene = this.inDungeon
+      ? { x: this.player.pos.x, z: this.player.pos.z }
+      : this.streamer.streaming.worldToScene(this.player.pos.x, this.player.pos.z);
+
     this.renderer.renderFrame({
-      camPos,
+      camPos: [camScene.x, eyeY, camScene.z],
       yaw: this.player.yaw,
       pitch: this.player.pitch,
-      timeSec: this.timeSec,
+      timeSec: now * 0.001,
       minuteOfDay: this.minuteOfDay,
-      weather,
-      pressureTier: this.director.getPressureTier(),
+      weather: WEATHER_MODES[this.weatherIdx],
+      pressureTier,
       inDungeon: this.inDungeon,
-      dungeonMeshes: this.dungeonMeshes,
-      dungeonLights: this.dungeon?.lights,
-      dungeonSprites: this.dungeon?.sprites,
-      dungeonFogTint: this.dungeon?.mutations?.[0]?.fogTint,
+      dungeonMeshes: this.dungeonMeshes || [],
+      dungeonSprites: this.dungeon?.sprites || null,
+      dungeonLights: this.dungeon?.lights || null,
+      dungeonFogTint: this.dungeon?.mutations[0]?.fogTint || null,
       streamer: this.streamer,
       enemies: this.director.enemies,
       corpses: this.director.corpses,
+      dynamicSprites,
       worldToScene: (wx, wz) => this.streamer.streaming.worldToScene(wx, wz),
     });
 
-    this.hud.renderGameplayHud({
-      menuOpen: !!this.activeMenu,
-      director: this.director,
-      yaw: this.player.yaw,
-      worldPos: { x: this.player.worldX, z: this.player.worldZ },
-      minuteOfDay: this.minuteOfDay,
-      day: this.day,
-      weather,
-      nearInteractable: this.nearInteractable,
-      inDungeon: this.inDungeon,
-      dungeon: this.dungeon,
-      moveBob: this.player.moveBob,
-      stateStore: this.stateStore,
-      telemetry: this.hud.showProfiler ? this.getTelemetry() : null,
-    });
+    // Render Unified Western HUD + Real HND Multi-Frame Weapon Viewmodel!
+    if (this.running) {
+      this.hud.renderFrame(dt, {
+        director: this.director,
+        weapons: this.weapons,
+        inventory: this.inventory,
+        playerPos: this.player.pos,
+        yaw: this.player.yaw,
+        timeStr: this._formatClock(),
+        regionName: this.inDungeon ? this.dungeon.location.name : getWorldRegionName(this.player.pos.x, this.player.pos.z),
+        interactPrompt: this.nearestInteract ? `[E] ${this.nearestInteract.label}` : null,
+        harvestTarget: this.harvestTarget,
+        inDungeon: this.inDungeon,
+        moveBob: this.player.moveBob,
+      });
+    }
   }
 
-  // ---- LIVE TELEMETRY & AUTOMATION ORACLE ----
-  getTelemetry() {
-    const seam = this.streamer.verifyBoundaryContinuity();
-    const mem = performance.memory ? +(performance.memory.usedJSHeapSize / (1024 * 1024)).toFixed(1) : 0;
-    return {
-      ready: this.ready,
-      frames: this.frames,
-      fps: this.fps,
-      errors: [...this.errors],
-      inDungeon: this.inDungeon,
-      dungeonName: this.dungeon ? this.dungeon.location.name : null,
-      worldX: this.player.worldX,
-      worldY: this.player.sceneY,
-      worldZ: this.player.worldZ,
-      sceneX: this.player.sceneX,
-      sceneZ: this.player.sceneZ,
-      chunkX: this.streamer.streaming.currentChunk.x,
-      chunkZ: this.streamer.streaming.currentChunk.z,
-      recenterCount: this.streamer.streaming.recenterCount,
-      loadedChunks: this.streamer.chunks.size,
-      peakLoadedChunks: this.streamer.metrics.peakLoadedChunks,
-      totalLoads: this.streamer.metrics.totalLoads,
-      totalUnloads: this.streamer.metrics.totalUnloads,
-      pooledBuffers: this.streamer.arrayPool.getPooledCount(),
-      poolReuses: this.streamer.arrayPool.reuses,
-      activeGpuMeshes: this.renderer.stats.activeGpuMeshes,
-      disposedMeshes: this.renderer.stats.disposedMeshes,
-      drawCalls: this.renderer.stats.drawCalls,
-      drawnChunks: this.renderer.stats.drawnChunks,
-      culledChunks: this.renderer.stats.culledChunks,
-      drawnSprites: this.renderer.stats.drawnSprites,
-      boundaryMaxError: seam.maxErr,
-      boundaryPairsChecked: seam.pairs,
-      activeEnemies: this.director.enemies.length,
-      activeCorpses: this.director.corpses.length,
-      aiTicked: this.director.aiTickedLastFrame,
-      hp: this.director.hp,
-      maxHp: this.director.getMaxHp(),
-      gold: this.director.gold,
-      pressure: this.director.pressure,
-      pressureTier: this.director.getPressureTier().name,
-      equippedMod: this.director.equippedModId,
-      equippedArtifacts: [...this.director.equippedArtifacts],
-      discoveredLocations: [...this.stateStore.discoveredLocations],
-      persistedMutations: this.stateStore.getPersistedMutationCount(),
-      materials: { ...this.director.materials },
-      biome: sampleBiome(this.player.worldX, this.player.worldZ).name,
-      safeTown: !this.inDungeon && !!isInSafeTown(this.player.worldX, this.player.worldZ),
-      nearInteractable: this.nearInteractable ? this.nearInteractable.label : null,
-      jsHeapMB: mem,
+  _updatePlayer(dt) {
+    const fwdX = Math.sin(this.player.yaw), fwdZ = -Math.cos(this.player.yaw);
+    const rightX = Math.cos(this.player.yaw), rightZ = Math.sin(this.player.yaw);
+
+    let mx = 0, mz = 0;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp'))    { mx += fwdX; mz += fwdZ; }
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown'))  { mx -= fwdX; mz -= fwdZ; }
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) { mx += rightX; mz += rightZ; }
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft'))  { mx -= rightX; mz -= rightZ; }
+    const mLen = Math.hypot(mx, mz);
+    if (mLen > 0.01) { mx /= mLen; mz /= mLen; }
+
+    const sprinting = this.keys.has('ShiftLeft') && this.director.stamina > 6 && !this.player.crouching;
+    const speed = (this.weapons.slideTimer > 0 ? 15.5 : sprinting ? 12.2 : this.player.crouching ? 4.6 : 7.8)
+      * this.director.getMoveSpeedMult() * (this.weapons.basilissaTimer > 0 ? 1.25 : 1.0);
+
+    const nx = this.player.pos.x + mx * speed * dt;
+    const nz = this.player.pos.z + mz * speed * dt;
+    const colls = this.inDungeon ? this.dungeon.colliders : this.streamer.getNearbyColliders(nx, nz);
+
+    const tryMove = (tx, tz) => {
+      for (const c of colls) {
+        if (tx + 0.45 > c.minX && tx - 0.45 < c.maxX && tz + 0.45 > c.minZ && tz - 0.45 < c.maxZ) return false;
+      }
+      return true;
+    };
+    if (tryMove(nx, this.player.pos.z)) this.player.pos.x = nx;
+    if (tryMove(this.player.pos.x, nz)) this.player.pos.z = nz;
+
+    // Gravity + Jump
+    if (this.keys.has('Space') && this.player.onGround) {
+      this.player.vel.y = 7.6;
+      this.player.onGround = false;
+    }
+    this.player.vel.y -= 20 * dt;
+    this.player.pos.y += this.player.vel.y * dt;
+
+    const floorY = this.inDungeon ? 0 : sampleWorldHeight(this.player.pos.x, this.player.pos.z);
+    if (this.player.pos.y <= floorY) {
+      this.player.pos.y = floorY;
+      this.player.vel.y = 0;
+      this.player.onGround = true;
+    }
+
+    if (mLen > 0.01 && this.player.onGround) {
+      this.player.moveBob += dt * (sprinting ? 14 : 9);
+      this.player.stepTimer -= dt;
+      if (this.player.stepTimer <= 0) {
+        this.player.stepTimer = sprinting ? 0.30 : 0.45;
+        this.audio.playStep(sprinting);
+      }
+    }
+  }
+
+  _updateDynamicWorld(dt) {
+    // 1. Real Falling Trees Animation!
+    for (let i = this.fallingTrees.length - 1; i >= 0; i--) {
+      const f = this.fallingTrees[i];
+      f.t += dt;
+      if (f.t >= f.dur) this.fallingTrees.splice(i, 1);
+    }
+
+    // 2. Active Thrown Western Hat Physics!
+    if (this.activeHat) {
+      const h = this.activeHat;
+      h.life -= dt;
+      if (!h.landed) {
+        h.vy -= 16 * dt;
+        h.wx += h.vx * dt; h.wy += h.vy * dt; h.wz += h.vz * dt;
+        const gY = this.inDungeon ? 0 : sampleWorldHeight(h.wx, h.wz);
+        if (h.wy <= gY + 0.1) { h.wy = gY + 0.1; h.landed = true; h.vx = h.vy = h.vz = 0; }
+      }
+      if (h.life <= 0) { this.activeHat = null; this.weapons.hatActive = false; }
+    }
+
+    // 3. Active Player Projectiles (Returning Boomerang, Arrows, TNT Grenades, Dark Staff Flames)
+    for (let i = this.playerProjectiles.length - 1; i >= 0; i--) {
+      const p = this.playerProjectiles[i];
+      p.life -= dt;
+      p.t = (p.t || 0) + dt;
+
+      if (p.kind === 'boomerang') {
+        if (p.t > 0.55) p.returning = true;
+        if (p.returning) {
+          const dx = this.player.pos.x - p.wx, dy = (this.player.pos.y + 1.3) - p.wy, dz = this.player.pos.z - p.wz;
+          const d = Math.hypot(dx, dy, dz) || 1;
+          p.vx = (dx / d) * 28; p.vy = (dy / d) * 28; p.vz = (dz / d) * 28;
+          if (d < 1.5) { this.playerProjectiles.splice(i, 1); continue; }
+        }
+        // Boomerang physically retrieves frontier loot drops back to Corzo!
+        for (let k = this.worldDrops.length - 1; k >= 0; k--) {
+          const dr = this.worldDrops[k];
+          if (Math.hypot(dr.wx - p.wx, dr.wz - p.wz) < 3.0) {
+            this.inventory.add(dr.itemId, dr.qty);
+            this.worldDrops.splice(k, 1);
+            this.audio.playReal('hnd_pickup', 0.65);
+            this.hud.toast(`Boomerang fetched ${ITEM_DEFS[dr.itemId].name}!`);
+          }
+        }
+      } else if (p.kind === 'grenade') {
+        p.vy -= 18 * dt;
+        const gY = this.inDungeon ? 0 : sampleWorldHeight(p.wx, p.wz);
+        if (p.wy <= gY + 0.25 && p.vy < 0) { p.wy = gY + 0.25; p.vy = -p.vy * 0.45; p.vx *= 0.65; p.vz *= 0.65; }
+      } else if (p.kind === 'arrow') {
+        p.vy -= 9 * dt;
+      }
+
+      p.wx += p.vx * dt; p.wy += p.vy * dt; p.wz += p.vz * dt;
+
+      // Enemy collision check
+      let hit = false;
+      for (let j = this.director.enemies.length - 1; j >= 0; j--) {
+        const e = this.director.enemies[j];
+        if (Math.hypot(p.wx - e.wx, p.wz - e.wz) < 1.5 && Math.abs(p.wy - (e.wy + e.h * 0.5)) < e.h * 0.6) {
+          this._damageEnemy(j, p.dmg, false);
+          if (p.kind === 'boomerang') p.returning = true;
+          else { hit = true; break; }
+        }
+      }
+
+      if (hit || p.life <= 0) {
+        if (p.kind === 'grenade') this._triggerExplosion(p.wx, p.wy, p.wz, 9.0, p.dmg);
+        if (p.kind === 'staff') this._triggerExplosion(p.wx, p.wy, p.wz, 4.5, 40);
+        this.playerProjectiles.splice(i, 1);
+      }
+    }
+
+    // 4. Active 3D Explosion FX bursts
+    for (let i = this.fxBursts.length - 1; i >= 0; i--) {
+      this.fxBursts[i].t += dt;
+      if (this.fxBursts[i].t >= this.fxBursts[i].dur) this.fxBursts.splice(i, 1);
+    }
+
+    // 5. Auto-pickup world drops if player walks right over them (<1.5m)
+    for (let i = this.worldDrops.length - 1; i >= 0; i--) {
+      const dr = this.worldDrops[i];
+      dr.bob += dt * 3;
+      if (Math.hypot(dr.wx - this.player.pos.x, dr.wz - this.player.pos.z) < 1.6) {
+        this.inventory.add(dr.itemId, dr.qty);
+        this.worldDrops.splice(i, 1);
+        this.audio.playReal('hnd_pickup', 0.6);
+        this.hud.toast(`Picked up ${ITEM_DEFS[dr.itemId].name} ×${dr.qty}`);
+      }
+    }
+  }
+
+  _gatherDynamicSprites() {
+    const list = [];
+    for (const f of this.fallingTrees) {
+      const p = Math.min(1, f.t / f.dur);
+      const tilt = p * p * (Math.PI * 0.48); // Accelerating gravity tree fall!
+      list.push({ tex: f.tex, wx: f.wx, wy: f.wy, wz: f.wz, w: f.w, h: f.h, tilt });
+    }
+    if (this.activeHat) {
+      list.push({ tex: 'proj_hat', wx: this.activeHat.wx, wy: this.activeHat.wy, wz: this.activeHat.wz, w: 0.78, h: 0.52 });
+    }
+    for (const p of this.playerProjectiles) {
+      list.push({ tex: p.tex, wx: p.wx, wy: p.wy, wz: p.wz, w: p.w, h: p.h, emissive: !!p.emissive });
+    }
+    for (const ep of this.director.enemyProjectiles) {
+      list.push({ tex: ep.tex, wx: ep.wx, wy: ep.wy, wz: ep.wz, w: 0.75, h: 0.75, emissive: true });
+    }
+    for (const b of this.fxBursts) {
+      const frame = b.t < 0.22 ? 'fx_expl_1' : 'fx_expl_2';
+      list.push({ tex: frame, wx: b.wx, wy: b.wy - 0.8, wz: b.wz, w: b.size, h: b.size, emissive: true });
+    }
+    for (const dr of this.worldDrops) {
+      list.push({ tex: dr.tex, wx: dr.wx, wy: dr.wy + Math.sin(dr.bob) * 0.08, wz: dr.wz, w: 0.95, h: 0.8 });
+    }
+    return list;
+  }
+
+  _scanNearestInteractable() {
+    const sources = this.inDungeon ? this.dungeon.interactables : (() => {
+      const arr = [];
+      for (const ch of this.streamer.chunks.values()) for (const it of ch.interactables) arr.push(it);
+      return arr;
+    })();
+    let best = null, bestD = 999;
+    for (const it of sources) {
+      const d = Math.hypot(it.wx - this.player.pos.x, it.wz - this.player.pos.z);
+      if (d <= (it.radius || 3.5) && d < bestD) { bestD = d; best = it; }
+    }
+    this.nearestInteract = best;
+  }
+
+  // Diagnostic & Automated Gameplay Proof Bridge
+  _exposeDiagnostics() {
+    window.__WEIRD_WEST__ = {
+      startGame: () => document.getElementById('btn-new-game')?.click(),
+      getState: () => ({
+        ready: this.ready,
+        running: this.running,
+        pos: { ...this.player.pos },
+        yaw: this.player.yaw,
+        region: getWorldRegionName(this.player.pos.x, this.player.pos.z),
+        inDungeon: this.inDungeon,
+        fps: Math.round(this.fpsEma),
+        drawCalls: this.renderer.stats.drawCalls,
+        loadedTextures: this.renderer.textures.size,
+        loadedHndFrames: this.weapons.images.size,
+        loadedAudioClips: this.audio.stats.loaded,
+        activeWeapon: this.weapons.getWeaponDef().name,
+        weaponState: this.weapons.state,
+        cylinder: [...this.weapons.cylinder],
+        enemiesCount: this.director.enemies.length,
+        enemyTypesPresent: [...new Set(this.director.enemies.map((e) => e.kind))],
+        corpsesCount: this.director.corpses.length,
+        fallingTreesCount: this.fallingTrees.length,
+        worldDropsCount: this.worldDrops.length,
+        treesFelled: this.stateStore.stats.treesFelled || 0,
+        oresMined: this.stateStore.stats.oresMined || 0,
+        foesDefeated: this.stateStore.stats.foesDefeated,
+        gold: this.director.gold,
+        hp: Math.round(this.director.hp),
+        hunger: Math.round(this.director.hunger),
+        woodCount: this.inventory.countAll('wood'),
+        silverOreCount: this.inventory.countAll('silver_ore'),
+        discoveredCount: this.stateStore.discovered.size,
+        activeTab: this.hud.activeTab,
+        hatActive: !!this.activeHat,
+        quickdrawActive: this.weapons.quickdrawActive,
+        projectilesDeflected: this.director.metrics.projectilesDeflected,
+        loadedChunks: this.streamer.chunks.size,
+      }),
+      moveTo: (x, z, yaw = 0) => {
+        this.player.pos.x = x;
+        this.player.pos.z = z;
+        this.player.pos.y = sampleWorldHeight(x, z);
+        this.player.yaw = yaw;
+        this.player.pitch = -0.02;
+        this.streamer.initAtWorld(x, z);
+        for (let i = 0; i < 8; i++) {
+          const sp = this.streamer.streaming.worldToScene(x, z);
+          this.streamer.update(sp.x, sp.z, 0, 0, 4);
+        }
+        this.director.syncSpawnsFromChunks(this.streamer.chunks, this.player.pos, this.stateStore, false, null);
+      },
+      selectWeapon: (slot) => this.weapons.selectSlot(slot, this.audio),
+      fireWeapon: (alt = false) => this._fireCurrentWeapon(alt),
+      reloadWeapon: () => this.weapons.reload(this.inventory, this.audio, (m) => this.hud.toast(m)),
+      throwHat: () => this._handleHatThrow(),
+      toggleQuickdraw: () => this.weapons.toggleQuickdraw(this.audio, (m) => this.hud.toast(m)),
+      startSlide: () => this.weapons.startSlide(this.audio),
+      openTab: (tab) => this.hud.openTab(tab),
+      closeLedger: () => this.hud.closeLedger(),
+      openDialogue: (npcId) => this.hud.openDialogue(npcId),
+      craftRecipe: (id) => this.craftRecipe(id),
+      buildStructure: (id) => this.buildStructure(id),
+      enterDungeon: (locId) => this._enterDungeon(locId),
+      exitDungeon: () => this._exitDungeon(),
+      saveGame: () => this.saveGame(true),
+      loadGame: () => this.loadGame(),
+      findNearestTree: () => {
+        let best = null, bd = 9999;
+        for (const ch of this.streamer.chunks.values()) {
+          for (const n of (ch.harvestNodes || [])) {
+            if (n.harvested || n.kind !== 'tree') continue;
+            const d = Math.hypot(n.wx - this.player.pos.x, n.wz - this.player.pos.z);
+            if (d < bd) { bd = d; best = n; }
+          }
+        }
+        return best;
+      },
+      findNearestOre: () => {
+        let best = null, bd = 9999;
+        for (const ch of this.streamer.chunks.values()) {
+          for (const n of (ch.harvestNodes || [])) {
+            if (n.harvested || n.kind === 'tree') continue;
+            const d = Math.hypot(n.wx - this.player.pos.x, n.wz - this.player.pos.z);
+            if (d < bd) { bd = d; best = n; }
+          }
+        }
+        return best;
+      },
+      aimAt: (wx, wy, wz) => {
+        const dx = wx - this.player.pos.x;
+        const dz = wz - this.player.pos.z;
+        const dy = wy - (this.player.pos.y + this.player.eyeHeight);
+        this.player.yaw = Math.atan2(dx, -dz);
+        this.player.pitch = clamp(Math.atan2(dy, Math.hypot(dx, dz)), -1.1, 1.1);
+      },
     };
   }
 }
 
-// Boot immediately on page load and expose automation oracle cleanly
-const app = new WeirdWestOpenWorld();
-window.__weirdWestWorld = {
-  app,
-  getTelemetry: () => app.getTelemetry(),
-  teleportWorld: (wx, wz, yaw = 0, pitch = -0.04) => {
-    if (app.inDungeon) app.exitDungeon();
-    const sp = app.streamer.initAtWorld(wx, wz);
-    app.player.sceneX = sp.sceneX;
-    app.player.sceneZ = sp.sceneZ;
-    app.player.worldX = wx;
-    app.player.worldZ = wz;
-    app.player.sceneY = sampleWorldHeight(wx, wz);
-    app.player.yaw = yaw;
-    app.player.pitch = pitch;
-    app.streamer.flushQueue(49);
-    app.render();
-    return app.getTelemetry();
-  },
-  // Continuous step-by-step walk along a vector (triggers real chunk streaming, floating origin & unload!)
-  walkContinuous: (dx, dz, steps = 40) => {
-    const sx = dx / steps, sz = dz / steps;
-    for (let i = 0; i < steps; i++) {
-      app.player.sceneX += sx;
-      app.player.sceneZ += sz;
-      const res = app.streamer.update(app.player.sceneX, app.player.sceneZ, sx * 20, sz * 20, 6);
-      if (res.shifted) {
-        app.player.sceneX += res.dx;
-        app.player.sceneZ += res.dz;
-      }
-      const wc = app.streamer.streaming.sceneToWorld(app.player.sceneX, app.player.sceneZ);
-      app.player.worldX = wc.x;
-      app.player.worldZ = wc.z;
-      app.player.sceneY = Math.max(WATER_LEVEL - 0.5, sampleWorldHeight(wc.x, wc.z));
-      app.stateStore.stats.distanceWalked += Math.hypot(sx, sz);
-      app.director.syncExteriorSpawns(app.streamer.chunks, wc.x, wc.z, evaluateDaylight(app.minuteOfDay).isNight);
-    }
-    app.streamer.flushQueue(49);
-    app.step(0.016);
-    app.render();
-    return app.getTelemetry();
-  },
-  interact: () => { app.interact(); app.render(); return app.getTelemetry(); },
-  fire: (alt = false) => { app.fireWeapon(alt); app.render(); return app.getTelemetry(); },
-  setTime: (hour) => { app.minuteOfDay = hour * 60; app.render(); },
-  setWeather: (idx) => { app.weatherIndex = idx; app.render(); },
-  openMenu: (tab) => { app.openMenu(tab); app.render(); },
-  closeMenu: () => { app.closeMenu(); app.render(); },
-  toggleProfiler: (on) => { app.hud.showProfiler = on; app.render(); },
-  enterDungeon: (id) => { app.enterDungeon(id); app.render(); return app.getTelemetry(); },
-  exitDungeon: () => { app.exitDungeon(); app.render(); return app.getTelemetry(); },
-  quickSave: () => app.quickSave(),
-  quickLoad: () => app.quickLoad(),
-};
-
-app.boot().catch((e) => {
-  app.errors.push(String(e));
-  console.error(e);
+window.addEventListener('DOMContentLoaded', () => {
+  const game = new UnifiedWeirdWestGame();
+  game.init();
 });

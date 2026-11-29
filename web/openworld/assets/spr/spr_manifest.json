@@ -1,0 +1,1008 @@
+{
+ "sprites": {
+  "dbp_outlaw_w1": {
+   "w": 37,
+   "h": 57,
+   "src": "DBP30",
+   "orig": "MFPSA1.lmp"
+  },
+  "dbp_outlaw_w2": {
+   "w": 35,
+   "h": 57,
+   "src": "DBP30",
+   "orig": "MFPSC1.lmp"
+  },
+  "dbp_outlaw_atk": {
+   "w": 31,
+   "h": 57,
+   "src": "DBP30",
+   "orig": "MFPSF1.lmp"
+  },
+  "dbp_outlaw_dead": {
+   "w": 46,
+   "h": 56,
+   "src": "DBP30",
+   "orig": "MFPSN0.lmp"
+  },
+  "dbp_deputy_w1": {
+   "w": 36,
+   "h": 55,
+   "src": "DBP30",
+   "orig": "MFSPA1.lmp"
+  },
+  "dbp_deputy_w2": {
+   "w": 32,
+   "h": 55,
+   "src": "DBP30",
+   "orig": "MFSPC1.lmp"
+  },
+  "dbp_deputy_atk": {
+   "w": 27,
+   "h": 55,
+   "src": "DBP30",
+   "orig": "MFSPF1.lmp"
+  },
+  "dbp_deputy_dead": {
+   "w": 43,
+   "h": 56,
+   "src": "DBP30",
+   "orig": "MFSPN0.lmp"
+  },
+  "dbp_gatling_w1": {
+   "w": 40,
+   "h": 60,
+   "src": "DBP30",
+   "orig": "MFCPA1.lmp"
+  },
+  "dbp_gatling_w2": {
+   "w": 40,
+   "h": 60,
+   "src": "DBP30",
+   "orig": "MFCPC1.lmp"
+  },
+  "dbp_gatling_atk": {
+   "w": 40,
+   "h": 60,
+   "src": "DBP30",
+   "orig": "MFCPF1.lmp"
+  },
+  "dbp_gatling_dead": {
+   "w": 40,
+   "h": 30,
+   "src": "DBP30",
+   "orig": "MFCPN0.lmp"
+  },
+  "dbp_desperado_w1": {
+   "w": 37,
+   "h": 57,
+   "src": "DBP30",
+   "orig": "MFSGA1.lmp"
+  },
+  "dbp_desperado_w2": {
+   "w": 35,
+   "h": 57,
+   "src": "DBP30",
+   "orig": "MFSGC1.lmp"
+  },
+  "dbp_desperado_atk": {
+   "w": 36,
+   "h": 57,
+   "src": "DBP30",
+   "orig": "MFSGF1.lmp"
+  },
+  "dbp_desperado_dead": {
+   "w": 47,
+   "h": 17,
+   "src": "DBP30",
+   "orig": "MFSGN0.lmp"
+  },
+  "dbp_demon_w1": {
+   "w": 41,
+   "h": 60,
+   "src": "DBP30",
+   "orig": "MFTRA1.lmp"
+  },
+  "dbp_demon_w2": {
+   "w": 39,
+   "h": 63,
+   "src": "DBP30",
+   "orig": "MFTRC1.lmp"
+  },
+  "dbp_demon_atk": {
+   "w": 44,
+   "h": 58,
+   "src": "DBP30",
+   "orig": "MFTRF1.lmp"
+  },
+  "dbp_demon_dead": {
+   "w": 46,
+   "h": 65,
+   "src": "DBP30",
+   "orig": "MFTRN0.lmp"
+  },
+  "dbp_cannonier_w1": {
+   "w": 73,
+   "h": 70,
+   "src": "DBP30",
+   "orig": "MFFTA1.lmp"
+  },
+  "dbp_cannonier_w2": {
+   "w": 82,
+   "h": 73,
+   "src": "DBP30",
+   "orig": "MFFTC1.lmp"
+  },
+  "dbp_cannonier_atk": {
+   "w": 82,
+   "h": 73,
+   "src": "DBP30",
+   "orig": "MFFTF1.lmp"
+  },
+  "dbp_cannonier_dead": {
+   "w": 85,
+   "h": 59,
+   "src": "DBP30",
+   "orig": "MFFTN0.lmp"
+  },
+  "dbp_cursed_w1": {
+   "w": 32,
+   "h": 76,
+   "src": "DBP30",
+   "orig": "MFVLA1D1.lmp"
+  },
+  "dbp_cursed_w2": {
+   "w": 50,
+   "h": 75,
+   "src": "DBP30",
+   "orig": "MFVLC1F1.lmp"
+  },
+  "dbp_cursed_atk": {
+   "w": 73,
+   "h": 93,
+   "src": "DBP30",
+   "orig": "MFVLG1.lmp"
+  },
+  "dbp_cursed_dead": {
+   "w": 69,
+   "h": 108,
+   "src": "DBP30",
+   "orig": "MFVLL0.lmp"
+  },
+  "dbp_burt_w1": {
+   "w": 79,
+   "h": 112,
+   "src": "DBP30",
+   "orig": "MFCYA1.lmp"
+  },
+  "dbp_burt_w2": {
+   "w": 82,
+   "h": 112,
+   "src": "DBP30",
+   "orig": "MFCYC1.lmp"
+  },
+  "dbp_burt_atk": {
+   "w": 114,
+   "h": 110,
+   "src": "DBP30",
+   "orig": "MFCYF1.lmp"
+  },
+  "dbp_burt_dead": {
+   "w": 96,
+   "h": 56,
+   "src": "DBP30",
+   "orig": "MFCYN0.lmp"
+  },
+  "fist_bandito_w1": {
+   "w": 40,
+   "h": 60,
+   "src": "FISTFUL",
+   "orig": "BNDTA1.png"
+  },
+  "fist_bandito_w2": {
+   "w": 40,
+   "h": 60,
+   "src": "FISTFUL",
+   "orig": "BNDTC1.png"
+  },
+  "fist_bandito_atk": {
+   "w": 40,
+   "h": 60,
+   "src": "FISTFUL",
+   "orig": "BNDTF1.png"
+  },
+  "fist_bandito_dead": {
+   "w": 40,
+   "h": 30,
+   "src": "FISTFUL",
+   "orig": "BNDTN0.png"
+  },
+  "fist_rowdy_w1": {
+   "w": 37,
+   "h": 57,
+   "src": "FISTFUL",
+   "orig": "RWDYA1.png"
+  },
+  "fist_rowdy_w2": {
+   "w": 35,
+   "h": 57,
+   "src": "FISTFUL",
+   "orig": "RWDYC1.png"
+  },
+  "fist_rowdy_atk": {
+   "w": 36,
+   "h": 57,
+   "src": "FISTFUL",
+   "orig": "RWDYF1.png"
+  },
+  "fist_rowdy_dead": {
+   "w": 47,
+   "h": 17,
+   "src": "FISTFUL",
+   "orig": "RWDYN0.png"
+  },
+  "fist_gunslinger_w1": {
+   "w": 37,
+   "h": 57,
+   "src": "FISTFUL",
+   "orig": "GNSLA1.png"
+  },
+  "fist_gunslinger_w2": {
+   "w": 35,
+   "h": 57,
+   "src": "FISTFUL",
+   "orig": "GNSLC1.png"
+  },
+  "fist_gunslinger_atk": {
+   "w": 31,
+   "h": 57,
+   "src": "FISTFUL",
+   "orig": "GNSLF1.png"
+  },
+  "fist_gunslinger_dead": {
+   "w": 50,
+   "h": 60,
+   "src": "FISTFUL",
+   "orig": "GNSLM0.png"
+  },
+  "fist_sheriff_w1": {
+   "w": 36,
+   "h": 55,
+   "src": "FISTFUL",
+   "orig": "SHRFA1.png"
+  },
+  "fist_sheriff_w2": {
+   "w": 32,
+   "h": 55,
+   "src": "FISTFUL",
+   "orig": "SHRFC1.png"
+  },
+  "fist_sheriff_atk": {
+   "w": 27,
+   "h": 55,
+   "src": "FISTFUL",
+   "orig": "SHRFF1.png"
+  },
+  "fist_sheriff_dead": {
+   "w": 31,
+   "h": 62,
+   "src": "FISTFUL",
+   "orig": "SHRFG1.png"
+  },
+  "fist_zeke_w1": {
+   "w": 36,
+   "h": 56,
+   "src": "FISTFUL",
+   "orig": "ZEKEA1.png"
+  },
+  "fist_zeke_w2": {
+   "w": 34,
+   "h": 56,
+   "src": "FISTFUL",
+   "orig": "ZEKEC1.png"
+  },
+  "fist_zeke_atk": {
+   "w": 34,
+   "h": 56,
+   "src": "FISTFUL",
+   "orig": "ZEKEJ1.png"
+  },
+  "fist_zeke_dead": {
+   "w": 54,
+   "h": 56,
+   "src": "FISTFUL",
+   "orig": "ZEKES0.png"
+  },
+  "fist_townsfolk_w1": {
+   "w": 21,
+   "h": 49,
+   "src": "FISTFUL",
+   "orig": "BEGRA1.png"
+  },
+  "fist_townsfolk_w2": {
+   "w": 21,
+   "h": 49,
+   "src": "FISTFUL",
+   "orig": "BEGRC1.png"
+  },
+  "fist_townsfolk_atk": {
+   "w": 26,
+   "h": 53,
+   "src": "FISTFUL",
+   "orig": "BEGRE1.png"
+  },
+  "fist_townsfolk_dead": {
+   "w": 40,
+   "h": 12,
+   "src": "FISTFUL",
+   "orig": "BEGRN0.png"
+  },
+  "fist_chicken_w1": {
+   "w": 25,
+   "h": 20,
+   "src": "FISTFUL",
+   "orig": "CHKNA1.png"
+  },
+  "fist_chicken_w2": {
+   "w": 32,
+   "h": 22,
+   "src": "FISTFUL",
+   "orig": "CHKNC1.png"
+  },
+  "fist_chicken_atk": {
+   "w": 23,
+   "h": 23,
+   "src": "FISTFUL",
+   "orig": "CHKND1.png"
+  },
+  "fist_chicken_dead": {
+   "w": 6,
+   "h": 3,
+   "src": "FISTFUL",
+   "orig": "CHKNN0.png"
+  },
+  "fist_rattler_w1": {
+   "w": 12,
+   "h": 14,
+   "src": "FISTFUL",
+   "orig": "RATTA1.png"
+  },
+  "fist_rattler_w2": {
+   "w": 12,
+   "h": 14,
+   "src": "FISTFUL",
+   "orig": "RATTB1.png"
+  },
+  "fist_rattler_atk": {
+   "w": 12,
+   "h": 14,
+   "src": "FISTFUL",
+   "orig": "RATTB1.png"
+  },
+  "fist_rattler_dead": {
+   "w": 12,
+   "h": 14,
+   "src": "FISTFUL",
+   "orig": "RATTA1.png"
+  },
+  "fist_wraith_w1": {
+   "w": 54,
+   "h": 68,
+   "src": "FISTFUL",
+   "orig": "WRTHA1.png"
+  },
+  "fist_wraith_w2": {
+   "w": 53,
+   "h": 70,
+   "src": "FISTFUL",
+   "orig": "WRTHC1.png"
+  },
+  "fist_wraith_atk": {
+   "w": 128,
+   "h": 73,
+   "src": "FISTFUL",
+   "orig": "WRTHF1.png"
+  },
+  "fist_wraith_dead": {
+   "w": 105,
+   "h": 68,
+   "src": "FISTFUL",
+   "orig": "WRTHN0.png"
+  },
+  "fist_maulotaur_w1": {
+   "w": 68,
+   "h": 106,
+   "src": "FISTFUL",
+   "orig": "MNTRA1.png"
+  },
+  "fist_maulotaur_w2": {
+   "w": 78,
+   "h": 104,
+   "src": "FISTFUL",
+   "orig": "MNTRC1.png"
+  },
+  "fist_maulotaur_atk": {
+   "w": 102,
+   "h": 122,
+   "src": "FISTFUL",
+   "orig": "MNTRE1.png"
+  },
+  "fist_maulotaur_dead": {
+   "w": 128,
+   "h": 58,
+   "src": "FISTFUL",
+   "orig": "MNTRN0.png"
+  },
+  "r667_ghoul_w1": {
+   "w": 45,
+   "h": 65,
+   "src": "REALM667",
+   "orig": "GHULA1C1.png"
+  },
+  "r667_ghoul_w2": {
+   "w": 42,
+   "h": 67,
+   "src": "REALM667",
+   "orig": "GHULB1D1.png"
+  },
+  "r667_ghoul_atk": {
+   "w": 62,
+   "h": 65,
+   "src": "REALM667",
+   "orig": "GHULF1S1.png"
+  },
+  "r667_ghoul_dead": {
+   "w": 54,
+   "h": 14,
+   "src": "REALM667",
+   "orig": "GHULP0.png"
+  },
+  "r667_cultist_w1": {
+   "w": 34,
+   "h": 64,
+   "src": "REALM667",
+   "orig": "CULTA1C1"
+  },
+  "r667_cultist_w2": {
+   "w": 41,
+   "h": 63,
+   "src": "REALM667",
+   "orig": "CULTB1D1"
+  },
+  "r667_cultist_atk": {
+   "w": 40,
+   "h": 61,
+   "src": "REALM667",
+   "orig": "CULTF1"
+  },
+  "r667_cultist_dead": {
+   "w": 66,
+   "h": 61,
+   "src": "REALM667",
+   "orig": "CULTP0"
+  },
+  "r667_shadow_w1": {
+   "w": 35,
+   "h": 51,
+   "src": "REALM667",
+   "orig": "SHDWA1.png"
+  },
+  "r667_shadow_w2": {
+   "w": 37,
+   "h": 51,
+   "src": "REALM667",
+   "orig": "SHDWC1.png"
+  },
+  "r667_shadow_atk": {
+   "w": 51,
+   "h": 47,
+   "src": "REALM667",
+   "orig": "SHDWF1.png"
+  },
+  "r667_shadow_dead": {
+   "w": 17,
+   "h": 18,
+   "src": "REALM667",
+   "orig": "SHDWN0.png"
+  },
+  "r667_priest_w1": {
+   "w": 37,
+   "h": 64,
+   "src": "REALM667",
+   "orig": "UNDPA1.png"
+  },
+  "r667_priest_w2": {
+   "w": 34,
+   "h": 64,
+   "src": "REALM667",
+   "orig": "UNDPC1.png"
+  },
+  "r667_priest_atk": {
+   "w": 36,
+   "h": 61,
+   "src": "REALM667",
+   "orig": "UNDPF1.png"
+  },
+  "r667_priest_dead": {
+   "w": 65,
+   "h": 13,
+   "src": "REALM667",
+   "orig": "UNDPN0.png"
+  },
+  "r667_incarnate_w1": {
+   "w": 40,
+   "h": 79,
+   "src": "REALM667",
+   "orig": "INCAA1D1.png"
+  },
+  "r667_incarnate_w2": {
+   "w": 69,
+   "h": 87,
+   "src": "REALM667",
+   "orig": "INCAC1F1.png"
+  },
+  "r667_incarnate_atk": {
+   "w": 55,
+   "h": 72,
+   "src": "REALM667",
+   "orig": "INCAG1R1.png"
+  },
+  "r667_incarnate_dead": {
+   "w": 65,
+   "h": 21,
+   "src": "REALM667",
+   "orig": "INCAQ0.png"
+  },
+  "r667_hellhound_w1": {
+   "w": 14,
+   "h": 39,
+   "src": "REALM667",
+   "orig": "ROTDA1.png"
+  },
+  "r667_hellhound_w2": {
+   "w": 14,
+   "h": 33,
+   "src": "REALM667",
+   "orig": "ROTDC1.png"
+  },
+  "r667_hellhound_atk": {
+   "w": 14,
+   "h": 44,
+   "src": "REALM667",
+   "orig": "ROTDF1.png"
+  },
+  "r667_hellhound_dead": {
+   "w": 55,
+   "h": 14,
+   "src": "REALM667",
+   "orig": "ROTDK0.png"
+  },
+  "wagon": {
+   "w": 128,
+   "h": 104,
+   "src": "DBP30",
+   "orig": "MFWGA0.lmp"
+  },
+  "horse_bay": {
+   "w": 96,
+   "h": 85,
+   "src": "DBP30",
+   "orig": "MFH1A0.lmp"
+  },
+  "horse_pinto": {
+   "w": 91,
+   "h": 85,
+   "src": "DBP30",
+   "orig": "MFH2A0.lmp"
+  },
+  "poker_table": {
+   "w": 66,
+   "h": 55,
+   "src": "DBP30",
+   "orig": "MFT2A0.lmp"
+  },
+  "cow": {
+   "w": 65,
+   "h": 36,
+   "src": "DBP30",
+   "orig": "MFL1A0.lmp"
+  },
+  "vulture": {
+   "w": 57,
+   "h": 35,
+   "src": "DBP30",
+   "orig": "MFVTA0.lmp"
+  },
+  "frontier_dog": {
+   "w": 40,
+   "h": 40,
+   "src": "DBP30",
+   "orig": "MFDGA0.lmp"
+  },
+  "tnt_barrel": {
+   "w": 32,
+   "h": 40,
+   "src": "DBP30",
+   "orig": "MFBRA0.lmp"
+  },
+  "oak_barrel": {
+   "w": 47,
+   "h": 55,
+   "src": "DBP30",
+   "orig": "MFOKA0.lmp"
+  },
+  "siesta_npc": {
+   "w": 46,
+   "h": 45,
+   "src": "DBP30",
+   "orig": "MFS1A0.lmp"
+  },
+  "telegraph_sp": {
+   "w": 128,
+   "h": 128,
+   "src": "DBP30",
+   "orig": "MFTLA0.lmp"
+  },
+  "grave_cross": {
+   "w": 34,
+   "h": 46,
+   "src": "DBP30",
+   "orig": "MFCRA0.lmp"
+  },
+  "shrine_cross": {
+   "w": 80,
+   "h": 123,
+   "src": "DBP30",
+   "orig": "MFELA0.lmp"
+  },
+  "cactus_tall": {
+   "w": 46,
+   "h": 61,
+   "src": "DBP30",
+   "orig": "MFC2A0.lmp"
+  },
+  "cactus_flwr": {
+   "w": 18,
+   "h": 34,
+   "src": "DBP30",
+   "orig": "MFC3A0.lmp"
+  },
+  "flour_sack": {
+   "w": 34,
+   "h": 35,
+   "src": "DBP30",
+   "orig": "MFFLA0.lmp"
+  },
+  "gold_bag": {
+   "w": 27,
+   "h": 30,
+   "src": "DBP30",
+   "orig": "MFGDA0.lmp"
+  },
+  "snake_oil": {
+   "w": 8,
+   "h": 25,
+   "src": "DBP30",
+   "orig": "MFB1A0.lmp"
+  },
+  "turkey_food": {
+   "w": 32,
+   "h": 17,
+   "src": "DBP30",
+   "orig": "MFTKA0.lmp"
+  },
+  "carrots_food": {
+   "w": 20,
+   "h": 22,
+   "src": "DBP30",
+   "orig": "MFCTA0.lmp"
+  },
+  "saddlebag": {
+   "w": 30,
+   "h": 30,
+   "src": "DBP30",
+   "orig": "MFBKA0.lmp"
+  },
+  "occult_skull": {
+   "w": 63,
+   "h": 36,
+   "src": "DBP30",
+   "orig": "MFSKA0.lmp"
+  },
+  "gravestone": {
+   "w": 34,
+   "h": 46,
+   "src": "DBP30",
+   "orig": "MFCRA0.lmp"
+  },
+  "whiskey_btl": {
+   "w": 20,
+   "h": 28,
+   "src": "FISTFUL",
+   "orig": "whisA0.png"
+  },
+  "fist_barrel": {
+   "w": 23,
+   "h": 32,
+   "src": "FISTFUL",
+   "orig": "BARWA0.png"
+  },
+  "proj_hat": {
+   "w": 18,
+   "h": 12,
+   "src": "HND",
+   "orig": "COHTA1.png"
+  },
+  "proj_boomerang": {
+   "w": 43,
+   "h": 10,
+   "src": "HND",
+   "orig": "BMRGA0.png"
+  },
+  "proj_arrow": {
+   "w": 9,
+   "h": 8,
+   "src": "HND",
+   "orig": "ARROA1.png"
+  },
+  "proj_grenade": {
+   "w": 23,
+   "h": 22,
+   "src": "HND",
+   "orig": "GNDEA0.png"
+  },
+  "fx_expl_1": {
+   "w": 62,
+   "h": 63,
+   "src": "HND",
+   "orig": "BXPLA0.png"
+  },
+  "fx_expl_2": {
+   "w": 96,
+   "h": 95,
+   "src": "HND",
+   "orig": "BXPLE0.png"
+  },
+  "fx_flame": {
+   "w": 40,
+   "h": 47,
+   "src": "HND",
+   "orig": "FLFRA0.png"
+  },
+  "tree_pine": {
+   "w": 98,
+   "h": 128,
+   "src": "SURVIVALISM/WW",
+   "orig": "NTREA0.png"
+  },
+  "tree_dead": {
+   "w": 61,
+   "h": 128,
+   "src": "SURVIVALISM/WW",
+   "orig": "NTRFA0.png"
+  },
+  "tree_gnarled": {
+   "w": 62,
+   "h": 128,
+   "src": "SURVIVALISM/WW",
+   "orig": "NTRGA0.png"
+  },
+  "tree_swamp": {
+   "w": 66,
+   "h": 128,
+   "src": "SURVIVALISM/WW",
+   "orig": "NTRHA0.png"
+  },
+  "timber_log": {
+   "w": 38,
+   "h": 42,
+   "src": "SURVIVALISM/WW",
+   "orig": "LOG2A0.png"
+  },
+  "rock_prop": {
+   "w": 35,
+   "h": 24,
+   "src": "SURVIVALISM/WW",
+   "orig": "NROKA0.png"
+  },
+  "bush": {
+   "w": 18,
+   "h": 42,
+   "src": "SURVIVALISM/WW",
+   "orig": "DFFAX0.png"
+  },
+  "ore_iron": {
+   "w": 51,
+   "h": 79,
+   "src": "SURVIVALISM",
+   "orig": "IRRKA0.png"
+  },
+  "ore_silver": {
+   "w": 51,
+   "h": 79,
+   "src": "SURVIVALISM",
+   "orig": "SCRKA0.png"
+  },
+  "ore_coal": {
+   "w": 51,
+   "h": 79,
+   "src": "SURVIVALISM",
+   "orig": "SCRKB0.png"
+  },
+  "berry_bush": {
+   "w": 47,
+   "h": 38,
+   "src": "SURVIVALISM",
+   "orig": "BPLNA0.png"
+  },
+  "df_tree_oak": {
+   "w": 70,
+   "h": 128,
+   "src": "SURVIVALISM",
+   "orig": "DFFCA0.png"
+  },
+  "df_tree_pine": {
+   "w": 34,
+   "h": 59,
+   "src": "SURVIVALISM",
+   "orig": "DFFAA0.png"
+  },
+  "crow_bird": {
+   "w": 47,
+   "h": 30,
+   "src": "FISTFUL",
+   "orig": "BBRDA1.png"
+  },
+  "tree_stump": {
+   "w": 48,
+   "h": 36,
+   "src": "GENERATED_GAP",
+   "orig": "tree_stump.png"
+  }
+ },
+ "actors": {
+  "dbp_outlaw": {
+   "w1": "dbp_outlaw_w1",
+   "w2": "dbp_outlaw_w2",
+   "atk": "dbp_outlaw_atk",
+   "dead": "dbp_outlaw_dead"
+  },
+  "dbp_deputy": {
+   "w1": "dbp_deputy_w1",
+   "w2": "dbp_deputy_w2",
+   "atk": "dbp_deputy_atk",
+   "dead": "dbp_deputy_dead"
+  },
+  "dbp_gatling": {
+   "w1": "dbp_gatling_w1",
+   "w2": "dbp_gatling_w2",
+   "atk": "dbp_gatling_atk",
+   "dead": "dbp_gatling_dead"
+  },
+  "dbp_desperado": {
+   "w1": "dbp_desperado_w1",
+   "w2": "dbp_desperado_w2",
+   "atk": "dbp_desperado_atk",
+   "dead": "dbp_desperado_dead"
+  },
+  "dbp_demon": {
+   "w1": "dbp_demon_w1",
+   "w2": "dbp_demon_w2",
+   "atk": "dbp_demon_atk",
+   "dead": "dbp_demon_dead"
+  },
+  "dbp_cannonier": {
+   "w1": "dbp_cannonier_w1",
+   "w2": "dbp_cannonier_w2",
+   "atk": "dbp_cannonier_atk",
+   "dead": "dbp_cannonier_dead"
+  },
+  "dbp_cursed": {
+   "w1": "dbp_cursed_w1",
+   "w2": "dbp_cursed_w2",
+   "atk": "dbp_cursed_atk",
+   "dead": "dbp_cursed_dead"
+  },
+  "dbp_burt": {
+   "w1": "dbp_burt_w1",
+   "w2": "dbp_burt_w2",
+   "atk": "dbp_burt_atk",
+   "dead": "dbp_burt_dead"
+  },
+  "fist_bandito": {
+   "w1": "fist_bandito_w1",
+   "w2": "fist_bandito_w2",
+   "atk": "fist_bandito_atk",
+   "dead": "fist_bandito_dead"
+  },
+  "fist_rowdy": {
+   "w1": "fist_rowdy_w1",
+   "w2": "fist_rowdy_w2",
+   "atk": "fist_rowdy_atk",
+   "dead": "fist_rowdy_dead"
+  },
+  "fist_gunslinger": {
+   "w1": "fist_gunslinger_w1",
+   "w2": "fist_gunslinger_w2",
+   "atk": "fist_gunslinger_atk",
+   "dead": "fist_gunslinger_dead"
+  },
+  "fist_sheriff": {
+   "w1": "fist_sheriff_w1",
+   "w2": "fist_sheriff_w2",
+   "atk": "fist_sheriff_atk",
+   "dead": "fist_sheriff_dead"
+  },
+  "fist_zeke": {
+   "w1": "fist_zeke_w1",
+   "w2": "fist_zeke_w2",
+   "atk": "fist_zeke_atk",
+   "dead": "fist_zeke_dead"
+  },
+  "fist_townsfolk": {
+   "w1": "fist_townsfolk_w1",
+   "w2": "fist_townsfolk_w2",
+   "atk": "fist_townsfolk_atk",
+   "dead": "fist_townsfolk_dead"
+  },
+  "fist_chicken": {
+   "w1": "fist_chicken_w1",
+   "w2": "fist_chicken_w2",
+   "atk": "fist_chicken_atk",
+   "dead": "fist_chicken_dead"
+  },
+  "fist_rattler": {
+   "w1": "fist_rattler_w1",
+   "w2": "fist_rattler_w2",
+   "atk": "fist_rattler_atk",
+   "dead": "fist_rattler_dead"
+  },
+  "fist_wraith": {
+   "w1": "fist_wraith_w1",
+   "w2": "fist_wraith_w2",
+   "atk": "fist_wraith_atk",
+   "dead": "fist_wraith_dead"
+  },
+  "fist_maulotaur": {
+   "w1": "fist_maulotaur_w1",
+   "w2": "fist_maulotaur_w2",
+   "atk": "fist_maulotaur_atk",
+   "dead": "fist_maulotaur_dead"
+  },
+  "r667_ghoul": {
+   "w1": "r667_ghoul_w1",
+   "w2": "r667_ghoul_w2",
+   "atk": "r667_ghoul_atk",
+   "dead": "r667_ghoul_dead"
+  },
+  "r667_cultist": {
+   "w1": "r667_cultist_w1",
+   "w2": "r667_cultist_w2",
+   "atk": "r667_cultist_atk",
+   "dead": "r667_cultist_dead"
+  },
+  "r667_shadow": {
+   "w1": "r667_shadow_w1",
+   "w2": "r667_shadow_w2",
+   "atk": "r667_shadow_atk",
+   "dead": "r667_shadow_dead"
+  },
+  "r667_priest": {
+   "w1": "r667_priest_w1",
+   "w2": "r667_priest_w2",
+   "atk": "r667_priest_atk",
+   "dead": "r667_priest_dead"
+  },
+  "r667_incarnate": {
+   "w1": "r667_incarnate_w1",
+   "w2": "r667_incarnate_w2",
+   "atk": "r667_incarnate_atk",
+   "dead": "r667_incarnate_dead"
+  },
+  "r667_hellhound": {
+   "w1": "r667_hellhound_w1",
+   "w2": "r667_hellhound_w2",
+   "atk": "r667_hellhound_atk",
+   "dead": "r667_hellhound_dead"
+  }
+ }
+}

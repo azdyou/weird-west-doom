@@ -54,8 +54,17 @@ export class DungeonExpedition {
     ];
     const hasRoom = (gx, gz) => rooms.some((r) => r.gx === gx && r.gz === gz);
 
-    const wallTex = this.theme === 'crypt' ? 'bank_stone' : this.theme === 'occult_ruins' ? 'rift_stone' : 'cave_rock';
-    const floorTex = this.theme === 'crypt' ? 'cobble' : 'cave_rock';
+    const wallTex = this.theme === 'tempio_diablo' ? 'chapel_wall'
+      : this.theme === 'chaco_crypt' ? 'fist_adobe'
+      : this.theme === 'crypt' ? 'bank_stone'
+      : this.theme === 'occult_ruins' ? 'rift_stone' : 'cave_rock';
+    const floorTex = this.theme === 'tempio_diablo' || this.theme === 'crypt' ? 'cobble' : 'cave_rock';
+    const foeRegion = this.theme === 'tempio_diablo' ? 'tempio_diablo'
+      : this.theme === 'chaco_crypt' ? 'chaco_canyon'
+      : this.theme === 'occult_ruins' ? 'eschaton_monolith' : 'black_hollow_mine';
+    const bossKind = this.theme === 'tempio_diablo' ? 'dbp_demon'
+      : this.theme === 'chaco_crypt' ? 'dbp_cursed'
+      : this.theme === 'occult_ruins' ? 'fist_maulotaur' : 'r667_incarnate';
     const cs = this.cellSize;
     const hw = cs * 0.5;
     const h = this.wallH;
@@ -108,7 +117,7 @@ export class DungeonExpedition {
           id: oid, kind: 'ore_silver', label: 'Mine Pure Expedition Silver Vein',
           wx: cx, wy: 1.0, wz: cz, radius: 3.2,
         });
-        this.spawnPoints.push({ id: `dfoe_${r.gx}_${r.gz}`, wx: cx + (r.gx * 2.5), wy: 0, wz: cz - 1.8, biome: 'mine' });
+        this.spawnPoints.push({ id: `dfoe_${r.gx}_${r.gz}`, wx: cx + (r.gx * 2.5), wy: 0, wz: cz - 1.8, biome: 'occult_rift', region: foeRegion });
       } else if (r.kind === 'shrine') {
         this.sprites.push({ id: 'dng_shrine', tex: 'shrine_altar', wx: cx, wy: 0, wz: cz, w: 2.0, h: 3.1, emissive: true });
         this.interactables.push({
@@ -118,7 +127,8 @@ export class DungeonExpedition {
         });
       } else if (r.kind === 'drift' || r.kind === 'junction') {
         this.sprites.push({ id: `lan_${r.gx}_${r.gz}`, tex: 'lantern', wx: cx - 3.6, wy: 0, wz: cz, w: 0.8, h: 1.3, emissive: true });
-        this.spawnPoints.push({ id: `dfoe_${r.gx}_${r.gz}`, wx: cx + 1.5, wy: 0, wz: cz, biome: 'mine' });
+        this.sprites.push({ id: `tnt_${r.gx}_${r.gz}`, tex: 'tnt_barrel', wx: cx + 3.2, wy: 0, wz: cz - 2.2, w: 1.15, h: 1.35 });
+        this.spawnPoints.push({ id: `dfoe_${r.gx}_${r.gz}`, wx: cx + 1.5, wy: 0, wz: cz, biome: 'occult_rift', region: foeRegion });
       } else if (r.kind === 'vault') {
         // Deep Vault Chest + Boss / Champion Anchor
         this.sprites.push({ id: 'dng_vault_chest', tex: 'crate', wx: cx, wy: 0, wz: cz - 3.2, w: 1.8, h: 1.5 });
@@ -127,7 +137,7 @@ export class DungeonExpedition {
           label: 'Claim Expedition Relic Vault (+Gold, +XP, +Silver)',
           wx: cx, wy: 0.9, wz: cz - 3.2, radius: 3.6,
         });
-        this.spawnPoints.push({ id: 'dfoe_boss', wx: cx, wy: 0, wz: cz + 1.2, biome: 'mine', boss: true });
+        this.spawnPoints.push({ id: 'dfoe_boss', wx: cx, wy: 0, wz: cz + 1.2, biome: 'occult_rift', region: foeRegion, forceKind: bossKind, boss: true });
       }
     }
   }

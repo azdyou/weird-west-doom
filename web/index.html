@@ -1,1167 +1,270 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='16,2 20,11 30,12 22,19 25,29 16,24 7,29 10,19 2,12 12,11' fill='%23ffd27d' stroke='%235e381a' stroke-width='2'/%3E%3C/svg%3E">
-<title>THE COWBOY GAME — A Fistful of High Noon</title>
-<style>
-  :root {
-    --bg-deep: #120905;
-    --bg-panel: rgba(24, 13, 8, 0.94);
-    --bg-card: rgba(42, 22, 12, 0.86);
-    --border-gold: #c98a3a;
-    --border-dim: #5e381a;
-    --gold: #ffd27d;
-    --amber: #f09c42;
-    --crimson: #c43723;
-    --parchment: #e7d1b0;
-    --muted: #a68967;
-    --aspect-w: 16;
-    --aspect-h: 9;
-  }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0; padding: 0;
-    width: 100%; height: 100%;
-    overflow: hidden;
-    background: radial-gradient(ellipse at 50% 30%, #2a1208 0%, #120804 70%, #070302 100%);
-    color: var(--parchment);
-    font-family: Georgia, "Times New Roman", serif;
-  }
-  body {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-  }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23181009'/><text x='16' y='23' font-size='20' text-anchor='middle' fill='%23f0c36d'>★</text></svg>" />
+  <title>THE WEIRD WEST — Unified Open-World Gunslinger Frontier</title>
+  <style>
+    :root {
+      --bg: #0f0a06;
+      --panel: rgba(20, 13, 8, 0.90);
+      --panel-solid: #181009;
+      --border: #9e6e35;
+      --gold: #f0c36d;
+      --cream: #f4e6ca;
+      --muted: #b89e78;
+      --rust: #b53a24;
+      --sage: #5c8a47;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--cream); font-family: Georgia, 'Times New Roman', serif; }
 
-  /* Stage wrapper holding canvas & overlays */
-  #stage {
-    position: relative;
-    width: min(100vw, calc(100vh * var(--aspect-w) / var(--aspect-h)));
-    height: min(100vh, calc(100vw * var(--aspect-h) / var(--aspect-w)));
-    background: #000;
-    box-shadow: 0 0 48px rgba(0, 0, 0, 0.88), 0 0 0 1px rgba(201, 138, 58, 0.28);
-  }
-  #canvas {
-    display: block;
-    width: 100%; height: 100%;
-    background: #000;
-    cursor: crosshair;
-  }
+    /* Live Fullscreen 3D Frontier + Canvas2D Weapon/HUD Overlay */
+    #gl-canvas, #hud-canvas {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
+    }
+    #gl-canvas { z-index: 1; }
+    #hud-canvas { z-index: 2; pointer-events: none; }
 
-  /* Compact top HUD bar while playing */
-  #topbar {
-    position: absolute;
-    top: 8px; left: 8px; right: 8px;
-    display: flex; align-items: center; justify-content: space-between;
-    pointer-events: none;
-    z-index: 20;
-    opacity: 0;
-    transition: opacity 0.25s ease;
-  }
-  #topbar.visible { opacity: 1; }
-  #topbar .bar-group {
-    display: flex; gap: 6px; align-items: center;
-    pointer-events: auto;
-  }
-  .pill {
-    background: rgba(18, 9, 5, 0.82);
-    border: 1px solid var(--border-dim);
-    color: var(--parchment);
-    padding: 4px 9px;
-    border-radius: 3px;
-    font: 600 11px/1.2 system-ui, -apple-system, sans-serif;
-    letter-spacing: 0.4px;
-    text-decoration: none;
-    cursor: pointer;
-    user-select: none;
-  }
-  .pill:hover { border-color: var(--border-gold); color: var(--gold); }
-  .pill.accent { border-color: var(--border-gold); color: var(--gold); }
-  .pill.status { pointer-events: none; color: #9de28c; border-color: #36592e; }
+    /* ===== ONE UNIFIED MAIN MENU (ZERO SEPARATE GAME MODES!) ===== */
+    #unified-main-menu {
+      position: fixed; inset: 0; z-index: 20;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(ellipse at center, rgba(16, 10, 6, 0.30) 0%, rgba(10, 6, 3, 0.86) 100%);
+      padding: 24px;
+    }
+    .menu-card {
+      width: min(620px, 94vw);
+      background: rgba(20, 12, 7, 0.88);
+      border: 2px solid var(--border);
+      box-shadow: 0 24px 64px rgba(0,0,0,0.78), inset 0 0 0 1px rgba(240,195,109,0.22);
+      padding: 32px 36px;
+      text-align: center;
+    }
+    .menu-kicker {
+      font-size: 11px; letter-spacing: 3.5px; text-transform: uppercase;
+      color: var(--gold); margin-bottom: 8px;
+    }
+    .menu-title {
+      font-size: clamp(34px, 5vw, 52px); letter-spacing: 3px; color: var(--cream);
+      text-shadow: 0 4px 18px rgba(0,0,0,0.9), 0 0 24px rgba(212,130,40,0.35);
+      margin-bottom: 8px;
+    }
+    .menu-sub {
+      font-size: 14px; color: var(--muted); line-height: 1.5; margin-bottom: 24px;
+    }
+    .menu-actions { display: flex; flex-direction: column; gap: 10px; max-width: 340px; margin: 0 auto 18px; }
+    .ww-btn {
+      padding: 13px 20px; font-family: Georgia, serif; font-size: 15px; font-weight: bold;
+      letter-spacing: 1px; text-transform: uppercase; cursor: pointer;
+      color: #1a0f06; background: linear-gradient(180deg, #f3ca74, #c68834);
+      border: 1px solid #ffe4a0; box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+      transition: transform 0.1s, filter 0.15s;
+    }
+    .ww-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .ww-btn.secondary {
+      color: var(--cream); background: rgba(42, 27, 15, 0.9); border: 1px solid var(--border);
+    }
+    #menu-load-status { font-size: 12px; color: var(--gold); min-height: 18px; margin-top: 8px; }
+    #menu-controls-card {
+      margin-top: 14px; text-align: left; font-size: 12px; line-height: 1.55;
+      color: var(--cream); background: rgba(12, 8, 5, 0.85);
+      border: 1px solid rgba(158, 110, 53, 0.55); padding: 12px 14px;
+    }
+    #menu-controls-card b { color: var(--gold); }
 
-  /* Launcher modal */
-  #launcher {
-    position: absolute; inset: 0;
-    z-index: 30;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    padding: 18px 22px;
-    background:
-      radial-gradient(circle at 50% 18%, rgba(235, 128, 42, 0.24), transparent 56%),
-      linear-gradient(180deg, rgba(24, 10, 5, 0.94) 0%, rgba(14, 6, 3, 0.97) 100%);
-    overflow-y: auto;
-  }
-  #launcher[hidden] { display: none; }
+    /* ===== MINIMAL IN-WORLD WESTERN HUD ===== */
+    #hud-root { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+    #hud-region-banner {
+      position: fixed; top: 40px; left: 50%; transform: translateX(-50%);
+      font-size: 12px; letter-spacing: 1.4px; text-transform: uppercase;
+      color: var(--gold); background: rgba(16, 10, 5, 0.72);
+      border: 1px solid rgba(158, 110, 53, 0.45); padding: 3px 12px;
+      text-shadow: 0 1px 3px #000;
+    }
+    #hud-vitals {
+      position: fixed; left: 16px; bottom: 16px; width: 224px;
+      background: rgba(18, 11, 6, 0.78); border: 1px solid rgba(158, 110, 53, 0.65);
+      padding: 8px 10px; font-size: 11px;
+    }
+    .v-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .v-row span { width: 32px; color: var(--muted); font-weight: bold; }
+    .v-bar { flex: 1; height: 7px; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.12); overflow: hidden; }
+    .v-bar > div { height: 100%; transition: width 0.12s; }
+    .v-row b { min-width: 28px; text-align: right; color: var(--cream); font-size: 10px; }
+    .v-meta { margin-top: 5px; padding-top: 4px; border-top: 1px solid rgba(158,110,53,0.3); color: var(--muted); font-size: 11px; }
+    .v-meta b { color: var(--gold); }
 
-  .brand-kicker {
-    font: 700 11px/1 system-ui, sans-serif;
-    letter-spacing: 3px;
-    text-transform: uppercase;
-    color: var(--amber);
-    margin-bottom: 4px;
-  }
-  .brand-title {
-    margin: 0;
-    font-size: clamp(26px, 4.2vw, 44px);
-    letter-spacing: 2.5px;
-    color: var(--gold);
-    text-shadow: 0 3px 0 #3a1406, 0 6px 24px rgba(240, 124, 34, 0.35);
-    text-align: center;
-  }
-  .brand-sub {
-    margin: 4px 0 14px;
-    font: 500 13px/1.35 system-ui, sans-serif;
-    color: var(--muted);
-    text-align: center;
-    max-width: 660px;
-  }
+    #hud-weapon-plate {
+      position: fixed; right: 16px; bottom: 16px; width: 295px;
+      background: rgba(18, 11, 6, 0.80); border: 1px solid rgba(158, 110, 53, 0.65);
+      padding: 8px 12px; text-align: right;
+    }
+    .wp-title { font-size: 13px; font-weight: bold; color: var(--gold); }
+    .wp-src { font-size: 10px; color: var(--muted); font-weight: normal; }
+    .wp-ammo { font-size: 19px; font-weight: bold; color: var(--cream); margin: 2px 0; }
+    .wp-st { font-size: 10px; color: #e29e4c; letter-spacing: 1px; margin-left: 6px; }
+    .cyl-row { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin: 4px 0; }
+    .cyl-dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #5a4224; display: inline-block; }
+    .cyl-dot.cur { outline: 2px solid #ffe066; }
+    .c-lead { background: #d9a03b; }
+    .c-silver { background: #bfe9ff; }
+    .c-salt { background: #f3f0e6; }
+    .c-spent { background: #5a3f22; }
+    .c-empty { background: #1c130b; }
+    .cyl-tag { font-size: 10px; color: var(--cream); margin-left: 4px; }
+    .wp-hints { font-size: 9.5px; color: var(--muted); margin-top: 4px; }
 
-  .panel {
-    width: 100%;
-    max-width: 780px;
-    background: var(--bg-panel);
-    border: 1px solid var(--border-gold);
-    box-shadow: inset 0 0 0 1px rgba(94, 56, 26, 0.6), 0 16px 40px rgba(0, 0, 0, 0.65);
-    border-radius: 6px;
-    padding: 14px 16px;
-  }
+    #hud-hotbar {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 3px; flex-wrap: nowrap;
+      background: rgba(16, 10, 6, 0.72); border: 1px solid rgba(158,110,53,0.45); padding: 4px 6px;
+    }
+    .hb-slot { font-size: 9.5px; padding: 2px 5px; color: var(--muted); border: 1px solid transparent; white-space: nowrap; }
+    .hb-slot.active { color: #1b0f05; background: var(--gold); border-color: #fff0c2; font-weight: bold; }
+    .hb-slot b { opacity: 0.85; }
 
-  .mission-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-  .mission-card {
-    background: var(--bg-card);
-    border: 1px solid var(--border-dim);
-    border-radius: 4px;
-    padding: 9px 11px;
-    text-align: left;
-    cursor: pointer;
-    transition: border-color 0.14s, transform 0.12s, background 0.14s;
-    color: var(--parchment);
-    font-family: inherit;
-  }
-  .mission-card:hover {
-    border-color: var(--border-gold);
-    background: rgba(62, 31, 15, 0.92);
-    transform: translateY(-1px);
-  }
-  .mission-card.selected {
-    border-color: var(--gold);
-    background: linear-gradient(180deg, rgba(96, 44, 16, 0.92), rgba(54, 24, 10, 0.94));
-    box-shadow: 0 0 0 1px rgba(255, 210, 125, 0.45);
-  }
-  .mission-tag {
-    display: inline-block;
-    font: 700 9.5px/1 system-ui, sans-serif;
-    letter-spacing: 0.8px;
-    text-transform: uppercase;
-    padding: 2px 5px;
-    border-radius: 2px;
-    margin-bottom: 4px;
-    background: rgba(201, 138, 58, 0.22);
-    color: var(--gold);
-  }
-  .mission-tag.boss { background: rgba(196, 55, 35, 0.35); color: #ffb3a6; }
-  .mission-tag.reg  { background: rgba(70, 132, 180, 0.28); color: #a7d8ff; }
-  .mission-tag.ww   { background: rgba(48, 168, 148, 0.32); color: #9cf5e4; }
-  .mission-card.featured {
-    grid-column: 1 / -1;
-    border-color: rgba(124, 214, 198, 0.55);
-    background: linear-gradient(90deg, rgba(46, 26, 16, 0.95), rgba(20, 32, 34, 0.92));
-  }
-  .mission-card.featured.selected {
-    border-color: var(--gold);
-    background: linear-gradient(90deg, rgba(84, 38, 16, 0.96), rgba(26, 48, 46, 0.95));
-    box-shadow: 0 0 0 1px rgba(255, 210, 125, 0.55), 0 0 18px rgba(78, 214, 198, 0.2);
-  }
-  .mission-name {
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--gold);
-    margin: 0 0 2px;
-  }
-  .mission-desc {
-    font: 400 11.5px/1.3 system-ui, sans-serif;
-    color: var(--muted);
-    margin: 0;
-  }
+    #interact-prompt {
+      position: fixed; bottom: 108px; left: 50%; transform: translateX(-50%);
+      background: rgba(20, 12, 6, 0.88); border: 1px solid var(--gold);
+      color: var(--gold); font-size: 13px; font-weight: bold; padding: 6px 16px;
+    }
 
-  .controls-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: center;
-    justify-content: space-between;
-    padding-top: 10px;
-    border-top: 1px solid rgba(94, 56, 26, 0.7);
-  }
-  .settings-group {
-    display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
-  }
-  .field {
-    display: flex; flex-direction: column; gap: 2px;
-  }
-  .field label {
-    font: 700 10px/1 system-ui, sans-serif;
-    text-transform: uppercase;
-    letter-spacing: 0.7px;
-    color: var(--muted);
-  }
-  .field select {
-    background: #1a0d07;
-    color: var(--parchment);
-    border: 1px solid var(--border-dim);
-    border-radius: 3px;
-    padding: 5px 8px;
-    font: 600 12px system-ui, sans-serif;
-    cursor: pointer;
-  }
-  .field select:focus { outline: none; border-color: var(--border-gold); }
+    /* ===== UNIFIED FRONTIER LEDGER (INVENTORY / CRAFTING / ATLAS / QUESTS / DIALOGUE) ===== */
+    #frontier-ledger {
+      position: fixed; inset: 0; z-index: 15;
+      background: rgba(10, 6, 3, 0.74);
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .ledger-window {
+      width: min(1020px, 95vw); height: min(680px, 90vh);
+      background: var(--panel-solid); border: 2px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.85);
+    }
+    .ledger-header {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #23160b; border-bottom: 1px solid var(--border); padding: 10px 16px;
+    }
+    #ledger-title { font-size: 16px; color: var(--gold); letter-spacing: 0.6px; }
+    .ledger-tabs { display: flex; gap: 6px; }
+    .ledger-tabs button, .ww-tab-mini, .ww-btn-sm {
+      font-family: Georgia, serif; font-size: 12px; cursor: pointer;
+      padding: 5px 11px; color: var(--cream); background: #2e1e10; border: 1px solid var(--border);
+    }
+    .ledger-tabs button.active, .ww-tab-mini.active { background: var(--gold); color: #1a0f06; font-weight: bold; }
+    .ww-btn-sm:hover { filter: brightness(1.15); }
+    .ww-btn-sm.danger { border-color: #a63526; color: #f4a498; }
+    .ww-btn-sm.disabled, .ww-btn-sm:disabled { opacity: 0.4; cursor: not-allowed; }
 
-  .action-group {
-    display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
-  }
-  .btn-play {
-    background: linear-gradient(180deg, #d87a24 0%, #a84912 100%);
-    color: #fff8ea;
-    border: 1px solid var(--gold);
-    border-radius: 4px;
-    padding: 10px 22px;
-    font: 800 14px/1 system-ui, sans-serif;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    cursor: pointer;
-    box-shadow: 0 4px 16px rgba(216, 122, 36, 0.35);
-  }
-  .btn-play:hover { filter: brightness(1.1); }
-  .btn-play:disabled { opacity: 0.55; cursor: wait; }
-  .btn-secondary {
-    background: rgba(34, 20, 12, 0.9);
-    color: var(--parchment);
-    border: 1px solid var(--border-dim);
-    border-radius: 4px;
-    padding: 9px 12px;
-    font: 600 12px/1 system-ui, sans-serif;
-    text-decoration: none;
-    cursor: pointer;
-  }
-  .btn-secondary:hover { border-color: var(--border-gold); color: var(--gold); }
+    #ledger-body { flex: 1; overflow-y: auto; padding: 14px 16px; }
+    .ledger-summary-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+      background: #22150a; border: 1px solid rgba(158,110,53,0.45); padding: 8px 12px;
+      font-size: 12px; margin-bottom: 10px;
+    }
+    .ledger-summary-bar b { color: var(--gold); }
+    .inv-cat-row { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
+    .ledger-split-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .ledger-col h4 { color: var(--gold); font-size: 13px; border-bottom: 1px solid rgba(158,110,53,0.4); padding-bottom: 4px; margin-bottom: 8px; }
+    .inv-list { display: flex; flex-direction: column; gap: 6px; max-height: 440px; overflow-y: auto; }
+    .inv-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: #21150b; border: 1px solid rgba(158,110,53,0.35); padding: 7px 9px;
+    }
+    .inv-row.active-card { border-color: var(--gold); background: #2c1d0f; }
+    .inv-name { font-size: 13px; font-weight: bold; color: var(--cream); display: block; }
+    .inv-meta { font-size: 10.5px; color: var(--gold); }
+    .inv-desc { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .inv-actions { display: flex; gap: 4px; flex-shrink: 0; }
+    .inv-note, .empty-note { font-size: 11.5px; color: var(--muted); margin-bottom: 8px; }
 
-  #load-status {
-    margin-top: 10px;
-    min-height: 18px;
-    font: 600 12px/1.3 ui-monospace, monospace;
-    color: var(--amber);
-    text-align: center;
-  }
-  #load-status.err { color: #ff8a7a; }
-  #load-status.ok  { color: #9de28c; }
+    .map-wrap { display: grid; grid-template-columns: 540px 1fr; gap: 14px; }
+    #world-map-canvas { border: 2px solid var(--border); background: #d7be92; width: 540px; height: 440px; }
+    .map-sidebar { display: flex; flex-direction: column; gap: 8px; }
+    .map-loc-list { max-height: 295px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+    .map-loc-btn {
+      text-align: left; cursor: pointer; font-family: Georgia, serif;
+      background: #22150b; border: 1px solid rgba(158,110,53,0.4); padding: 6px 9px; color: var(--cream);
+    }
+    .map-loc-btn.active { border-color: var(--gold); background: #332211; }
+    .map-loc-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: bold; }
+    .src-tag { font-size: 10px; color: var(--gold); font-weight: normal; }
+    .map-loc-sub { font-size: 10.5px; color: var(--muted); }
+    .wp-card { font-size: 11.5px; background: #271a0e; border: 1px solid var(--gold); padding: 8px; color: var(--cream); }
 
-  .progress-track {
-    width: 100%; height: 6px;
-    background: #1c0e07;
-    border: 1px solid var(--border-dim);
-    border-radius: 3px;
-    overflow: hidden;
-    margin-top: 6px;
-    display: none;
-  }
-  .progress-track.active { display: block; }
-  .progress-fill {
-    height: 100%; width: 0%;
-    background: linear-gradient(90deg, #b84a18, #ffd27d);
-    transition: width 0.15s ease;
-  }
+    .rep-bar { width: 100%; height: 7px; background: #100905; border: 1px solid #4d351c; margin: 4px 0; }
+    .rep-fill { height: 100%; }
 
-  .key-legend {
-    margin-top: 10px;
-    display: flex; flex-wrap: wrap; gap: 6px 12px;
-    justify-content: center;
-    font: 500 11px/1.4 system-ui, sans-serif;
-    color: var(--muted);
-  }
-  .key-legend kbd {
-    background: #241209;
-    border: 1px solid var(--border-dim);
-    border-radius: 3px;
-    padding: 1px 5px;
-    font: 700 10.5px ui-monospace, monospace;
-    color: var(--gold);
-  }
+    .dlg-box { max-width: 720px; margin: 18px auto; background: #21150b; border: 1px solid var(--gold); padding: 20px; }
+    .dlg-header { font-size: 16px; color: var(--gold); margin-bottom: 10px; }
+    .dlg-header span { font-size: 12px; color: var(--muted); }
+    .dlg-text { font-size: 15px; line-height: 1.6; color: var(--cream); margin-bottom: 18px; }
+    .dlg-choices { display: flex; flex-direction: column; gap: 8px; }
+    .dlg-choice-btn {
+      text-align: left; padding: 10px 14px; font-family: Georgia, serif; font-size: 13px; cursor: pointer;
+      color: var(--cream); background: #2d1e10; border: 1px solid var(--border);
+    }
+    .dlg-choice-btn:hover:not(:disabled) { border-color: var(--gold); background: #3a2714; }
+    .dlg-choice-btn.locked { opacity: 0.45; cursor: not-allowed; }
 
-  /* Slide-over controls modal */
-  #help-modal {
-    position: absolute; inset: 0;
-    z-index: 40;
-    background: rgba(10, 5, 2, 0.88);
-    display: flex; align-items: center; justify-content: center;
-    padding: 20px;
-  }
-  #help-modal[hidden] { display: none; }
-  .help-box {
-    max-width: 560px; width: 100%;
-    background: var(--bg-panel);
-    border: 1px solid var(--border-gold);
-    border-radius: 6px;
-    padding: 16px 20px;
-    font: 400 13px/1.55 system-ui, sans-serif;
-  }
-  .help-box h3 {
-    margin: 0 0 10px;
-    font-family: Georgia, serif;
-    color: var(--gold);
-    letter-spacing: 1px;
-  }
-  .help-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px 16px;
-    margin-bottom: 12px;
-  }
-  .help-grid div strong { color: var(--gold); }
-</style>
+    .hidden { display: none !important; }
+  </style>
 </head>
 <body>
-<div id="stage">
-  <canvas id="canvas" width="1280" height="720" tabindex="1"></canvas>
+  <canvas id="gl-canvas"></canvas>
+  <canvas id="hud-canvas"></canvas>
 
-  <!-- In-game floating bar -->
-  <div id="topbar">
-    <div class="bar-group">
-      <span class="pill accent" id="active-mission-pill">THE COWBOY GAME</span>
-      <span class="pill status" id="fps-pill">GZDoom 4.11.3 WASM</span>
-    </div>
-    <div class="bar-group">
-      <a class="pill accent" href="/openworld.html" id="openworld-top-link" title="Continuous Daggerfall-Style Streaming Open World">★ Open World</a>
-      <button class="pill" id="btn-mute" title="Toggle Audio">Audio: ON</button>
-      <button class="pill" id="btn-help" title="Gunslinger Controls">Controls</button>
-      <button class="pill" id="btn-save" title="Sync Browser Saves (F5/F9)">Sync Saves</button>
-      <button class="pill" id="btn-menu" title="Return to Frontier Launcher">Missions</button>
-      <a class="pill" href="/classic.html" title="Classic Chocolate Doom E1M1 Regression">Classic E1M1</a>
-    </div>
-  </div>
-
-  <!-- Frontier Launcher Modal -->
-  <div id="launcher">
-    <div class="brand-kicker">Daggerfall-Inspired Streaming Open World · GZDoom 4.11.3 WASM · WebGL2 · Web Audio</div>
-    <h1 class="brand-title">THE WEIRD WEST</h1>
-    <p class="brand-sub">
-      Ride freely across a <strong>true continuous streaming Weird West open world</strong> (floating-origin WebGL2 terrain, 8 frontier biomes, dynamic weather &amp; day/night, Daggerfall-style World Map &amp; Fast Travel, DOOM Infinite mods/artifacts &amp; modular subterranean mines) — or jump straight into the <strong>GZDoom 4.11.3 WASM</strong> campaign &amp; classic missions below.
-    </p>
-
-    <div class="panel">
-      <a href="/openworld.html" id="openworld-hero-link" style="display:flex;align-items:center;justify-content:space-between;gap:16px;text-decoration:none;background:linear-gradient(120deg,rgba(78,42,16,.92),rgba(32,18,10,.96));border:1.5px solid #e2a84b;border-radius:10px;padding:14px 18px;margin-bottom:14px;box-shadow:0 6px 24px rgba(0,0,0,.45);transition:transform .14s ease,border-color .14s ease">
-        <div>
-          <div style="font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#f4c76b;font-weight:700;margin-bottom:4px">★ NEW FLAGSHIP MODE · CONTINUOUS STREAMING OPEN WORLD (ZERO LOADING SCREENS)</div>
-          <div style="font-size:19px;font-weight:800;color:#fff4dc;letter-spacing:.03em;margin-bottom:4px">THE WEIRD WEST — Endless Frontier Open World</div>
-          <div style="font-size:12px;color:#d8c19e;line-height:1.45;max-width:740px">
-            Built from Daggerfall Unity &amp; Daggerfall-JS streaming architecture: seamless 7×7 chunk streaming, floating-origin recentering, 5 safe towns, continuous rivers &amp; railroad, dynamic day/night &amp; dust storms, Red Dead-inspired clean HUD, interactive World Map [M], Weapon Modpacks &amp; Occult Artifacts [I], and modular DynaMap mines/crypts.
-          </div>
-        </div>
-        <span style="flex:0 0 auto;background:linear-gradient(180deg,#e7b254,#b47323);color:#1a0e06;font-weight:800;font-size:13px;letter-spacing:.06em;padding:11px 18px;border-radius:7px;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.35)">▶ Enter Open World</span>
-      </a>
-
-      <div class="mission-grid" id="mission-grid">
-        <button type="button" class="mission-card featured selected" data-map="WW01" data-title="The Weird West — Dustwater Crossing">
-          <span class="mission-tag ww">9-Region Interconnected Frontier · Survival, RPG &amp; Cosmic Horror</span>
-          <div class="mission-name">THE WEIRD WEST — Dustwater Crossing (WW01–WW04 + MF01–MF05)</div>
-          <p class="mission-desc">Physical road travel across Dustwater Hub, Redbone Canyon, Black Hollow Mine, Weeping Cross Cemetery &amp; all 5 Magnificent Five territories. Real Grid Inventory [I], Shared Stash, swinging Axe tree-chopping [8], Pickaxe mining [9], Workbench UI, Guns of Eschaton revolver [2], New Vegas dialogue/barter &amp; Kenshi world states.</p>
-        </button>
-
-        <button type="button" class="mission-card" data-map="MF01" data-title="The Magnificent Five — Sunrise (MF01)">
-          <span class="mission-tag ww">DBP30 · 5 Full Western Maps</span>
-          <div class="mission-name">The Magnificent Five (MF01–MF05)</div>
-          <p class="mission-desc">Play Sunrise, Tempio Del Diablo, Chaco Canyon, Assault On Rio Lobo &amp; Corbucci (Black Hand Burt) with full Weird West inventory &amp; hub return.</p>
-        </button>
-
-        <button type="button" class="mission-card" data-map="COW01" data-title="Red Mesa Showdown">
-          <span class="mission-tag boss">Original Expansion · Boss</span>
-          <div class="mission-name">Red Mesa Showdown</div>
-          <p class="mission-desc">New frontier street, Crimson Saloon, Sheriff's Office, Bank Vault, Deadeye Carbine, Dynamite &amp; The Iron Marshal.</p>
-        </button>
-
-        <button type="button" class="mission-card" data-map="FOD01" data-title="El Passo">
-          <span class="mission-tag">Fistful Campaign · Ep 1</span>
-          <div class="mission-name">El Passo (FOD01)</div>
-          <p class="mission-desc">Full 3D-floor frontier town with horses, boardwalks, saloons &amp; outlaw ambushes.</p>
-        </button>
-
-        <button type="button" class="mission-card" data-map="FOD02" data-title="A Faceful of Tacos">
-          <span class="mission-tag">Fistful Campaign · Ep 1</span>
-          <div class="mission-name">A Faceful of Tacos (FOD02)</div>
-          <p class="mission-desc">Dusty canyon outlaw compound packed with crossfire &amp; bounties.</p>
-        </button>
-
-        <button type="button" class="mission-card" data-map="FOD03" data-title="Bloody River">
-          <span class="mission-tag">Fistful Quest · NPC</span>
-          <div class="mission-name">Bloody River (FOD03)</div>
-          <p class="mission-desc">Collect $500 in Frontier Dollars and strike a deal with Archi to raise the river bridge.</p>
-        </button>
-
-        <button type="button" class="mission-card" data-map="FOD11" data-title="Got TNT?">
-          <span class="mission-tag boss">Demonic West · 4 Bosses</span>
-          <div class="mission-name">Got TNT? (FOD11)</div>
-          <p class="mission-desc">Explosive frontier gauntlet against Bandito, Rowdy, Sheriff &amp; Archvile bosses.</p>
-        </button>
-
-        <button type="button" class="mission-card" data-map="PHOB01" data-title="Phobos Outpost">
-          <span class="mission-tag reg">Regression · GZDoom</span>
-          <div class="mission-name">Phobos Outpost (PHOB01)</div>
-          <p class="mission-desc">Original E1M1 Phobos Outpost playable with Corzo White's Revolver, Whip &amp; Quickdraw.</p>
-        </button>
+  <!-- ONE UNIFIED MAIN MENU — NO MODE LAUNCHER, NO SEPARATE SUB-GAMES -->
+  <div id="unified-main-menu">
+    <div class="menu-card">
+      <div class="menu-kicker">One Continuous Frontier · Gunslinger Action RPG</div>
+      <h1 class="menu-title">THE WEIRD WEST</h1>
+      <p class="menu-sub">
+        Ride, shoot, chop timber, mine silver, craft camp gear, barter with townsfolk, and hunt down Black Hand Burt &amp; the Cult of the Hollow Sun across sixteen interconnected Weird West regions.
+      </p>
+      <div class="menu-actions">
+        <button class="ww-btn" id="btn-new-game">Ride Into the Frontier</button>
+        <button class="ww-btn secondary hidden" id="btn-continue-game">Continue Frontier Save</button>
+        <button class="ww-btn secondary" id="btn-toggle-controls">Controls &amp; Gunslinger Guide</button>
       </div>
-
-      <div class="controls-row">
-        <div class="settings-group">
-          <div class="field">
-            <label for="skill-select">Difficulty</label>
-            <select id="skill-select">
-              <option value="0">I · Too Young to Ride</option>
-              <option value="1">II · Rough Rider</option>
-              <option value="2" selected>III · High Noon (Normal)</option>
-              <option value="3">IV · Ultra-Violence</option>
-              <option value="4">V · Nightmare</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="res-select">Resolution</label>
-            <select id="res-select">
-              <option value="960x540">960 × 540 (Fast)</option>
-              <option value="1280x720" selected>1280 × 720 (HD)</option>
-              <option value="1920x1080">1920 × 1080 (Full HD)</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="action-group">
-          <a class="btn-secondary" href="/classic.html" id="classic-link">Classic E1M1 (Chocolate Doom)</a>
-          <button type="button" class="btn-play" id="btn-launch">▶ Ride Out</button>
-        </div>
-      </div>
-
-      <div id="load-status">Select a frontier mission and click Ride Out · Click canvas to lock mouse aim.</div>
-      <div class="progress-track" id="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
-
-      <div class="key-legend">
-        <span><kbd>WASD</kbd> Move</span>
-        <span><kbd>I</kbd> Grid Inventory</span>
-        <span><kbd>F</kbd> Quick Loot</span>
-        <span><kbd>E</kbd> NPC / Workbench / Stash / Sign</span>
-        <span><kbd>8</kbd> Chop Trees (Axe)</span>
-        <span><kbd>9</kbd> Mine Veins (Pickaxe)</span>
-        <span><kbd>2</kbd> Peacekeeper Revolver</span>
-        <span><kbd>RMB</kbd> Cock Hammer</span>
-        <span><kbd>R</kbd> Eject / Load Round</span>
-        <span><kbd>G</kbd> Switch Lead/Silver/Salt</span>
-        <span><kbd>V</kbd> Place Camp Kit</span>
-        <span><kbd>J</kbd> Journal &amp; World State</span>
-        <span><kbd>F5/F9</kbd> Save/Load</span>
+      <div id="menu-load-status">Initializing unified Weird West frontier...</div>
+      <div id="menu-controls-card" class="hidden">
+        <b>Move / Sprint / Slide / Crouch:</b> WASD · Shift · C (move=Slide, still=Stealth) · Space (Jump)<br>
+        <b>Unified Arsenal (12 Real Weapons &amp; Tools):</b> 1 Whip · 2 Thunderhawk · 3 Winchester · 4 Coachgun · 5 Dual SMGs · 6 Boomerang · 7 Bow · 8 TNT · 9 Dark Staff · 0 Basilissa · - Woodsman's Axe (Chop Trees) · = Pickaxe (Mine Ore)<br>
+        <b>Gunslinger Specials:</b> LMB Fire · RMB Alt/Whip Deflect · R Reload · X Ammo Type (Lead/Silver/Salt) · F Cock Hammer / Quick-Loot · Q Quickdraw Deadeye · G Throw Hat Distraction · V Gun Spin · B Mask Overdrive<br>
+        <b>Frontier Ledger &amp; Save:</b> E Interact/Talk/Enter Mine · Tab/I Inventory &amp; Stash · K Craft &amp; Build · M Frontier Atlas · J Quests &amp; Factions · F5 Quick-Save · F9 Quick-Load
       </div>
     </div>
   </div>
 
-  <!-- Controls Reference Modal -->
-  <div id="help-modal" hidden>
-    <div class="help-box">
-      <h3>Weird West &amp; Gunslinger Field Manual</h3>
-      <div class="help-grid">
-        <div><strong>WASD / Arrows:</strong> Move &amp; Strafe</div>
-        <div><strong>Mouse / Click:</strong> Aim (Pointer Lock)</div>
-        <div><strong>Left / Right Click (V):</strong> Fire / Alt-Fire (Whip Deflect / 2.4× Scope)</div>
-        <div><strong>R:</strong> Manual Reload · <strong>F:</strong> Throw Hat · <strong>W+C:</strong> Slide</div>
-        <div><strong>Q / 0:</strong> Double Whips · <strong>Z / G:</strong> Deadeye Quickdraw</div>
-        <div><strong>E:</strong> Mine Veins / Gather Timber &amp; Sage / Talk to NPCs / Travel / Unlock Shortcuts</div>
-        <div><strong>K / J:</strong> Next Crafting Recipe / Craft (Silvered Rounds, Ammo, Dynamite, Kits)</div>
-        <div><strong>B / N:</strong> Place Persistent Timber Barricade / Field Campfire</div>
-        <div><strong>H:</strong> Use Crafted Frontier Salve (+40 HP) · <strong>M:</strong> Toggle Frontier Journal</div>
-        <div><strong>F5 / F9:</strong> Quick-Save / Quick-Load (Persists Hub &amp; Builds!)</div>
+  <!-- MINIMAL IN-WORLD WESTERN HUD -->
+  <div id="hud-root" class="hidden">
+    <div id="hud-region-banner">Dustwater Crossing · 10:15 AM</div>
+    <div id="hud-vitals"></div>
+    <div id="hud-hotbar"></div>
+    <div id="hud-weapon-plate"></div>
+    <div id="interact-prompt" class="hidden"></div>
+  </div>
+
+  <!-- UNIFIED FRONTIER LEDGER -->
+  <div id="frontier-ledger" class="hidden">
+    <div class="ledger-window">
+      <div class="ledger-header">
+        <div id="ledger-title">Frontier Ledger</div>
+        <div class="ledger-tabs">
+          <button data-ledger-tab="inventory">Satchel [I]</button>
+          <button data-ledger-tab="crafting">Craft &amp; Build [K]</button>
+          <button data-ledger-tab="map">Frontier Atlas [M]</button>
+          <button data-ledger-tab="quests">Quests &amp; Factions [J]</button>
+          <button id="ledger-close">Resume [Esc]</button>
+        </div>
       </div>
-      <div style="text-align:right">
-        <button type="button" class="btn-play" id="btn-close-help" style="padding:7px 14px;font-size:12px">Back to Gunfight</button>
-      </div>
+      <div id="ledger-body"></div>
     </div>
   </div>
-</div>
 
-<script>
-'use strict';
-
-// ============================================================================
-// 1. WEB AUDIO NaN GUARD (defense-in-depth inspired by uzdoom-wasm)
-// Prevents synchronous WebAudio crashes if Emscripten's OpenAL bridge computes
-// NaN/Infinity during zero-distance doppler sound events.
-// ============================================================================
-(function guardAudioParam() {
-  if (typeof AudioParam === 'undefined') return;
-  const proto = AudioParam.prototype;
-  const desc = Object.getOwnPropertyDescriptor(proto, 'value');
-  if (desc && desc.set) {
-    const origSet = desc.set;
-    Object.defineProperty(proto, 'value', {
-      get: desc.get,
-      set(v) { origSet.call(this, Number.isFinite(v) ? v : 0); },
-      configurable: true, enumerable: true,
-    });
-  }
-  for (const m of ['setValueAtTime', 'linearRampToValueAtTime', 'setTargetAtTime']) {
-    if (typeof proto[m] !== 'function') continue;
-    const orig = proto[m];
-    proto[m] = function (v, ...rest) {
-      return orig.call(this, Number.isFinite(v) ? v : 0, ...rest);
-    };
-  }
-})();
-
-// ============================================================================
-// 2. PUBLIC DIAGNOSTIC / TEST TELEMETRY SURFACE (window.__cowboy)
-// ============================================================================
-const cowboyState = {
-  ready: false,
-  booted: false,
-  map: 'COW01',
-  title: 'Red Mesa Showdown',
-  resW: 1280,
-  resH: 720,
-  frames: 0,
-  draws: 0,
-  fps: 0,
-  audioState: 'uninitialized',
-  audioPlays: 0,
-  audioSfxPlays: 0,
-  audioMusicPlays: 0,
-  muted: false,
-  errors: [],
-  aborted: null,
-  logs: [],
-  lastSnapshot: null,
-};
-window.__cowboy = cowboyState;
-
-function pushLog(line, isErr = false) {
-  if (cowboyState.logs.length > 800) cowboyState.logs.shift();
-  cowboyState.logs.push(line);
-  if (isErr && !line.includes('emscripten_set_main_loop_timing') && !line.includes('canvas-pin')) {
-    console.warn('[cowboy]', line);
-  }
-}
-
-// ============================================================================
-// 3. REAL MAIN-THREAD WEB AUDIO BRIDGE FOR ENGINE WORKER
-// ============================================================================
-let mainAudioCtx = null;
-let masterGain = null;
-let audioMsgQueue = [];
-let musicStreamEnd = 0;
-const mainAudioSources = new Map();
-
-function ensureMainAudioContext() {
-  if (mainAudioCtx) {
-    if (mainAudioCtx.state === 'suspended') {
-      mainAudioCtx.resume().catch(() => {});
-    }
-    cowboyState.audioState = mainAudioCtx.state;
-    return mainAudioCtx;
-  }
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    mainAudioCtx = new AC();
-    masterGain = mainAudioCtx.createGain();
-    masterGain.gain.value = cowboyState.muted ? 0 : 0.85;
-    masterGain.connect(mainAudioCtx.destination);
-    mainAudioCtx.onstatechange = () => {
-      cowboyState.audioState = mainAudioCtx ? mainAudioCtx.state : 'closed';
-    };
-    mainAudioCtx.resume().then(() => {
-      cowboyState.audioState = mainAudioCtx.state;
-    }).catch(() => {});
-    cowboyState.audioState = mainAudioCtx.state;
-    const q = audioMsgQueue;
-    audioMsgQueue = [];
-    for (const m of q) handleAudioFromWorker(m);
-  } catch (e) {
-    cowboyState.errors.push('AudioContext: ' + e.message);
-  }
-  return mainAudioCtx;
-}
-
-function handleAudioFromWorker(m) {
-  if (!mainAudioCtx || !masterGain) {
-    if (audioMsgQueue.length >= 16) audioMsgQueue.shift();
-    audioMsgQueue.push(m);
-    return;
-  }
-  cowboyState.audioState = mainAudioCtx.state;
-  if (m.audio === 'play') {
-    const ctx = mainAudioCtx;
-    const channels = m.channels || 1;
-    const frames = m.ch0 ? m.ch0.length : 0;
-    if (frames === 0) return;
-    try {
-      const sr = (Number.isFinite(m.sampleRate) && m.sampleRate >= 8000 && m.sampleRate <= 192000) ? m.sampleRate : 44100;
-      const buf = ctx.createBuffer(channels, frames, sr);
-      buf.copyToChannel(m.ch0, 0);
-      if (channels > 1 && m.ch1) buf.copyToChannel(m.ch1, 1);
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      const rate = Number.isFinite(m.playbackRate) && m.playbackRate > 0.05 ? m.playbackRate : 1;
-      src.playbackRate.value = rate;
-      src.loop = !!m.loop;
-      if (Number.isFinite(m.loopStart) && m.loopStart > 0) src.loopStart = m.loopStart;
-      if (Number.isFinite(m.loopEnd) && m.loopEnd > 0) src.loopEnd = m.loopEnd;
-
-      const g = ctx.createGain();
-      g.gain.value = (typeof m.gain === 'number' && Number.isFinite(m.gain)) ? Math.max(0, Math.min(2, m.gain)) : 1;
-      src.connect(g);
-      g.connect(masterGain);
-
-      const off = (Number.isFinite(m.offset) && m.offset > 0) ? m.offset : 0;
-      const isMusicStream = (channels >= 2 && !m.loop);
-      let startAt = 0;
-      if (isMusicStream) {
-        // Schedule streaming OPL3 stereo music buffers gaplessly back-to-back without worker/main clock skew
-        const now = ctx.currentTime;
-        if (musicStreamEnd < now + 0.005 || musicStreamEnd > now + 1.5) {
-          musicStreamEnd = now + 0.02;
-        }
-        startAt = musicStreamEnd;
-        const chunkDur = Math.max(0.01, ((frames / sr) - off) / rate);
-        musicStreamEnd = startAt + chunkDur;
-      } else if (m.when > 0 && Number.isFinite(m.workerNow)) {
-        const relDelay = Math.max(0, Math.min(0.25, m.when - m.workerNow));
-        startAt = relDelay > 0.002 ? (ctx.currentTime + relDelay) : 0;
-      }
-      try {
-        src.start(startAt, off);
-      } catch (_) {
-        src.start(0, off);
-      }
-      cowboyState.audioPlays++;
-      if (isMusicStream) cowboyState.audioMusicPlays++;
-      else cowboyState.audioSfxPlays++;
-      mainAudioSources.set(m.sourceId, { src, gain: g, isMusic: isMusicStream });
-      src.onended = () => mainAudioSources.delete(m.sourceId);
-    } catch (e) {
-      pushLog('[audio] playback skipped: ' + e.message, true);
-    }
-  } else if (m.audio === 'gain') {
-    const rec = mainAudioSources.get(m.sourceId);
-    if (rec && typeof m.gain === 'number' && Number.isFinite(m.gain)) {
-      try {
-        rec.gain.gain.setTargetAtTime(Math.max(0, Math.min(2, m.gain)), mainAudioCtx.currentTime, 0.012);
-      } catch (_) {
-        rec.gain.gain.value = Math.max(0, Math.min(2, m.gain));
-      }
-    }
-  } else if (m.audio === 'stop') {
-    const rec = mainAudioSources.get(m.sourceId);
-    if (rec) {
-      if (rec.isMusic) musicStreamEnd = 0;
-      try { rec.src.stop(0); } catch (_) {}
-      mainAudioSources.delete(m.sourceId);
-    }
-  }
-}
-
-// ============================================================================
-// 4. ASSET LOADER (PARALLEL FETCH + NATIVE GZIP STREAM DECOMPRESSION)
-// ============================================================================
-async function fetchBinary(url, onDone) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error('HTTP ' + r.status + ' loading ' + url);
-  const ab = await r.arrayBuffer();
-  if (onDone) onDone(ab.byteLength);
-  return new Uint8Array(ab);
-}
-
-async function fetchGunzip(url, onDone) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error('HTTP ' + r.status + ' loading ' + url);
-  if (typeof DecompressionStream === 'undefined') {
-    throw new Error('This browser lacks DecompressionStream (requires Chrome 125+ / Edge 119+).');
-  }
-  const ds = new DecompressionStream('gzip');
-  const ab = await new Response(r.body.pipeThrough(ds)).arrayBuffer();
-  if (onDone) onDone(ab.byteLength);
-  return new Uint8Array(ab);
-}
-
-// ============================================================================
-// 5. ENGINE WORKER LIFECYCLE & INPUT FORWARDING
-// ============================================================================
-let engineWorker = null;
-let _mouseOverCanvas = false;
-const statusEl = document.getElementById('load-status');
-const progTrack = document.getElementById('progress-track');
-const progFill  = document.getElementById('progress-fill');
-
-function setStatus(msg, cls = '') {
-  statusEl.textContent = msg;
-  statusEl.className = cls;
-}
-
-function setProgress(pct) {
-  progTrack.classList.add('active');
-  progFill.style.width = Math.max(0, Math.min(100, pct)).toFixed(1) + '%';
-}
-
-function checkBrowserSupport() {
-  if (typeof OffscreenCanvas === 'undefined') {
-    return 'Browser missing OffscreenCanvas (Chrome 125+ / Edge 119+ required).';
-  }
-  if (typeof WebAssembly === 'undefined') {
-    return 'Browser missing WebAssembly support.';
-  }
-  // Check WebGL2 quickly on a throwaway canvas
-  try {
-    const c = document.createElement('canvas');
-    if (!c.getContext('webgl2')) return 'Browser missing WebGL2 support.';
-  } catch (_) {}
-  return null;
-}
-
-async function launchCowboyGame(mapName, missionTitle, skill, resStr) {
-  if (cowboyState.booted) return;
-  const unsupported = checkBrowserSupport();
-  if (unsupported) {
-    setStatus(unsupported, 'err');
-    cowboyState.errors.push(unsupported);
-    return;
-  }
-
-  cowboyState.booted = true;
-  cowboyState.map = mapName;
-  cowboyState.title = missionTitle;
-  document.getElementById('btn-launch').disabled = true;
-  ensureMainAudioContext();
-
-  const [cw, ch] = (resStr || '1280x720').split('x').map(n => parseInt(n, 10) || 0);
-  const resW = cw || 1280;
-  const resH = ch || 720;
-  cowboyState.resW = resW;
-  cowboyState.resH = resH;
-  document.documentElement.style.setProperty('--aspect-w', resW);
-  document.documentElement.style.setProperty('--aspect-h', resH);
-
-  try {
-    setStatus('Loading GZDoom 4.11.3 WASM & Frontier assets…');
-    setProgress(8);
-
-    const totalSteps = 11;
-    let doneSteps = 0;
-    const tick = (label) => () => {
-      doneSteps++;
-      setProgress(10 + (doneSteps / totalSteps) * 78);
-      setStatus(`Loaded ${doneSteps}/${totalSteps}: ${label}…`);
-    };
-
-    // Support optional remote CDN / GitHub Release asset base via ?assetBase=https://.../
-    const rawAssetBase = new URLSearchParams(location.search).get('assetBase') || 'cowboy/';
-    const assetBase = rawAssetBase.endsWith('/') ? rawAssetBase : (rawAssetBase + '/');
-
-    const [
-      wasmBinary,
-      freedoom2Wad,
-      gzdoomPk3,
-      gameSupportPk3,
-      brightmapsPk3,
-      lightsPk3,
-      fistfulPk3,
-      hndPk3,
-      expansionPk3,
-      weirdWestPk3,
-    ] = await Promise.all([
-      fetchGunzip(assetBase + 'gzdoom.wasm.gz', tick('GZDoom 4.11.3 WASM')),
-      fetchGunzip(assetBase + 'freedoom2_slim.wad.gz', tick('Freedoom2 Base IWAD')),
-      fetchBinary(assetBase + 'gzdoom.pk3', tick('gzdoom.pk3')),
-      fetchBinary(assetBase + 'game_support.pk3', tick('game_support.pk3')),
-      fetchBinary(assetBase + 'brightmaps.pk3', tick('brightmaps.pk3')),
-      fetchBinary(assetBase + 'lights.pk3', tick('lights.pk3')),
-      fetchBinary(assetBase + 'fistful_world.pk3', tick('A Fistful of GZDoom World')),
-      fetchBinary(assetBase + 'hnd_gunslinger.pk3', tick('High Noon Drifter Arsenal')),
-      fetchBinary(assetBase + 'cowboy_expansion.pk3', tick('Cowboy Expansion & Red Mesa')),
-      fetchBinary(assetBase + 'weird_west.pk3', tick('The Weird West Semi-Open Hub')),
-    ]);
-    tick('Booting Engine')();
-
-    // Clean autoexec.cfg executed via `+exec /cowboy_autoexec.cfg` so GZDoom never splits `+bind` CLI tokens!
-    const autoexecCfg = new TextEncoder().encode([
-      'bind w +forward',
-      'bind s +back',
-      'bind a +moveleft',
-      'bind d +moveright',
-      'bind space +jump',
-      'bind e +use',
-      'bind r +reload',
-      'bind f +user1',
-      'bind c +crouch',
-      'bind q "slot 0"',
-      'bind g "use ReusableSpaghetti"',
-      'bind z "use ReusableSpaghetti"',
-      'bind x +zoom',
-      'bind v +altattack',
-      'bind k ww_act_recipe',
-      'bind j ww_act_craft',
-      'bind b ww_act_barricade',
-      'bind n ww_act_campfire',
-      'bind h ww_act_salve',
-      'bind m ww_act_journal',
-      'bind o "netevent ww_diag"',
-      'bind mouse1 +attack',
-      'bind mouse2 +altattack',
-      'bind f5 quicksave',
-      'bind f6 quicksave',
-      'bind f9 quickload',
-      'bind p cowboy_diag',
-      'set el_sliding 2',
-      'set el_slidingbuttons 1',
-      'set el_whipstart 1',
-      'set el_holsterstart 1',
-      'set el_loadedrevolver 1',
-      'set el_autoreload 0',
-      'set el_noreload 0',
-      'set cl_run 1',
-      'set freelook 1',
-      'set crosshair 1',
-      '',
-    ].join('\n'));
-
-    const fsMap = {
-      '/freedoom2.wad':        freedoom2Wad,
-      '/gzdoom.pk3':           gzdoomPk3,
-      '/game_support.pk3':     gameSupportPk3,
-      '/brightmaps.pk3':       brightmapsPk3,
-      '/lights.pk3':           lightsPk3,
-      '/fistful_world.pk3':    fistfulPk3,
-      '/hnd_gunslinger.pk3':   hndPk3,
-      '/cowboy_expansion.pk3': expansionPk3,
-      '/weird_west.pk3':       weirdWestPk3,
-      '/cowboy_autoexec.cfg':  autoexecCfg,
-    };
-
-    const cv = document.getElementById('canvas');
-    cv.width = resW;
-    cv.height = resH;
-    const offscreen = cv.transferControlToOffscreen();
-
-    engineWorker = new Worker('cowboy/engine.worker.js');
-    window.__cowboyWorker = engineWorker;
-    engineWorker.onerror = (err) => {
-      const msg = 'Worker error: ' + (err.message || err);
-      cowboyState.errors.push(msg);
-      pushLog(msg, true);
-    };
-    engineWorker.onmessage = (e) => onWorkerMessage(e.data);
-
-    const args = [
-      '-iwad', '/freedoom2.wad',
-      '-file', '/brightmaps.pk3', '/lights.pk3', '/fistful_world.pk3', '/hnd_gunslinger.pk3', '/cowboy_expansion.pk3', '/weird_west.pk3',
-      '-savedir', '/saves',
-      '+vid_rendermode', '4',
-      '+vid_preferbackend', '1',
-      '+gl_bloom', '0',
-      '+vid_fullscreen', '0',
-      '+vid_defwidth', String(resW),
-      '+vid_defheight', String(resH),
-      '+win_w', String(resW), '+win_h', String(resH),
-      '+vid_scalemode', '0',
-      '+vid_vsync', '0',
-      '+vid_maxfps', '120',
-      '+cl_capfps', '0',
-      '+gl_texture_filter', '0',
-      '+set', 'uiscale', '0',
-      '+set', 'st_scale', '0',
-      '+set', 'screenblocks', '10',
-      '+set', 'hud_althud', '0',
-      '+set', 'con_notifytime', '1.8',
-      '+set', 'con_notifylines', '2',
-      '+set', 'snd_mididevice', '0',
-      '+set', 'snd_musicvolume', '0.75',
-      '+set', 'snd_sfxvolume', '0.95',
-      '+exec', '/cowboy_autoexec.cfg',
-      '+skill', String(skill),
-      '+map', mapName,
-    ];
-
-    const transfers = [offscreen, wasmBinary.buffer, ...Object.values(fsMap).map(u => u.buffer)];
-    setStatus('Initializing WebGL2 & compiling Western ZScript…', 'ok');
-    setProgress(96);
-
-    engineWorker.postMessage({
-      type: 'boot',
-      canvas: offscreen,
-      wasmBinary,
-      pinW: resW,
-      pinH: resH,
-      args,
-      files: fsMap,
-      devMode: false,
-    }, transfers);
-
-    attachInputForwarders(cv);
-    document.getElementById('active-mission-pill').textContent = `${mapName} · ${missionTitle}`;
-    document.getElementById('launcher').hidden = true;
-    document.getElementById('topbar').classList.add('visible');
-    setTimeout(() => cv.focus(), 200);
-  } catch (e) {
-    cowboyState.booted = false;
-    cowboyState.errors.push(e.message || String(e));
-    document.getElementById('btn-launch').disabled = false;
-    setStatus('Launch failed: ' + (e.message || e), 'err');
-  }
-}
-
-function onWorkerMessage(m) {
-  if (m.audio) { handleAudioFromWorker(m); return; }
-  switch (m.type) {
-    case 'ready':
-      cowboyState.ready = true;
-      pushLog('[worker] GZDoom 4.11.3 WASM ready');
-      break;
-    case 'log':
-      pushLog(m.msg, m.stream === 'stderr');
-      break;
-    case 'abort':
-      cowboyState.aborted = m.reason;
-      cowboyState.errors.push('ABORT: ' + m.reason);
-      pushLog('[ABORT] ' + m.reason, true);
-      break;
-    case 'error':
-      cowboyState.errors.push(m.message);
-      pushLog('[worker error] ' + m.message, true);
-      break;
-    case 'frame-stats':
-      cowboyState.frames = m.totalFrames;
-      cowboyState.draws = m.drawCalls;
-      cowboyState.fps = m.win1s ? m.win1s.fps : 0;
-      if (cowboyState.frames > 0) {
-        document.getElementById('fps-pill').textContent =
-          `${cowboyState.fps.toFixed(0)} FPS · ${cowboyState.resW}×${cowboyState.resH}`;
-      }
-      break;
-    case 'snapshot':
-      cowboyState.lastSnapshot = m;
-      break;
-  }
-}
-
-// ============================================================================
-// 6. INPUT FORWARDING (SINGLE CLEAN DISPATCH — NO DOUBLE KEYSTROKES!)
-// ============================================================================
-const BROWSER_RESERVED = new Set(['F11', 'F12']);
-function forwardKey(evType) {
-  return (e) => {
-    if (!engineWorker || !document.getElementById('help-modal').hidden) return;
-    if (BROWSER_RESERVED.has(e.code)) return;
-    // Allow normal browser interactions if launcher is still visible
-    if (!document.getElementById('launcher').hidden) return;
-    if (evType === 'keydown') ensureMainAudioContext();
-    engineWorker.postMessage({
-      type: 'input',
-      target: 'window',
-      evType,
-      init: {
-        code: e.code, key: e.key, keyCode: e.keyCode, which: e.which,
-        charCode: e.charCode || 0, repeat: !!e.repeat,
-        shiftKey: !!e.shiftKey, ctrlKey: !!e.ctrlKey, altKey: !!e.altKey, metaKey: !!e.metaKey,
-        location: e.location, bubbles: true, cancelable: true,
-      },
-    });
-    if (_mouseOverCanvas || document.pointerLockElement || document.activeElement === document.getElementById('canvas')) {
-      e.preventDefault();
-    }
-  };
-}
-
-function forwardMouse(evType) {
-  return (e) => {
-    if (!engineWorker || !document.getElementById('help-modal').hidden) return;
-    if (!document.getElementById('launcher').hidden) return;
-    ensureMainAudioContext();
-    const cv = document.getElementById('canvas');
-    const rect = cv.getBoundingClientRect();
-    const sx = rect.width ? (cowboyState.resW / rect.width) : 1;
-    const sy = rect.height ? (cowboyState.resH / rect.height) : 1;
-    if (evType === 'mousedown' && (e.button === 2 || e.button === 1)) {
-      e.preventDefault();
-    }
-    engineWorker.postMessage({
-      type: 'input',
-      target: evType === 'mouseup' ? 'document' : 'canvas',
-      evType,
-      init: {
-        screenX: e.screenX || 0,
-        screenY: e.screenY || 0,
-        clientX: (e.clientX - rect.left) * sx,
-        clientY: (e.clientY - rect.top) * sy,
-        offsetX: (e.offsetX || 0) * sx,
-        offsetY: (e.offsetY || 0) * sy,
-        movementX: e.movementX || 0,
-        movementY: e.movementY || 0,
-        button: e.button,
-        buttons: e.buttons,
-        deltaX: e.deltaX || 0,
-        deltaY: e.deltaY || 0,
-        deltaZ: e.deltaZ || 0,
-        deltaMode: e.deltaMode || 0,
-        shiftKey: !!e.shiftKey, ctrlKey: !!e.ctrlKey, altKey: !!e.altKey, metaKey: !!e.metaKey,
-        bubbles: true, cancelable: true,
-      },
-    });
-    if (evType === 'wheel') e.preventDefault();
-  };
-}
-
-function attachInputForwarders(canvas) {
-  canvas.addEventListener('mouseenter', () => { _mouseOverCanvas = true; });
-  canvas.addEventListener('mouseleave', () => { _mouseOverCanvas = false; });
-
-  window.addEventListener('keydown', forwardKey('keydown'), true);
-  window.addEventListener('keyup',   forwardKey('keyup'),   true);
-
-  canvas.addEventListener('mousedown', forwardMouse('mousedown'));
-  window.addEventListener('mouseup',   forwardMouse('mouseup'));
-  canvas.addEventListener('mousemove', forwardMouse('mousemove'));
-  canvas.addEventListener('wheel',     forwardMouse('wheel'), { passive: false });
-  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-
-  canvas.addEventListener('click', () => {
-    ensureMainAudioContext();
-    canvas.focus();
-    if (document.pointerLockElement !== canvas) {
-      try { canvas.requestPointerLock(); } catch (_) {}
-    }
-  });
-
-  document.addEventListener('pointerlockchange', () => {
-    const locked = (document.pointerLockElement === canvas);
-    if (engineWorker) engineWorker.postMessage({ type: 'pointerlock', locked });
-  });
-  document.addEventListener('visibilitychange', () => {
-    if (engineWorker) engineWorker.postMessage({ type: 'visibility', state: document.visibilityState });
-  });
-  window.addEventListener('blur', () => {
-    if (engineWorker) engineWorker.postMessage({ type: 'input', target: 'window', evType: 'blur', init: {} });
-  });
-  window.addEventListener('focus', () => {
-    if (engineWorker) engineWorker.postMessage({ type: 'input', target: 'window', evType: 'focus', init: {} });
-  });
-}
-
-// Helpers for automated verification
-cowboyState.requestSnapshot = function () {
-  return new Promise((resolve) => {
-    cowboyState.lastSnapshot = null;
-    if (!engineWorker) return resolve({ error: 'no worker' });
-    engineWorker.postMessage({ type: 'snapshot-request' });
-    const t0 = performance.now();
-    const poll = () => {
-      if (cowboyState.lastSnapshot) return resolve(cowboyState.lastSnapshot);
-      if (performance.now() - t0 > 3500) return resolve({ error: 'timeout' });
-      setTimeout(poll, 40);
-    };
-    poll();
-  });
-};
-cowboyState.setVisibility = function (state) {
-  if (engineWorker) engineWorker.postMessage({ type: 'visibility', state });
-};
-cowboyState.sendKey = function (evType, code, key, keyCode) {
-  if (!engineWorker) return;
-  engineWorker.postMessage({
-    type: 'input', target: 'window', evType,
-    init: { code, key, keyCode, which: keyCode, charCode: 0, repeat: false, bubbles: true, cancelable: true }
-  });
-};
-cowboyState.sendMouse = function (evType, button, buttons) {
-  if (!engineWorker) return;
-  engineWorker.postMessage({
-    type: 'input',
-    target: evType === 'mouseup' ? 'document' : 'canvas',
-    evType,
-    init: {
-      screenX: 480, screenY: 270, clientX: 480, clientY: 270, offsetX: 480, offsetY: 270,
-      movementX: 0, movementY: 0, button, buttons,
-      bubbles: true, cancelable: true,
-    }
-  });
-};
-
-// ============================================================================
-// 7. UI WIRING & AUTO-LAUNCH SUPPORT
-// ============================================================================
-let selectedMap = 'WW01';
-let selectedTitle = 'The Weird West — Dustwater Crossing';
-
-document.querySelectorAll('.mission-card').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.mission-card').forEach(b => b.classList.remove('selected'));
-    btn.classList.add('selected');
-    selectedMap = btn.dataset.map;
-    selectedTitle = btn.dataset.title;
-  });
-});
-
-document.getElementById('btn-launch').addEventListener('click', () => {
-  const skill = document.getElementById('skill-select').value;
-  const res = document.getElementById('res-select').value;
-  launchCowboyGame(selectedMap, selectedTitle, skill, res);
-});
-
-document.getElementById('btn-mute').addEventListener('click', () => {
-  cowboyState.muted = !cowboyState.muted;
-  if (masterGain) masterGain.gain.value = cowboyState.muted ? 0 : 0.85;
-  document.getElementById('btn-mute').textContent = cowboyState.muted ? 'Audio: MUTED' : 'Audio: ON';
-});
-
-document.getElementById('btn-help').addEventListener('click', () => {
-  try { document.exitPointerLock && document.exitPointerLock(); } catch (_) {}
-  document.getElementById('help-modal').hidden = false;
-});
-document.getElementById('btn-close-help').addEventListener('click', () => {
-  document.getElementById('help-modal').hidden = true;
-  document.getElementById('canvas').focus();
-});
-document.getElementById('btn-save').addEventListener('click', () => {
-  if (engineWorker) engineWorker.postMessage({ type: 'sync-saves' });
-  const btn = document.getElementById('btn-save');
-  btn.textContent = 'Saves Synced';
-  setTimeout(() => { btn.textContent = 'Sync Saves'; }, 1500);
-});
-document.getElementById('btn-menu').addEventListener('click', () => {
-  try { document.exitPointerLock && document.exitPointerLock(); } catch (_) {}
-  location.href = '/';
-});
-
-// Support direct query-param launch: ?autostart=1&map=COW01&res=960x540&skill=2
-(function checkAutoStart() {
-  const sp = new URLSearchParams(location.search);
-  const mapParam = sp.get('map');
-  if (mapParam) {
-    const match = [...document.querySelectorAll('.mission-card')].find(b => b.dataset.map.toUpperCase() === mapParam.toUpperCase());
-    if (match) {
-      match.click();
-    } else {
-      selectedMap = mapParam.toUpperCase();
-      selectedTitle = selectedMap;
-    }
-  }
-  const resParam = sp.get('res');
-  if (resParam) {
-    const sel = document.getElementById('res-select');
-    if ([...sel.options].some(o => o.value === resParam)) sel.value = resParam;
-  }
-  const skillParam = sp.get('skill');
-  if (skillParam !== null) document.getElementById('skill-select').value = skillParam;
-  if (sp.get('autostart') === '1') {
-    launchCowboyGame(selectedMap, selectedTitle, document.getElementById('skill-select').value, resParam || document.getElementById('res-select').value);
-  }
-})();
-</script>
+  <script type="module" src="/openworld/main.js"></script>
 </body>
 </html>

@@ -17,16 +17,14 @@ export class WorldStateStore {
     this.worldSeed = WORLD_SEED;
     // Chunk Delta Map: chunkKey ("cx,cz") -> { harvested: Set/Array, looted: Array, clearedFoes: Array, campfires: [{id,x,z}] }
     this.chunkDeltas = new Map();
-    this.discoveredLocations = new Set(
-      FRONTIER_LOCATIONS.filter((l) => l.discoveredByDefault).map((l) => l.id)
-    );
+    this.discoveredLocations = new Set(['dustwater']);
     this.clearedDungeons = new Set();
     this.bountiesCompleted = new Set();
     this.journalEntries = [
       {
         day: 1,
         title: 'Arrival at Dustwater Crossing',
-        text: 'Rode into Dustwater Crossing under a pale desert sun. Rumors speak of cursed silver in Black Hollow Mine, a silent railroad junction to the east, and strange lanterns burning along Weeping Cross.',
+        text: "Rode into Dustwater Crossing with Corzo's Thunderhawk .45 and Bullwhip. Rumors speak of Black Hand Burt holding Corbucci Stronghold (MF05), Syndicate tolls on Fort Rio Lobo (MF04/FOD03), horrors inside Black Hollow Silver Mine, and an occult rift at Tempio Del Diablo (MF02).",
       },
     ];
     this.stats = {
@@ -76,13 +74,38 @@ export class WorldStateStore {
     return !!(d && d.clearedFoes.has(spawnId));
   }
 
-  addCampfire(chunkKey, x, z) {
+  get discovered() { return this.discoveredLocations; }
+
+  discover(locOrId) {
+    const loc = typeof locOrId === 'string'
+      ? (FRONTIER_LOCATIONS.find((l) => l.id === locOrId) || { id: locOrId, name: locOrId, desc: '' })
+      : locOrId;
+    return this.discoverLocation(loc);
+  }
+
+  addCamp(chunkKey, wx, wy, wz, kind = 'campfire') {
+    return this.addCampfire(chunkKey, wx, wz, kind);
+  }
+
+  addCampfire(chunkKey, x, z, kind = 'campfire') {
     const d = this._ensureChunk(chunkKey);
-    const id = `camp_${Math.round(x)}_${Math.round(z)}`;
-    if (!d.campfires.some((c) => c.id === id)) {
-      d.campfires.push({ id, x, z });
-    }
+    const id = `${kind}_${Math.round(x)}_${Math.round(z)}_${d.campfires.length}`;
+    d.campfires.push({ id, x, z, wx: x, wz: z, kind });
     return id;
+  }
+
+  getChunkDelta(cx, cz) {
+    const d = this.chunkDeltas.get(`${cx},${cz}`);
+    if (!d) return null;
+    const harvested = {};
+    for (const h of d.harvested) harvested[h] = true;
+    const looted = {};
+    for (const l of d.looted) looted[l] = true;
+    return {
+      harvested,
+      looted,
+      campfires: d.campfires.map((c) => ({ id: c.id, wx: c.wx ?? c.x, wz: c.wz ?? c.z, kind: c.kind || 'campfire' })),
+    };
   }
 
   getCampfires(chunkKey) {

@@ -453,14 +453,25 @@ export class FrontierRenderer {
       'wood_wall', 'saloon_wall', 'saloon_bar', 'chapel_wall', 'dark_timber',
       'adobe_wall', 'bank_stone', 'roof_shingle', 'door_wood', 'mesa_rock',
       'cave_rock', 'cobble', 'planks', 'rail_ties', 'rift_stone', 'fence',
+      'fist_saloon', 'fist_bank', 'fist_bankwin', 'fist_general', 'fist_gunsmith',
+      'fist_hotel', 'fist_jail', 'fist_jailbars', 'fist_wanted', 'fist_planks',
+      'fist_corral', 'fist_bottles', 'fist_woodwin', 'fist_adobe', 'fist_door', 'fist_track',
+      'dbp_hotel', 'dbp_jail', 'dbp_corral',
     ];
-    const sprKeys = [
+    let sprKeys = [
       'tree_pine', 'tree_dead', 'tree_gnarled', 'tree_swamp', 'tree_scrub', 'bush',
       'rock_prop', 'ore_iron', 'ore_silver', 'ore_coal', 'crate', 'campfire',
       'lantern', 'workbench', 'bedroll', 'cactus', 'gravestone', 'npc_sheriff',
-      'shrine_altar', 'foe_outlaw', 'foe_ghoul', 'foe_preacher', 'foe_wraith',
-      'foe_horror', 'foe_shadow',
+      'shrine_altar', 'tree_stump', 'timber_log',
     ];
+    try {
+      const mRes = await fetch(`${basePath}/spr/spr_manifest.json`);
+      if (mRes.ok) {
+        const man = await mRes.json();
+        const extra = Object.keys(man.sprites || {});
+        sprKeys = [...new Set([...sprKeys, ...extra])];
+      }
+    } catch (_) {}
 
     const loadOne = (key, url, repeat) => new Promise((resolve) => {
       const img = new Image();
@@ -719,10 +730,10 @@ export class FrontierRenderer {
     }
 
     const spriteBuckets = new Map(); // texKey -> array of sprite descriptors
-    const pushSprite = (tex, sx, sy, sz, w, h, tint) => {
+    const pushSprite = (tex, sx, sy, sz, w, h, tint, tilt = 0) => {
       let arr = spriteBuckets.get(tex);
       if (!arr) { arr = []; spriteBuckets.set(tex, arr); }
-      arr.push({ sx, sy, sz, w, h, tint });
+      arr.push({ sx, sy, sz, w, h, tint, tilt });
     };
 
     const nightGlow = day.isCityLightsOn ? 1.0 : 0.15;
@@ -837,19 +848,26 @@ export class FrontierRenderer {
       }
     }
 
-    // 3. Active Enemies & Capped Corpses into Sprite Batch
-    const foeLight = inDungeon ? 0.95 : clamp(ambSky[0] + sunScale * 0.7, 0.35, 1.05);
+    // 3. Active Animated Enemies, Real Death-Frame Corpses & Dynamic 3D Projectiles/Drops/Falling Trees
+    const foeLight = inDungeon ? 0.96 : clamp(ambSky[0] + sunScale * 0.72, 0.35, 1.08);
     for (const e of enemies) {
       const p = inDungeon ? { x: e.wx, z: e.wz } : worldToScene(e.wx, e.wz);
       const tint = e.hurtFlash > 0
-        ? [1.8, 0.55, 0.45]
+        ? [1.85, 0.55, 0.45]
+        : e.lockedTarget ? [1.65, 1.45, 0.55]
         : e.elite ? [1.25 * foeLight, 0.72 * foeLight, 1.22 * foeLight]
         : [foeLight, foeLight, foeLight];
       pushSprite(e.tex, p.x, e.wy, p.z, e.w, e.h, tint);
     }
     for (const c of corpses) {
       const p = inDungeon ? { x: c.wx, z: c.wz } : worldToScene(c.wx, c.wz);
-      pushSprite(c.tex, p.x, c.wy, p.z, 1.5, 0.55, [0.48 * foeLight, 0.36 * foeLight, 0.34 * foeLight]);
+      pushSprite(c.tex, p.x, c.wy, p.z, c.w || 1.7, c.h || 0.95, [0.78 * foeLight, 0.72 * foeLight, 0.68 * foeLight]);
+    }
+    const extraSprites = scene.dynamicSprites || [];
+    for (const ds of extraSprites) {
+      const p = inDungeon ? { x: ds.wx, z: ds.wz } : worldToScene(ds.wx, ds.wz);
+      const tint = ds.emissive ? [1.35, 1.25, 1.05] : [foeLight, foeLight, foeLight];
+      pushSprite(ds.tex, p.x, ds.wy, p.z, ds.w, ds.h, tint, ds.tilt || 0);
     }
 
     // 4. Batched Retro Billboard Sprite Pass (1 draw call per unique texture!)
@@ -874,13 +892,23 @@ export class FrontierRenderer {
         let p = 0;
         for (let i = 0; i < batch; i++) {
           const s = list[start + i];
+          const tilt = s.tilt || 0;
+          const cosT = tilt ? Math.cos(tilt) : 1;
+          const sinT = tilt ? Math.sin(tilt) : 0;
           for (let c = 0; c < 4; c++) {
             const cr = corners[c];
+            let cx = cr[0], cy = cr[1];
+            if (tilt) {
+              const px = cr[0] * s.w;
+              const py = cr[1] * s.h;
+              cx = (px * cosT + py * sinT) / Math.max(0.1, s.w);
+              cy = Math.max(0.02, (-px * sinT + py * cosT) / Math.max(0.1, s.h));
+            }
             this.spriteVertBuf[p++] = s.sx;
             this.spriteVertBuf[p++] = s.sy;
             this.spriteVertBuf[p++] = s.sz;
-            this.spriteVertBuf[p++] = cr[0];
-            this.spriteVertBuf[p++] = cr[1];
+            this.spriteVertBuf[p++] = cx;
+            this.spriteVertBuf[p++] = cy;
             this.spriteVertBuf[p++] = s.w;
             this.spriteVertBuf[p++] = s.h;
             this.spriteVertBuf[p++] = cr[2];

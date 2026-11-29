@@ -321,7 +321,7 @@ export class ChunkStreamer {
     }
 
     // Populate modular buildings, railroad, props, interactables, lights & candidate spawns
-    const content = populateChunkContent(cx, cz, key, this.stateStore);
+    const content = populateChunkContent(cx, cz, this.stateStore);
     const propMeshes = [];
     for (const [texKey, b] of content.builder.buckets.entries()) {
       if (b.indices.length === 0) continue;
@@ -344,6 +344,8 @@ export class ChunkStreamer {
       interactables: content.interactables,
       lights: content.lights,
       spawnPoints: content.spawnPoints,
+      harvestNodes: content.harvestNodes || [],
+      tntBarrels: content.tntBarrels || [],
     };
     this.chunks.set(key, record);
 

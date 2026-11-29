@@ -1,109 +1,81 @@
-// Centralized DOOM Infinite-Inspired Gameplay Director for THE WEIRD WEST
-// Integrates additive replayability & combat depth over our persistent Daggerfall open world:
-//   - 4 Frontier Weapons with genuine Alt-Fire modes
-//   - 5 Equippable Weapon Mods (meaningful mechanical shifts)
-//   - 5 Occult Artifacts (Holy / Cursed / Legendary) with explicit Buff + Tradeoff (max 2 active)
-//   - Supernatural Pressure Escalation (0..100, Tiers 0..4) calming to 0 inside safe Frontier Towns (Limbo hub)
-//   - STRICT EXPLICIT BUDGETS: MAX_ACTIVE_ENEMIES = 12, MAX_PER_CHUNK = 2, MAX_CORPSES = 10,
-//     AI distance culling > 85m, ZERO hostile spawns inside safe towns!
+// ============================================================================
+// THE WEIRD WEST — Unified Enemy Ecosystem, DOOM Infinite Progression & Survival
+// Fuses ALL real multi-frame animated enemies & wildlife from:
+//   - DBP30: The Magnificent Five (MF_Outlaw, MF_RenegadeDeputy, MF_GatlingBandito,
+//     MF_Desperado, MF_DesertDemon, MF_Cannonier, MF_CursedGunslinger, Black Hand Burt!)
+//   - A Fistful of GZDoom (Bandito, Rowdy, Gunslinger, Zeke, Wraith, Maulotaur Boss,
+//     plus huntable Frontier Chicken & Desert Rattlesnake!)
+//   - Realm667 (Ghoul, Cultist, Shadow, Undead Priest, Death Incarnate, Hellhound)
+// Preserves strict performance budgets (<=12 active foes, <=10 corpses, AI culled >85m),
+// Weapon Modpacks, Occult Tradeoff Artifacts, Supernatural Pressure, Survivalism Hunger,
+// Blood West Stealth detection, Hat-Throw distraction, and deflectable enemy projectiles!
+// ============================================================================
 
 import { clamp } from '../engine/math.js';
 import { isInSafeTown, sampleWorldHeight } from '../world/worldGen.js';
 
-export const BUDGETS = Object.freeze({
+export const BUDGETS = {
   MAX_ACTIVE_ENEMIES: 12,
   MAX_ENEMIES_PER_CHUNK: 2,
   MAX_CORPSES: 10,
   AI_ACTIVE_RADIUS: 85,
   ENEMY_DESPAWN_RADIUS: 145,
-});
+};
 
-export const WEAPONS = Object.freeze([
-  {
-    id: 'revolver', slot: 1, name: 'Peacekeeper .45', ammoType: 'lead',
-    magSize: 6, damage: 34, pellets: 1, spread: 0.015, fireDelay: 0.36, reloadTime: 1.15, range: 78,
-    altName: 'Fan-the-Hammer', altDesc: 'Rapid 3-round burst with wider spread',
-  },
-  {
-    id: 'shotgun', slot: 2, name: 'Coach Double-Barrel', ammoType: 'shells',
-    magSize: 2, damage: 18, pellets: 6, spread: 0.075, fireDelay: 0.55, reloadTime: 1.35, range: 36,
-    altName: 'Both Barrels', altDesc: 'Fires both shells at once for devastating knockback',
-  },
-  {
-    id: 'rifle', slot: 3, name: 'Frontier Repeater', ammoType: 'rifle',
-    magSize: 8, damage: 54, pellets: 1, spread: 0.006, fireDelay: 0.58, reloadTime: 1.45, range: 120,
-    altName: 'Deadeye Sight', altDesc: 'Concentrated high-crit shot (costs 18 Stamina)',
-  },
-  {
-    id: 'axe', slot: 4, name: 'Woodsman Axe / Pick', ammoType: null,
-    magSize: 0, damage: 42, pellets: 1, spread: 0.0, fireDelay: 0.48, reloadTime: 0, range: 4.5,
-    altName: 'Heavy Cleave', altDesc: 'Overhead strike dealing 1.6x damage & instant harvest',
-  },
-]);
+// Unified 20-Class Real-Asset Bestiary (Walk1 / Walk2 / Attack / Death frames!)
+export const ENEMY_TYPES = {
+  // --- DBP30: THE MAGNIFICENT FIVE (ALL 8 CLASSES!) ---
+  dbp_outlaw:      { name: 'Sunrise Outlaw (DBP30)',        source: 'DBP30',    hp: 65,  speed: 4.5, dmg: 8,  range: 26, gold: 12, w: 1.75, h: 2.3,  ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_lead' },
+  dbp_deputy:      { name: 'Renegade Deputy (DBP30)',       source: 'DBP30',    hp: 80,  speed: 4.7, dmg: 10, range: 28, gold: 15, w: 1.75, h: 2.35, ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_shells' },
+  dbp_gatling:     { name: 'Gatling Bandito (DBP30)',       source: 'DBP30',    hp: 115, speed: 3.9, dmg: 12, range: 30, gold: 22, w: 1.95, h: 2.45, ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_smg' },
+  dbp_desperado:   { name: 'Chaco Desperado (DBP30)',       source: 'DBP30',    hp: 85,  speed: 5.1, dmg: 11, range: 24, gold: 16, w: 1.8,  h: 2.35, ranged: true,  occult: false, faction: 'syndicate', loot: 'snake_oil' },
+  dbp_demon:       { name: 'Tempio Desert Demon (DBP30)',   source: 'DBP30',    hp: 110, speed: 5.4, dmg: 14, range: 16, gold: 20, w: 2.1,  h: 2.55, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_fuel' },
+  dbp_cannonier:   { name: 'Rio Lobo Cannonier (DBP30)',    source: 'DBP30',    hp: 135, speed: 3.6, dmg: 16, range: 32, gold: 26, w: 2.1,  h: 2.6,  ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_grenades' },
+  dbp_cursed:      { name: 'Cursed Gunslinger (DBP30)',     source: 'DBP30',    hp: 130, speed: 5.2, dmg: 14, range: 30, gold: 28, w: 1.9,  h: 2.5,  ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_silver' },
+  dbp_burt:        { name: 'Black Hand Burt (DBP30 Boss)',  source: 'DBP30',    hp: 360, speed: 4.1, dmg: 20, range: 36, gold: 90, w: 2.9,  h: 3.6,  ranged: true,  occult: false, faction: 'syndicate', loot: 'burt_badge', boss: true },
 
-export const WEAPON_MODS = Object.freeze([
-  {
-    id: 'silver_barrel', name: 'Silver-Inlaid Barrel', cost: 45,
-    buff: '+40% damage vs Occult & Undead foes', tradeoff: 'Slightly heavier draw (+8% fire delay)',
-    apply: { occultMult: 1.40, fireDelayMult: 1.08 },
-  },
-  {
-    id: 'hair_trigger', name: 'Hair-Trigger Sear', cost: 40,
-    buff: '+30% faster fire rate', tradeoff: '+25% weapon spread / recoil',
-    apply: { fireDelayMult: 0.72, spreadMult: 1.25 },
-  },
-  {
-    id: 'brimstone_choke', name: 'Brimstone Choke', cost: 55,
-    buff: '-30% spread & ignites targets (+12 burn)', tradeoff: '-12% base range',
-    apply: { spreadMult: 0.70, burnBonus: 12, rangeMult: 0.88 },
-  },
-  {
-    id: 'extended_cyl', name: 'Extended Cylinder', cost: 50,
-    buff: '+2 magazine / cylinder capacity', tradeoff: '+20% reload time',
-    apply: { magBonus: 2, reloadMult: 1.20 },
-  },
-  {
-    id: 'witch_sight', name: 'Witch-Sight Aperture', cost: 65,
-    buff: '+45% critical hit damage', tradeoff: '+10% stamina drain on alt-fire',
-    apply: { critMult: 1.45, altStaminaMult: 1.10 },
-  },
-]);
+  // --- A FISTFUL OF GZDOOM ENEMIES & HUNTABLE WILDLIFE ---
+  fist_bandito:    { name: 'El Passo Bandito (Fistful)',    source: 'Fistful',  hp: 70,  speed: 4.6, dmg: 9,  range: 26, gold: 13, w: 1.75, h: 2.35, ranged: true,  occult: false, faction: 'syndicate', loot: 'whiskey' },
+  fist_rowdy:      { name: 'Tacos Rowdy (Fistful)',         source: 'Fistful',  hp: 75,  speed: 5.0, dmg: 9,  range: 24, gold: 14, w: 1.75, h: 2.35, ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_lead' },
+  fist_gunslinger: { name: 'Red Mesa Gunslinger (Fistful)', source: 'Fistful',  hp: 95,  speed: 5.1, dmg: 12, range: 30, gold: 19, w: 1.8,  h: 2.4,  ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_silver' },
+  fist_zeke:       { name: 'Dynamite Zeke (Fistful)',       source: 'Fistful',  hp: 90,  speed: 4.5, dmg: 13, range: 26, gold: 18, w: 1.8,  h: 2.4,  ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_grenades' },
+  fist_wraith:     { name: 'Canyon Wraith (Fistful)',       source: 'Fistful',  hp: 105, speed: 5.4, dmg: 13, range: 22, gold: 22, w: 1.9,  h: 2.55, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_fuel' },
+  fist_maulotaur:  { name: 'Iron Maulotaur (Fistful Boss)', source: 'Fistful',  hp: 340, speed: 4.4, dmg: 22, range: 28, gold: 85, w: 3.0,  h: 3.7,  ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_silver', boss: true },
+  fist_chicken:    { name: 'Frontier Prairie Hen (Hunt)',   source: 'Fistful',  hp: 18,  speed: 3.4, dmg: 0,  range: 0,  gold: 0,  w: 1.0,  h: 0.95, ranged: false, occult: false, wildlife: true,  loot: 'raw_meat' },
+  fist_rattler:    { name: 'Desert Rattlesnake (Hunt)',     source: 'Fistful',  hp: 26,  speed: 3.8, dmg: 5,  range: 3,  gold: 0,  w: 1.15, h: 0.7,  ranged: false, occult: false, wildlife: true,  loot: 'pelt' },
 
-export const OCCULT_ARTIFACTS = Object.freeze([
-  {
-    id: 'pale_spur', name: "Pale Rider's Spur", rarity: 'Relic',
-    buff: '+26% movement speed & +40% stamina regen', tradeoff: '-15 Maximum Health',
-    speedMult: 1.26, stamRegenMult: 1.40, maxHpDelta: -15,
-  },
-  {
-    id: 'iron_rosary', name: "Preacher's Iron Rosary", rarity: 'Holy',
-    buff: '+35% damage vs Occult, Undead & Bosses', tradeoff: '-15% weapon fire rate',
-    occultDmgMult: 1.35, fireDelayMult: 1.15,
-  },
-  {
-    id: 'cursed_doubloon', name: 'Cursed Spanish Doubloon', rarity: 'Cursed',
-    buff: '+100% Gold & loot value from foes & chests', tradeoff: '+50% Supernatural Pressure buildup',
-    goldMult: 2.0, pressureRateMult: 1.5,
-  },
-  {
-    id: 'brimstone_lantern', name: 'Brimstone Lantern', rarity: 'Cursed',
-    buff: 'Reveals hidden shrines & ruins on World Map & Compass', tradeoff: '+25% enemy detection radius',
-    revealsHidden: true, detectMult: 1.25,
-  },
-  {
-    id: 'eschaton_shard', name: 'Eschaton Shard', rarity: 'Legendary',
-    buff: 'Every 3rd shot erupts with +60% occult shockwave', tradeoff: 'Costs 3 HP per shockwave',
-    shockwave: true,
-  },
-]);
+  // --- REALM667 WEIRD WEST SUPERNATURAL HORRORS ---
+  r667_ghoul:      { name: 'Alkali Ghoul (Realm667)',       source: 'Realm667', hp: 82,  speed: 5.5, dmg: 11, range: 3.2, gold: 15, w: 1.8,  h: 2.35, ranged: false, occult: true,  faction: 'cult',      loot: 'ammo_salt' },
+  r667_cultist:    { name: 'Hollow Sun Cultist (Realm667)', source: 'Realm667', hp: 90,  speed: 4.3, dmg: 12, range: 28,  gold: 18, w: 1.8,  h: 2.45, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_fuel' },
+  r667_shadow:     { name: 'Mine Shadow Fiend (Realm667)',  source: 'Realm667', hp: 95,  speed: 5.7, dmg: 13, range: 22,  gold: 20, w: 1.85, h: 2.5,  ranged: true,  occult: true,  faction: 'cult',      loot: 'silver_ore' },
+  r667_priest:     { name: 'Undead Preacher (Realm667)',    source: 'Realm667', hp: 120, speed: 4.0, dmg: 15, range: 30,  gold: 24, w: 1.9,  h: 2.55, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_silver' },
+  r667_incarnate:  { name: 'Death Incarnate (Realm667)',    source: 'Realm667', hp: 165, speed: 4.8, dmg: 18, range: 26,  gold: 36, w: 2.15, h: 2.8,  ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_silver' },
+  r667_hellhound:  { name: 'Brimstone Hound (Realm667)',    source: 'Realm667', hp: 70,  speed: 6.2, dmg: 10, range: 3.0, gold: 12, w: 1.65, h: 1.45, ranged: false, occult: true,  faction: 'cult',      loot: 'pelt' },
+};
 
-export const PRESSURE_TIERS = Object.freeze([
-  { tier: 0, min: 0,  name: 'Frontier Calm',   lootMult: 1.0, fogTint: [0, 0, 0] },
-  { tier: 1, min: 20, name: 'Whispering Dust', lootMult: 1.2, fogTint: [0.06, 0.02, 0.04] },
-  { tier: 2, min: 45, name: 'Pale Mist',       lootMult: 1.45, fogTint: [0.12, 0.05, 0.11] },
-  { tier: 3, min: 70, name: 'Brimstone Omen',  lootMult: 1.75, fogTint: [0.22, 0.06, 0.08] },
-  { tier: 4, min: 90, name: 'Red Eclipse',     lootMult: 2.1, fogTint: [0.34, 0.05, 0.09] },
-]);
+export const WEAPON_MODS = [
+  { id: 'silver_barrel',  name: 'Silver-Inlaid Barrel', buff: '+40% damage vs Occult & Undead foes',   tradeoff: 'Slightly heavier draw (+8% fire delay)',      cost: 0,  owned: true },
+  { id: 'hair_trigger',   name: 'Hair-Trigger Sear',    buff: '+28% faster fire rate on all firearms', tradeoff: '+20% weapon spread / recoil',                 cost: 0,  owned: true },
+  { id: 'brimstone_choke',name: 'Brimstone Choke',      buff: '-30% spread & ignites targets (+12)',   tradeoff: '-12% base range',                             cost: 55, owned: false },
+  { id: 'deadeye_spring', name: 'Deadeye Mainspring',   buff: '+45% Quickdraw & Crit damage',          tradeoff: '+10% stamina drain during slides/Quickdraw',  cost: 65, owned: false },
+  { id: 'witch_aperture', name: 'Witch-Sight Aperture', buff: '+35% Boomerang & Bow velocity/damage',  tradeoff: '+15% Supernatural Pressure when firing',      cost: 60, owned: false },
+];
+
+export const OCCULT_ARTIFACTS = [
+  { id: 'pale_spur',         name: "Pale Rider's Spur",      rarity: 'Relic',     buff: '+26% movement speed & +40% stamina regen',     tradeoff: '-15 Maximum Health',                unlocked: true },
+  { id: 'preacher_rosary',   name: "Preacher's Iron Rosary", rarity: 'Holy',      buff: '+35% damage vs Occult, Undead & Bosses',       tradeoff: '-12% fire rate',                    unlocked: true },
+  { id: 'cursed_doubloon',   name: 'Cursed Spanish Doubloon',rarity: 'Cursed',    buff: '+100% Gold & loot value from foes & chests',   tradeoff: '+50% Supernatural Pressure buildup',unlocked: true },
+  { id: 'brimstone_lantern', name: 'Brimstone Lantern',      rarity: 'Cursed',    buff: 'Reveals hidden shrines & ruins on World Map',  tradeoff: '+20% enemy detection radius',       unlocked: true },
+  { id: 'eschaton_shard',    name: 'Eschaton Shard',         rarity: 'Legendary', buff: 'Every 3rd shot erupts with +60% shockwave',    tradeoff: 'Costs 2 HP per shockwave',          unlocked: false },
+];
+
+export const PRESSURE_TIERS = [
+  { tier: 0, min: 0,  name: 'Calm Frontier',    foeMult: 1.0,  dmgMult: 1.0,  fogBoost: 0.0,  fogTint: [0.00, 0.00, 0.00] },
+  { tier: 1, min: 25, name: 'Coyote Omen',      foeMult: 1.12, dmgMult: 1.08, fogBoost: 0.12, fogTint: [0.08, 0.04, 0.02] },
+  { tier: 2, min: 50, name: 'Brimstone Surge',  foeMult: 1.25, dmgMult: 1.18, fogBoost: 0.25, fogTint: [0.16, 0.06, 0.04] },
+  { tier: 3, min: 75, name: 'Blood Moon Curse', foeMult: 1.40, dmgMult: 1.30, fogBoost: 0.40, fogTint: [0.24, 0.06, 0.08] },
+  { tier: 4, min: 92, name: 'Eschaton Eclipse', foeMult: 1.55, dmgMult: 1.42, fogBoost: 0.55, fogTint: [0.30, 0.05, 0.14] },
+];
 
 export class DoomInfiniteDirector {
   constructor() {
@@ -111,504 +83,438 @@ export class DoomInfiniteDirector {
   }
 
   reset() {
-    this.level = 1;
-    this.xp = 0;
-    this.gold = 85;
     this.hp = 100;
+    this.maxHp = 100;
     this.stamina = 100;
-    this.pressure = 0; // 0..100 Supernatural Pressure (DOOM Infinite Curse Rank adaptation)
-
-    this.weaponIndex = 0;
-    this.magAmmo = { revolver: 6, shotgun: 2, rifle: 8, axe: 0 };
-    this.reserveAmmo = { lead: 36, shells: 16, rifle: 24 };
-    this.materials = { timber: 4, iron: 3, silver: 2, tonics: 2 };
-
-    this.unlockedMods = new Set(['silver_barrel', 'hair_trigger']);
-    this.equippedModId = 'silver_barrel';
-
-    this.unlockedArtifacts = new Set(['pale_spur', 'iron_rosary', 'cursed_doubloon', 'brimstone_lantern']);
-    this.equippedArtifacts = []; // Max 2 simultaneously!
-
+    this.maxStamina = 100;
+    this.hunger = 100;       // Survivalism Hunger meter (0..100)
+    this.maxHunger = 100;
+    this.gold = 95;
+    this.xp = 0;
+    this.level = 1;
+    this.pressure = 0;
     this.shotCounter = 0;
-    this.fireCooldown = 0;
-    this.reloadTimer = 0;
-    this.muzzleFlash = 0;
-    this.recoilKick = 0;
-    this.hitMarkerTimer = 0;
 
-    // Active enemies & corpses (strictly capped by BUDGETS!)
+    this.equippedModId = 'silver_barrel';
+    this.unlockedMods = new Set(WEAPON_MODS.filter((m) => m.owned).map((m) => m.id));
+    this.equippedArtifacts = [];
+    this.unlockedArtifacts = new Set(OCCULT_ARTIFACTS.filter((a) => a.unlocked).map((a) => a.id));
+
     this.enemies = [];
     this.corpses = [];
-    this.aiTickedLastFrame = 0;
+    this.enemyProjectiles = []; // Live visible 3D enemy projectiles (deflectable by Corzo's Bullwhip!)
+    this.spawnedIds = new Set();
+    this.damageFlash = 0;
+    this.hitMarker = 0;
+    this.metrics = { aiTicked: 0, aiCulled: 0, projectilesDeflected: 0 };
   }
 
-  getActiveWeapon() {
-    return WEAPONS[this.weaponIndex] || WEAPONS[0];
-  }
-
-  getEquippedMod() {
-    return WEAPON_MODS.find((m) => m.id === this.equippedModId) || null;
-  }
-
-  getArtifactObjects() {
-    return this.equippedArtifacts.map((id) => OCCULT_ARTIFACTS.find((a) => a.id === id)).filter(Boolean);
-  }
-
-  hasArtifact(id) {
-    return this.equippedArtifacts.includes(id);
-  }
+  hasArtifact(id) { return this.equippedArtifacts.includes(id); }
 
   toggleArtifact(id) {
     if (!this.unlockedArtifacts.has(id)) return false;
     const idx = this.equippedArtifacts.indexOf(id);
-    if (idx >= 0) {
-      this.equippedArtifacts.splice(idx, 1);
-    } else {
+    if (idx >= 0) this.equippedArtifacts.splice(idx, 1);
+    else {
       if (this.equippedArtifacts.length >= 2) this.equippedArtifacts.shift();
       this.equippedArtifacts.push(id);
     }
-    this.hp = Math.min(this.hp, this.getMaxHp());
+    this.recomputeStats();
     return true;
   }
 
-  equipMod(id) {
-    if (!this.unlockedMods.has(id)) return false;
-    this.equippedModId = this.equippedModId === id ? null : id;
-    return true;
-  }
-
-  buyOrEquipMod(id) {
+  equipOrBuyMod(id) {
     const mod = WEAPON_MODS.find((m) => m.id === id);
-    if (!mod) return { ok: false, msg: 'Unknown mod.' };
-    if (this.unlockedMods.has(id)) {
-      this.equipMod(id);
-      return { ok: true, msg: this.equippedModId === id ? `Equipped ${mod.name}.` : `Unequipped ${mod.name}.` };
+    if (!mod) return false;
+    if (!this.unlockedMods.has(id)) {
+      if (this.gold < mod.cost) return false;
+      this.gold -= mod.cost;
+      this.unlockedMods.add(id);
     }
-    if (this.gold < mod.cost) return { ok: false, msg: `Need $${mod.cost} (have $${this.gold}).` };
-    this.gold -= mod.cost;
-    this.unlockedMods.add(id);
     this.equippedModId = id;
-    return { ok: true, msg: `Purchased & fitted ${mod.name}!` };
+    return true;
   }
 
-  getMaxHp() {
-    let m = 100 + (this.level - 1) * 10;
-    for (const a of this.getArtifactObjects()) if (a.maxHpDelta) m += a.maxHpDelta;
-    return Math.max(40, m);
+  getEquippedMod() { return WEAPON_MODS.find((m) => m.id === this.equippedModId) || WEAPON_MODS[0]; }
+
+  recomputeStats() {
+    this.maxHp = 100 + (this.level - 1) * 10 - (this.hasArtifact('pale_spur') ? 15 : 0);
+    this.hp = Math.min(this.hp, this.maxHp);
   }
 
   getMoveSpeedMult() {
-    let s = 1.0;
-    for (const a of this.getArtifactObjects()) if (a.speedMult) s *= a.speedMult;
-    return s;
-  }
-
-  getStaminaRegenMult() {
-    let s = 1.0;
-    for (const a of this.getArtifactObjects()) if (a.stamRegenMult) s *= a.stamRegenMult;
-    return s;
-  }
-
-  getGoldMult() {
-    let g = this.getPressureTier().lootMult;
-    for (const a of this.getArtifactObjects()) if (a.goldMult) g *= a.goldMult;
-    return g;
-  }
-
-  getEffectiveMagSize(w = this.getActiveWeapon()) {
-    if (!w.ammoType) return 0;
-    const mod = this.getEquippedMod();
-    return w.magSize + (mod?.apply.magBonus || 0);
+    let m = this.hasArtifact('pale_spur') ? 1.26 : 1.0;
+    if (this.hunger < 18) m *= 0.85;
+    return m;
   }
 
   getPressureTier() {
     let cur = PRESSURE_TIERS[0];
-    for (const t of PRESSURE_TIERS) {
-      if (this.pressure >= t.min) cur = t;
-    }
+    for (const t of PRESSURE_TIERS) if (this.pressure >= t.min) cur = t;
     return cur;
   }
 
-  grantXp(amount) {
+  addPressure(amount) {
+    const mult = this.hasArtifact('cursed_doubloon') ? 1.5 : 1.0;
+    this.pressure = clamp(this.pressure + amount * mult, 0, 100);
+  }
+
+  addXp(amount) {
     this.xp += amount;
-    let leveled = false;
     while (this.xp >= this.level * 120) {
       this.xp -= this.level * 120;
       this.level++;
-      this.hp = this.getMaxHp();
-      leveled = true;
-    }
-    return leveled;
-  }
-
-  useTonic() {
-    if (this.materials.tonics <= 0 || this.hp >= this.getMaxHp()) return false;
-    this.materials.tonics--;
-    this.hp = Math.min(this.getMaxHp(), this.hp + 45);
-    this.stamina = Math.min(100, this.stamina + 35);
-    return true;
-  }
-
-  // Update Supernatural Pressure (calms inside Safe Towns like Limbo; climbs slowly at night / mines / cursed wastes)
-  tickPressureAndVitals(dt, wx, wz, inDungeon, isNight, biomeKey, sprinting) {
-    if (this.fireCooldown > 0) this.fireCooldown = Math.max(0, this.fireCooldown - dt);
-    if (this.muzzleFlash > 0) this.muzzleFlash = Math.max(0, this.muzzleFlash - dt * 8);
-    if (this.recoilKick > 0) this.recoilKick = Math.max(0, this.recoilKick - dt * 6);
-    if (this.hitMarkerTimer > 0) this.hitMarkerTimer = Math.max(0, this.hitMarkerTimer - dt);
-
-    // Reload completion
-    if (this.reloadTimer > 0) {
-      this.reloadTimer -= dt;
-      if (this.reloadTimer <= 0) {
-        this.reloadTimer = 0;
-        this._finishReload();
-      }
-    }
-
-    // Stamina drain & regen
-    if (sprinting) {
-      this.stamina = Math.max(0, this.stamina - dt * 22);
-    } else {
-      this.stamina = Math.min(100, this.stamina + dt * 16 * this.getStaminaRegenMult());
-    }
-
-    // Supernatural Pressure dynamics
-    const safeTown = !inDungeon && isInSafeTown(wx, wz);
-    if (safeTown) {
-      this.pressure = Math.max(0, this.pressure - dt * 14.0);
-    } else {
-      let rate = 0;
-      if (inDungeon) rate += 1.6;
-      if (isNight) rate += 0.9;
-      if (biomeKey === 'ashen' || biomeKey === 'swamp') rate += 0.8;
-      for (const a of this.getArtifactObjects()) if (a.pressureRateMult) rate *= a.pressureRateMult;
-      if (rate > 0) {
-        this.pressure = clamp(this.pressure + rate * dt, 0, 100);
-      } else {
-        this.pressure = Math.max(0, this.pressure - dt * 0.5);
-      }
+      this.recomputeStats();
+      this.hp = this.maxHp;
     }
   }
 
-  startReload() {
-    const w = this.getActiveWeapon();
-    if (!w.ammoType || this.reloadTimer > 0) return false;
-    const cap = this.getEffectiveMagSize(w);
-    if (this.magAmmo[w.id] >= cap) return false;
-    if ((this.reserveAmmo[w.ammoType] || 0) <= 0) return false;
-    const mod = this.getEquippedMod();
-    this.reloadTimer = w.reloadTime * (mod?.apply.reloadMult || 1.0);
-    return true;
+  _pickEnemyKind(sp) {
+    if (sp.forceKind && ENEMY_TYPES[sp.forceKind]) return sp.forceKind;
+    const r = sp.region || '';
+    if (r === 'corbucci_fort') return Math.random() < 0.5 ? 'dbp_gatling' : 'dbp_desperado';
+    if (r === 'tacos_canyon') return Math.random() < 0.5 ? 'fist_rowdy' : 'fist_bandito';
+    if (r === 'fort_cinder') return Math.random() < 0.5 ? 'fist_zeke' : 'dbp_cannonier';
+    if (r === 'tempio_diablo' || r === 'eschaton_monolith') return Math.random() < 0.5 ? 'dbp_demon' : 'r667_cultist';
+    if (r === 'black_hollow_mine' || r === 'chaco_canyon') return Math.random() < 0.5 ? 'r667_shadow' : 'r667_ghoul';
+    if (r === 'weeping_cross') return Math.random() < 0.5 ? 'r667_priest' : 'fist_wraith';
+
+    const b = sp.biome || 'desert_mesa';
+    if (b === 'occult_rift') {
+      const pool = ['r667_cultist', 'r667_priest', 'dbp_cursed', 'r667_incarnate', 'fist_wraith'];
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+    if (b === 'red_canyon' || b === 'sage_badlands') {
+      const pool = ['dbp_desperado', 'dbp_gatling', 'fist_gunslinger', 'dbp_cannonier', 'fist_zeke'];
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+    if (b === 'pine_timber') {
+      const pool = ['r667_hellhound', 'r667_ghoul', 'dbp_deputy', 'fist_bandito'];
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+    const pool = ['dbp_outlaw', 'fist_bandito', 'dbp_deputy', 'fist_rowdy', 'dbp_desperado', 'r667_ghoul'];
+    return pool[Math.floor(Math.random() * pool.length)];
   }
 
-  _finishReload() {
-    const w = this.getActiveWeapon();
-    if (!w.ammoType) return;
-    const cap = this.getEffectiveMagSize(w);
-    const need = cap - this.magAmmo[w.id];
-    const avail = this.reserveAmmo[w.ammoType] || 0;
-    const take = Math.min(need, avail);
-    this.magAmmo[w.id] += take;
-    this.reserveAmmo[w.ammoType] -= take;
-  }
-
-  // Attempt weapon primary or Alt-Fire attack; returns hitscan shot descriptor or null
-  tryFire(alt = false) {
-    const w = this.getActiveWeapon();
-    if (this.fireCooldown > 0 || this.reloadTimer > 0) return null;
-
-    const mod = this.getEquippedMod();
-    let delay = w.fireDelay * (mod?.apply.fireDelayMult || 1.0);
-    for (const a of this.getArtifactObjects()) if (a.fireDelayMult) delay *= a.fireDelayMult;
-
-    let rounds = 1;
-    let dmgMult = 1.0;
-    let spread = w.spread * (mod?.apply.spreadMult || 1.0);
-    let critMult = mod?.apply.critMult || 1.25;
-    let range = w.range * (mod?.apply.rangeMult || 1.0);
-
-    if (w.ammoType) {
-      if (this.magAmmo[w.id] <= 0) {
-        this.startReload();
-        return null;
-      }
-      if (alt) {
-        const stamCost = (w.id === 'rifle' ? 18 : 12) * (mod?.apply.altStaminaMult || 1.0);
-        if (this.stamina >= stamCost) {
-          this.stamina -= stamCost;
-          if (w.id === 'revolver') {
-            rounds = Math.min(3, this.magAmmo[w.id]);
-            spread *= 1.8;
-            delay *= 1.25;
-          } else if (w.id === 'shotgun') {
-            rounds = Math.min(2, this.magAmmo[w.id]);
-            dmgMult = 1.15;
-            delay *= 1.4;
-          } else if (w.id === 'rifle') {
-            dmgMult = 1.45 * critMult;
-            spread *= 0.2;
-          }
+  syncSpawnsFromChunks(chunks, playerPos, stateStore, inDungeon, dungeonSpawns = null) {
+    // 1. Despawn enemies beyond budget radius (never despawn active dungeon foes)
+    if (!inDungeon) {
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const e = this.enemies[i];
+        const d = Math.hypot(e.wx - playerPos.x, e.wz - playerPos.z);
+        if (d > BUDGETS.ENEMY_DESPAWN_RADIUS) {
+          this.spawnedIds.delete(e.spawnId);
+          this.enemies.splice(i, 1);
         }
       }
-      this.magAmmo[w.id] -= rounds;
-      if (this.magAmmo[w.id] === 0 && (this.reserveAmmo[w.ammoType] || 0) > 0) {
-        // Queue gentle auto-reload after brief kick
-      }
-    } else if (alt && this.stamina >= 16) {
-      this.stamina -= 16;
-      dmgMult = 1.6;
-      delay *= 1.25;
     }
 
-    this.shotCounter++;
-    let shockwave = false;
-    if (this.hasArtifact('eschaton_shard') && (this.shotCounter % 3 === 0) && this.hp > 6) {
-      shockwave = true;
-      dmgMult *= 1.6;
-      this.hp -= 3;
-    }
-
-    this.fireCooldown = delay;
-    this.muzzleFlash = w.ammoType ? 1.0 : 0.0;
-    this.recoilKick = w.id === 'shotgun' ? 1.0 : w.id === 'rifle' ? 0.72 : 0.55;
-
-    let occultMult = mod?.apply.occultMult || 1.0;
-    for (const a of this.getArtifactObjects()) if (a.occultDmgMult) occultMult *= a.occultDmgMult;
-
-    return {
-      weaponId: w.id,
-      alt,
-      rounds,
-      pellets: w.pellets * rounds,
-      damage: w.damage * dmgMult,
-      occultMult,
-      burnBonus: mod?.apply.burnBonus || 0,
-      spread,
-      range,
-      shockwave,
-      isMelee: !w.ammoType,
-    };
-  }
-
-  // ---- STRICT-BUDGET ENEMY SPAWNING & AI MANAGER ----
-  syncExteriorSpawns(chunksMap, playerWx, playerWz, isNight) {
-    // 1. Despawn enemies far behind player or inside safe towns
-    for (let i = this.enemies.length - 1; i >= 0; i--) {
-      const e = this.enemies[i];
-      const d = Math.hypot(e.wx - playerWx, e.wz - playerWz);
-      if (d > BUDGETS.ENEMY_DESPAWN_RADIUS || isInSafeTown(e.wx, e.wz)) {
-        this.enemies.splice(i, 1);
+    const candidates = [];
+    if (inDungeon && dungeonSpawns) {
+      for (const sp of dungeonSpawns) candidates.push({ sp, chunkKey: 'dungeon' });
+    } else {
+      for (const ch of chunks.values()) {
+        for (const sp of ch.spawnPoints) candidates.push({ sp, chunkKey: ch.key });
       }
     }
 
-    if (this.enemies.length >= BUDGETS.MAX_ACTIVE_ENEMIES) return;
-
-    const tier = this.getPressureTier().tier;
-    for (const ch of chunksMap.values()) {
+    const tier = this.getPressureTier();
+    for (const { sp, chunkKey } of candidates) {
       if (this.enemies.length >= BUDGETS.MAX_ACTIVE_ENEMIES) break;
-      if (!ch.spawnPoints || ch.spawnPoints.length === 0) continue;
+      if (this.spawnedIds.has(sp.id)) continue;
+      if (!inDungeon && stateStore && stateStore.isFoeCleared(chunkKey, sp.id)) continue;
+      if (!inDungeon && !sp.wildlife && isInSafeTown(sp.wx, sp.wz)) continue;
+      const dist = Math.hypot(sp.wx - playerPos.x, sp.wz - playerPos.z);
+      if (!inDungeon && (dist > 115 || dist < 14)) continue;
 
-      // Count active enemies already belonging to this chunk
       let inChunk = 0;
-      for (const e of this.enemies) if (e.chunkKey === ch.key) inChunk++;
-      if (inChunk >= BUDGETS.MAX_ENEMIES_PER_CHUNK) continue;
+      for (const e of this.enemies) if (e.chunkKey === chunkKey) inChunk++;
+      if (!inDungeon && inChunk >= BUDGETS.MAX_ENEMIES_PER_CHUNK) continue;
 
-      for (const sp of ch.spawnPoints) {
-        if (this.enemies.length >= BUDGETS.MAX_ACTIVE_ENEMIES || inChunk >= BUDGETS.MAX_ENEMIES_PER_CHUNK) break;
-        const dist = Math.hypot(sp.wx - playerWx, sp.wz - playerWz);
-        if (dist < 28 || dist > 118) continue;
-        if (isInSafeTown(sp.wx, sp.wz)) continue;
-        if (this.enemies.some((e) => e.id === sp.id)) continue;
+      const kind = this._pickEnemyKind(sp);
+      const spec = ENEMY_TYPES[kind] || ENEMY_TYPES.dbp_outlaw;
+      const elite = !sp.wildlife && (sp.boss || spec.boss || tier.tier >= 2 && Math.random() < 0.25);
+      const hpScale = (spec.wildlife ? 1.0 : tier.foeMult) * (sp.boss ? 1.35 : elite && !spec.boss ? 1.35 : 1.0);
+      this.enemies.push({
+        id: `e_${sp.id}`,
+        spawnId: sp.id,
+        chunkKey,
+        kind,
+        name: spec.name,
+        source: spec.source,
+        tex: `${kind}_w1`,
+        wx: sp.wx,
+        wy: inDungeon ? sp.wy : sampleWorldHeight(sp.wx, sp.wz),
+        wz: sp.wz,
+        w: spec.w,
+        h: spec.h,
+        hp: Math.round(spec.hp * hpScale),
+        maxHp: Math.round(spec.hp * hpScale),
+        speed: spec.speed,
+        dmg: Math.round(spec.dmg * tier.dmgMult),
+        range: spec.range,
+        gold: spec.gold,
+        ranged: spec.ranged,
+        occult: spec.occult,
+        wildlife: !!spec.wildlife,
+        boss: !!(sp.boss || spec.boss),
+        faction: spec.faction || null,
+        loot: spec.loot || 'ammo_lead',
+        elite,
+        atkTimer: 0.7 + Math.random() * 1.1,
+        atkPoseTimer: 0,
+        animTime: Math.random() * 6,
+        hurtFlash: 0,
+        alerted: false,
+        lockedTarget: false,
+      });
+      this.spawnedIds.add(sp.id);
+    }
+  }
 
-        this.enemies.push(this._createEnemy(sp, tier, isNight));
-        inChunk++;
+  update(dt, playerPos, isSprinting, inDungeon, audio, opts = {}) {
+    const timeScale = opts.timeScale ?? 1.0;
+    const simDt = dt * timeScale;
+    const stealthMult = opts.crouching ? 0.52 : 1.0;
+    const hatTarget = opts.hatPos || null;
+
+    this.damageFlash = Math.max(0, this.damageFlash - dt * 2.5);
+    this.hitMarker = Math.max(0, this.hitMarker - dt * 4.5);
+
+    // Survivalism Gentle Hunger Drain (100 -> 0 over ~28 minutes of active riding)
+    const inTown = !inDungeon && isInSafeTown(playerPos.x, playerPos.z);
+    this.hunger = clamp(this.hunger - dt * (isSprinting ? 0.14 : 0.055), 0, this.maxHunger);
+
+    // Stamina regen
+    const regenRate = (this.hasArtifact('pale_spur') ? 26 : 19) * (this.hunger < 15 ? 0.6 : 1.0);
+    if (isSprinting) this.stamina = Math.max(0, this.stamina - dt * 20);
+    else this.stamina = Math.min(this.maxStamina, this.stamina + dt * regenRate);
+
+    // Safe Frontier Towns calm Supernatural Pressure & gently mend wounds!
+    if (inTown) {
+      this.pressure = Math.max(0, this.pressure - dt * 8.0);
+      this.hp = Math.min(this.maxHp, this.hp + dt * 2.8);
+    }
+
+    // Budgeted AI Loop + Multi-Frame Animation + Hat Distraction + Live Projectiles
+    let ticked = 0, culled = 0;
+    const detectBase = (this.hasArtifact('brimstone_lantern') ? 44 : 36) * stealthMult;
+
+    for (const e of this.enemies) {
+      e.hurtFlash = Math.max(0, e.hurtFlash - dt * 4);
+      e.atkPoseTimer = Math.max(0, e.atkPoseTimer - simDt);
+
+      const dxP = playerPos.x - e.wx;
+      const dzP = playerPos.z - e.wz;
+      const dist = Math.hypot(dxP, dzP);
+      if (!inDungeon && dist > BUDGETS.AI_ACTIVE_RADIUS) { culled++; continue; }
+      ticked++;
+
+      // Animate Walk-1 / Walk-2 / Attack frames smoothly!
+      e.animTime += simDt * 5.2;
+      if (e.atkPoseTimer > 0) {
+        e.tex = `${e.kind}_atk`;
+      } else {
+        e.tex = (Math.floor(e.animTime) % 2 === 0) ? `${e.kind}_w1` : `${e.kind}_w2`;
       }
-    }
-  }
 
-  spawnDungeonEnemies(spawnPoints) {
-    this.enemies = [];
-    this.corpses = [];
-    const tier = this.getPressureTier().tier;
-    for (const sp of spawnPoints) {
-      if (this.enemies.length >= 8) break;
-      this.enemies.push(this._createEnemy(sp, tier, true));
-    }
-  }
-
-  _createEnemy(sp, pressureTier, isNight) {
-    const isOccult = sp.boss || isNight || pressureTier >= 2 || sp.biome === 'swamp' || sp.biome === 'ashen' || sp.biome === 'mine';
-    const elite = sp.boss || (pressureTier >= 3 && (sp.id.charCodeAt(sp.id.length - 1) % 3 === 0));
-    let name = 'Frontier Outlaw';
-    let tex = 'foe_outlaw';
-    let hp = 70;
-    let speed = 4.6;
-    let dmg = 9;
-    let w = 1.6, h = 2.4;
-
-    if (sp.boss) {
-      name = 'Brimstone Warden';
-      tex = 'foe_horror';
-      hp = 195 + pressureTier * 20;
-      speed = 4.0;
-      dmg = 16;
-      w = 2.6; h = 2.9;
-    } else if (sp.biome === 'ashen' || (isOccult && pressureTier >= 3)) {
-      name = 'Cursed Preacher';
-      tex = 'foe_preacher';
-      hp = 92;
-      speed = 4.4;
-      dmg = 12;
-    } else if (sp.biome === 'swamp' || sp.biome === 'mine') {
-      name = isNight ? 'Hollow Wraith' : 'Dust Ghoul';
-      tex = isNight ? 'foe_wraith' : 'foe_ghoul';
-      hp = 82;
-      speed = 5.1;
-      dmg = 11;
-    } else if (isNight) {
-      name = 'Shadow Stalker';
-      tex = 'foe_shadow';
-      hp = 78;
-      speed = 5.4;
-      dmg = 10;
-    }
-
-    if (elite && !sp.boss) {
-      name = `Cursed ${name}`;
-      hp = Math.round(hp * 1.35);
-      dmg = Math.round(dmg * 1.2);
-    }
-
-    return {
-      id: sp.id,
-      chunkKey: sp.chunkKey || 'dungeon',
-      name, tex, isOccult, elite, boss: !!sp.boss,
-      wx: sp.wx, wy: sp.wy, wz: sp.wz,
-      homeX: sp.wx, homeZ: sp.wz,
-      hp, maxHp: hp, speed, dmg, w, h,
-      attackCd: 1.0,
-      hurtFlash: 0,
-      burnTimer: 0,
-      state: 'idle',
-    };
-  }
-
-  // Budgeted Enemy AI tick (distance-gated <= AI_ACTIVE_RADIUS, respects safe town perimeters!)
-  tickEnemies(dt, playerWx, playerWy, playerWz, inDungeon, onPlayerHit) {
-    let ticked = 0;
-    let detectRange = 42;
-    for (const a of this.getArtifactObjects()) if (a.detectMult) detectRange *= a.detectMult;
-    const playerSafe = !inDungeon && !!isInSafeTown(playerWx, playerWz);
-
-    for (let i = this.enemies.length - 1; i >= 0; i--) {
-      const e = this.enemies[i];
-      if (e.hurtFlash > 0) e.hurtFlash = Math.max(0, e.hurtFlash - dt * 5);
-      if (e.attackCd > 0) e.attackCd -= dt;
-      if (e.burnTimer > 0) {
-        e.burnTimer -= dt;
-        e.hp -= dt * 8;
-        if (e.hp <= 0) {
-          this.killEnemy(i, null);
+      // Wildlife (Chickens wander / flee; Rattlesnakes strike only at close range!)
+      if (e.wildlife) {
+        if (e.kind === 'fist_chicken') {
+          const flee = dist < 10 ? -1 : 0.4;
+          const ang = flee < 0 ? Math.atan2(dzP, dxP) + Math.PI : Math.sin(e.animTime * 0.2 + e.wx) * Math.PI;
+          e.wx += Math.cos(ang) * e.speed * 0.55 * simDt;
+          e.wz += Math.sin(ang) * e.speed * 0.55 * simDt;
+          if (!inDungeon) e.wy = sampleWorldHeight(e.wx, e.wz);
           continue;
         }
       }
 
-      const dx = playerWx - e.wx;
-      const dz = playerWz - e.wz;
-      const dist = Math.hypot(dx, dz);
-      if (dist > BUDGETS.AI_ACTIVE_RADIUS) continue; // Distance-gated AI budget!
-      ticked++;
-
-      if (playerSafe) {
-        e.state = 'idle';
+      // High Noon Drifter HAT THROW DISTRACTION! Enemies within 26m turn & investigate Corzo's hat!
+      if (hatTarget && Math.hypot(hatTarget.wx - e.wx, hatTarget.wz - e.wz) < 26) {
+        const hdx = hatTarget.wx - e.wx;
+        const hdz = hatTarget.wz - e.wz;
+        const hd = Math.hypot(hdx, hdz);
+        if (hd > 2.2) {
+          e.wx += (hdx / hd) * e.speed * 0.72 * simDt;
+          e.wz += (hdz / hd) * e.speed * 0.72 * simDt;
+          if (!inDungeon) e.wy = sampleWorldHeight(e.wx, e.wz);
+        }
         continue;
       }
 
-      if (dist < detectRange) e.state = 'chase';
-      if (e.state === 'chase' && dist > 2.3) {
-        const nx = dx / dist;
-        const nz = dz / dist;
-        const nextX = e.wx + nx * e.speed * dt;
-        const nextZ = e.wz + nz * e.speed * dt;
-        if (inDungeon || !isInSafeTown(nextX, nextZ)) {
-          e.wx = nextX;
-          e.wz = nextZ;
-          e.wy = inDungeon ? 0 : sampleWorldHeight(e.wx, e.wz);
+      if (dist < detectBase) e.alerted = true;
+      if (!e.alerted) continue;
+
+      // Never walk into a safe Frontier town!
+      const nx = e.wx + (dxP / Math.max(0.1, dist)) * e.speed * simDt;
+      const nz = e.wz + (dzP / Math.max(0.1, dist)) * e.speed * simDt;
+      const stopDist = e.ranged ? 13 : 2.5;
+      if (dist > stopDist && (inDungeon || !isInSafeTown(nx, nz))) {
+        e.wx = nx;
+        e.wz = nz;
+        if (!inDungeon) e.wy = sampleWorldHeight(e.wx, e.wz);
+      }
+
+      // Attack / Launch Deflectable Enemy Projectile!
+      e.atkTimer -= simDt;
+      if (e.atkTimer <= 0 && dist <= Math.max(3.2, e.range) && !inTown) {
+        e.atkTimer = e.ranged ? (1.65 + Math.random() * 0.9) : (1.1 + Math.random() * 0.4);
+        e.atkPoseTimer = 0.28;
+        if (e.ranged && dist > 3.5) {
+          // Spawn a real 3D moving projectile so Corzo's Bullwhip [1 / RMB] can physically swat it back!
+          const pSpd = e.occult ? 24 : 30;
+          this.enemyProjectiles.push({
+            wx: e.wx, wy: e.wy + e.h * 0.62, wz: e.wz,
+            vx: (dxP / dist) * pSpd, vy: ((playerPos.y + 1.3 - (e.wy + e.h * 0.62)) / dist) * pSpd, vz: (dzP / dist) * pSpd,
+            dmg: e.dmg, occult: e.occult, reflected: false, ownerId: e.id,
+            tex: e.occult ? 'fx_flame' : 'fx_expl_1', life: 3.0,
+          });
+          audio?.playGunshot('enemy');
+        } else if (dist <= 3.5) {
+          this.hp = Math.max(1, this.hp - e.dmg);
+          this.damageFlash = 0.8;
+          audio?.playReal('hnd_bullet_hit', 0.55);
         }
-      } else if (e.state === 'chase' && dist <= 2.7 && e.attackCd <= 0) {
-        e.attackCd = 1.35;
-        this.hp = Math.max(0, this.hp - e.dmg);
-        if (onPlayerHit) onPlayerHit(e.dmg, e.name);
       }
     }
-    this.aiTickedLastFrame = ticked;
 
-    // Gentle corpse decay so corpse pool stays strictly <= MAX_CORPSES
-    for (let i = this.corpses.length - 1; i >= 0; i--) {
-      this.corpses[i].ttl -= dt;
-      if (this.corpses[i].ttl <= 0) this.corpses.splice(i, 1);
+    // Update live Enemy / Reflected Projectiles
+    for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
+      const pr = this.enemyProjectiles[i];
+      pr.life -= simDt;
+      pr.wx += pr.vx * simDt;
+      pr.wy += pr.vy * simDt;
+      pr.wz += pr.vz * simDt;
+      if (pr.life <= 0) { this.enemyProjectiles.splice(i, 1); continue; }
+
+      if (!pr.reflected) {
+        const dp = Math.hypot(pr.wx - playerPos.x, pr.wz - playerPos.z);
+        if (dp < 1.25 && Math.abs(pr.wy - (playerPos.y + 1.3)) < 1.6) {
+          if (!inTown) {
+            this.hp = Math.max(1, this.hp - pr.dmg);
+            this.damageFlash = 0.78;
+            audio?.playReal('hnd_bullet_hit', 0.6);
+          }
+          this.enemyProjectiles.splice(i, 1);
+        }
+      } else {
+        // Reflected projectile slams right back into enemies for 2.5× damage!
+        for (let j = this.enemies.length - 1; j >= 0; j--) {
+          const e = this.enemies[j];
+          if (Math.hypot(pr.wx - e.wx, pr.wz - e.wz) < 1.9) {
+            e.hp -= Math.round(pr.dmg * 2.5);
+            e.hurtFlash = 1.0;
+            this.hitMarker = 0.9;
+            this.enemyProjectiles.splice(i, 1);
+            break;
+          }
+        }
+      }
     }
+
+    this.metrics.aiTicked = ticked;
+    this.metrics.aiCulled = culled;
   }
 
-  killEnemy(index, stateStore) {
+  // High Noon Drifter Bullwhip Projectile Deflection!
+  deflectNearbyProjectiles(playerPos, camFwdX, camFwdZ, audio) {
+    let deflected = 0;
+    for (const pr of this.enemyProjectiles) {
+      if (pr.reflected) continue;
+      const dist = Math.hypot(pr.wx - playerPos.x, pr.wz - playerPos.z);
+      if (dist <= 7.5) {
+        pr.reflected = true;
+        pr.vx = camFwdX * 38;
+        pr.vz = camFwdZ * 38;
+        pr.vy = 0.4;
+        pr.life = 2.5;
+        deflected++;
+      }
+    }
+    if (deflected > 0) {
+      this.metrics.projectilesDeflected += deflected;
+      audio?.playReal('hnd_whip_hit', 0.82);
+    }
+    return deflected;
+  }
+
+  killEnemy(index, stateStore, rpg, spawnDropFn) {
     const e = this.enemies[index];
     if (!e) return null;
     this.enemies.splice(index, 1);
 
-    // FIFO capped corpse pool (NEVER leaks!)
-    this.corpses.push({ wx: e.wx, wy: e.wy, wz: e.wz, tex: e.tex, ttl: 45 });
+    // Real Death/Corpse Sprite Frame (FIFO capped at MAX_CORPSES!)
+    this.corpses.push({
+      tex: `${e.kind}_dead`, wx: e.wx, wy: e.wy, wz: e.wz,
+      w: e.boss ? 2.8 : 1.75, h: e.boss ? 1.5 : 0.95,
+      lootable: e.wildlife, lootItem: e.loot, name: e.name,
+    });
     while (this.corpses.length > BUDGETS.MAX_CORPSES) this.corpses.shift();
 
-    if (stateStore && e.chunkKey !== 'dungeon') {
-      stateStore.markFoeCleared(e.chunkKey, e.id);
+    const goldMult = this.hasArtifact('cursed_doubloon') ? 2 : 1;
+    const reward = e.gold * goldMult;
+    this.gold += reward;
+    this.addXp(e.boss ? 140 : e.elite ? 55 : e.wildlife ? 15 : 28);
+    if (!e.wildlife) this.addPressure(e.boss ? 12 : 4);
+    if (stateStore) {
       stateStore.stats.foesDefeated++;
-    } else if (stateStore) {
-      stateStore.stats.foesDefeated++;
+      if (e.chunkKey !== 'dungeon') stateStore.markFoeCleared(e.chunkKey, e.spawnId);
     }
 
-    const rewardGold = Math.round((e.boss ? 65 : e.elite ? 28 : 14) * this.getGoldMult());
-    const rewardXp = e.boss ? 95 : e.elite ? 45 : 24;
-    this.gold += rewardGold;
-    const leveled = this.grantXp(rewardXp);
-    // Drop a small ammo top-up
-    this.reserveAmmo.lead += 3;
-    if (e.boss) {
-      this.materials.silver += 3;
-      this.unlockedArtifacts.add('eschaton_shard');
+    // Kenshi Faction & World State Consequences!
+    if (rpg) {
+      if (e.wildlife) rpg.worldStates.wildlifeHunted++;
+      if (e.faction === 'syndicate') { rpg.adjustRep('marshals', 3); rpg.adjustRep('syndicate', -4); }
+      if (e.faction === 'cult') { rpg.adjustRep('miners', 3); rpg.adjustRep('cult', -5); }
+      if (e.kind === 'dbp_burt') {
+        rpg.worldStates.corbucciCleared = true;
+        rpg.adjustRep('marshals', 25);
+        this.unlockedArtifacts.add('eschaton_shard');
+      }
+      if (e.kind === 'fist_maulotaur') {
+        rpg.adjustRep('marshals', 18);
+      }
+      if (e.boss && e.chunkKey === 'dungeon') {
+        this.unlockedArtifacts.add('eschaton_shard');
+      }
     }
-    return { name: e.name, rewardGold, rewardXp, leveled, boss: e.boss };
+
+    // Spawn real pickable 3D world loot drop (can be retrieved by Boomerang [6] or Quick-Loot [F]!)
+    if (spawnDropFn && e.loot) {
+      const spr = e.loot === 'raw_meat' ? 'turkey_food' : e.loot === 'whiskey' ? 'whiskey_btl'
+        : e.loot === 'snake_oil' ? 'snake_oil' : e.loot === 'burt_badge' ? 'gold_bag' : 'gold_bag';
+      spawnDropFn(e.wx, e.wy, e.wz, e.loot, e.loot.startsWith('ammo_') ? 6 : 1, spr);
+    }
+
+    return { name: e.name, gold: reward, boss: e.boss, wildlife: e.wildlife, loot: e.loot };
   }
 
   serialize() {
     return {
-      level: this.level, xp: this.xp, gold: this.gold,
-      hp: this.hp, stamina: this.stamina, pressure: this.pressure,
-      weaponIndex: this.weaponIndex,
-      magAmmo: { ...this.magAmmo },
-      reserveAmmo: { ...this.reserveAmmo },
-      materials: { ...this.materials },
-      unlockedMods: [...this.unlockedMods],
+      hp: this.hp, maxHp: this.maxHp, stamina: this.stamina, hunger: this.hunger,
+      gold: this.gold, xp: this.xp, level: this.level, pressure: this.pressure,
       equippedModId: this.equippedModId,
-      unlockedArtifacts: [...this.unlockedArtifacts],
+      unlockedMods: [...this.unlockedMods],
       equippedArtifacts: [...this.equippedArtifacts],
+      unlockedArtifacts: [...this.unlockedArtifacts],
     };
   }
 
   deserialize(d) {
     if (!d) return;
-    this.level = d.level ?? 1;
-    this.xp = d.xp ?? 0;
-    this.gold = d.gold ?? 85;
     this.hp = d.hp ?? 100;
+    this.maxHp = d.maxHp ?? 100;
     this.stamina = d.stamina ?? 100;
+    this.hunger = d.hunger ?? 100;
+    this.gold = d.gold ?? 95;
+    this.xp = d.xp ?? 0;
+    this.level = d.level ?? 1;
     this.pressure = d.pressure ?? 0;
-    this.weaponIndex = d.weaponIndex ?? 0;
-    if (d.magAmmo) this.magAmmo = { ...this.magAmmo, ...d.magAmmo };
-    if (d.reserveAmmo) this.reserveAmmo = { ...this.reserveAmmo, ...d.reserveAmmo };
-    if (d.materials) this.materials = { ...this.materials, ...d.materials };
+    this.equippedModId = d.equippedModId || 'silver_barrel';
     if (Array.isArray(d.unlockedMods)) this.unlockedMods = new Set(d.unlockedMods);
-    this.equippedModId = d.equippedModId ?? null;
+    if (Array.isArray(d.equippedArtifacts)) this.equippedArtifacts = d.equippedArtifacts.slice(0, 2);
     if (Array.isArray(d.unlockedArtifacts)) this.unlockedArtifacts = new Set(d.unlockedArtifacts);
-    this.equippedArtifacts = Array.isArray(d.equippedArtifacts) ? d.equippedArtifacts.slice(0, 2) : [];
+    this.recomputeStats();
   }
 }
