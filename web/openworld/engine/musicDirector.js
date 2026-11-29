@@ -181,12 +181,14 @@ export class MusicAmbienceDirector {
       } else {
         this.activeAmbienceLabel = ctx.inTown ? 'Dustwater Frontier Breeze' : 'High Desert Wind';
       }
-      if (ctx.nearWater) targets.water = 0.38;
-      if (ctx.nearFire)  targets.fire = 0.42;
+      // Smooth distance-attenuated water brook ambience (NEVER harsh loud radio static!)
+      const wp = typeof ctx.waterProximity === 'number' ? ctx.waterProximity : (ctx.nearWater ? 0.55 : 0);
+      if (wp > 0.02) targets.water = 0.13 * wp;
+      if (ctx.nearFire)  targets.fire = 0.28;
     }
 
     for (const [k, el] of this.ambEls.entries()) {
-      const tgt = this.musicMuted ? 0 : (targets[k] || 0) * this.ambVol * 2.2;
+      const tgt = this.musicMuted ? 0 : Math.min(0.42, (targets[k] || 0) * this.ambVol * 1.45);
       if (tgt > 0.01 && el.paused) {
         try {
           el.volume = 0.001;
@@ -203,13 +205,13 @@ export class MusicAmbienceDirector {
       }
     }
 
-    // Occasional organic Fistful Foley one-shots (cavern water drips, frontier horses in town, desert birds!)
+    // Occasional gentle Fistful Foley one-shots (cavern water drips, distant horses, desert birds!)
     this.oneshotTimer -= dt;
     if (this.oneshotTimer <= 0 && !this.musicMuted) {
-      this.oneshotTimer = 9 + Math.random() * 14;
-      if (ctx.inDungeon) this.audio?.playReal('amb_drip', 0.35);
-      else if (ctx.inTown && Math.random() < 0.55) this.audio?.playReal('amb_horse', 0.28);
-      else if (!ctx.isNight && Math.random() < 0.55) this.audio?.playReal('amb_bird', 0.26);
+      this.oneshotTimer = 11 + Math.random() * 15;
+      if (ctx.inDungeon) this.audio?.playReal('amb_drip', 0.28);
+      else if (ctx.inTown && Math.random() < 0.45) this.audio?.playReal('amb_horse', 0.20);
+      else if (!ctx.isNight && Math.random() < 0.45) this.audio?.playReal('amb_bird', 0.20);
     }
   }
 

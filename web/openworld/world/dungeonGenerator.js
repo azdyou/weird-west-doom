@@ -18,42 +18,42 @@ export const DUNGEON_ARCHETYPES = Object.freeze({
     id: 'mine_tunnel', label: 'Silver Mine Depths',
     wallTex: 'di_stone_wall', altWallTex: 'cave_rock', floorTex: 'di_flat_stone', ceilTex: 'di_flat_ceil',
     trimTex: 'di_hell_trim', accentTex: 'di_tech_wall',
-    wallH: 5.0, lightCol: [1.0, 0.68, 0.30], foeRegion: 'black_hollow_mine', bossKind: 'r667_incarnate',
+    wallH: 5.0, lightCol: [0.92, 0.64, 0.32], foeRegion: 'black_hollow_mine', bossKind: 'r667_incarnate',
     hasRails: true, hasOre: true, hasCells: false, hasPillars: false, hasRift: false,
   },
   natural_cave: {
     id: 'natural_cave', label: 'Crimson Cavern Rift',
     wallTex: 'di_brick_wall', altWallTex: 'mesa_rock', floorTex: 'di_flat_stone', ceilTex: 'cave_rock',
     trimTex: 'di_stone_wall', accentTex: 'di_hell_trim',
-    wallH: 5.8, lightCol: [0.68, 0.85, 0.94], foeRegion: 'chaco_canyon', bossKind: 'dbp_cursed',
+    wallH: 5.8, lightCol: [0.76, 0.72, 0.60], foeRegion: 'chaco_canyon', bossKind: 'dbp_cursed',
     hasRails: false, hasOre: true, hasWaterPool: true, hasStalagmites: true,
   },
   occult_crypt: {
     id: 'occult_crypt', label: 'DOOM Infinite Hell Crypt',
-    wallTex: 'di_hell_wall', altWallTex: 'di_cursed_wall', floorTex: 'di_flat_marble', ceilTex: 'di_flat_ceil',
+    wallTex: 'di_hell_wall', altWallTex: 'di_stone_wall', floorTex: 'di_flat_marble', ceilTex: 'di_flat_ceil',
     trimTex: 'di_hell_trim', accentTex: 'di_cursed_wall',
-    wallH: 6.0, lightCol: [1.0, 0.44, 0.24], foeRegion: 'tempio_diablo', bossKind: 'dbp_demon',
+    wallH: 6.0, lightCol: [0.90, 0.56, 0.28], foeRegion: 'tempio_diablo', bossKind: 'dbp_demon',
     hasPillars: true, hasShrines: true, hasTnt: true,
   },
   ancient_ruins: {
     id: 'ancient_ruins', label: 'Eschaton Marble Sanctum',
     wallTex: 'di_brick_wall', altWallTex: 'di_hell_wall', floorTex: 'di_flat_marble', ceilTex: 'di_flat_ceil',
     trimTex: 'di_hell_trim', accentTex: 'di_stone_wall',
-    wallH: 5.6, lightCol: [0.98, 0.76, 0.40], foeRegion: 'eschaton_monolith', bossKind: 'fist_maulotaur',
+    wallH: 5.6, lightCol: [0.92, 0.72, 0.42], foeRegion: 'eschaton_monolith', bossKind: 'fist_maulotaur',
     hasPillars: true, hasShrines: true, hasOre: false,
   },
   fort_basement: {
     id: 'fort_basement', label: 'Iron Tech-Cellar & Gaol',
     wallTex: 'di_tech_wall', altWallTex: 'di_stone_wall', floorTex: 'di_flat_metal', ceilTex: 'di_flat_tech',
     trimTex: 'di_stone_wall', accentTex: 'di_tech_wall',
-    wallH: 4.9, lightCol: [0.95, 0.66, 0.28], foeRegion: 'corbucci_fort', bossKind: 'dbp_burt',
+    wallH: 4.9, lightCol: [0.88, 0.64, 0.34], foeRegion: 'corbucci_fort', bossKind: 'dbp_burt',
     hasCells: true, hasTnt: true, hasCrates: true,
   },
   supernatural_sanctum: {
     id: 'supernatural_sanctum', label: 'Cursed Infinity Sanctum',
     wallTex: 'di_cursed_wall', altWallTex: 'di_hell_wall', floorTex: 'di_cursed_floor', ceilTex: 'di_flat_ceil',
-    trimTex: 'di_hell_trim', accentTex: 'di_cursed_wall',
-    wallH: 6.4, lightCol: [0.78, 0.36, 1.0], foeRegion: 'weeping_cross', bossKind: 'r667_priest',
+    trimTex: 'di_hell_trim', accentTex: 'di_stone_wall',
+    wallH: 6.4, lightCol: [0.76, 0.60, 0.40], foeRegion: 'weeping_cross', bossKind: 'r667_priest',
     hasRift: true, hasPillars: true, hasShrines: true,
   },
 });
@@ -66,13 +66,19 @@ export const ROOM_CATEGORIES = Object.freeze([
   'key_vault', 'switch_gallery', 'arena_plaza',
 ]);
 
-// Authentic DOOM Infinite Run Curses & DynaMap Mutations!
+// Authentic DOOM Infinite Run Curses & DynaMap Mutations (Moody Gothic Fog, ZERO Purple/Red Wash!)
 export const DYNAMAP_MUTATIONS = Object.freeze([
-  { id: 'blood_frenzy',    name: 'Curse of Blood Frenzy',    desc: 'Demons gain Nightmare traits; +35% Gold & Soul Shards.',     fogTint: [0.24, 0.06, 0.08], extraTraps: 1, lootMult: 1.35 },
-  { id: 'trap_gauntlet',   name: 'Curse of the Gauntlet',    desc: 'Dense DOOM Infinite floor traps; bonus Quad Relic stash.',   fogTint: [0.16, 0.10, 0.07], extraTraps: 3, lootMult: 1.25 },
-  { id: 'void_shroud',     name: 'Curse of Abyssal Fog',     desc: 'Deep crimson-indigo shadows; higher Epic & Relic drop rate.', fogTint: [0.09, 0.06, 0.16], extraTraps: 1, lootMult: 1.40 },
-  { id: 'soul_harvest',    name: 'Curse of Soul Harvest',    desc: 'Extra Soul Tokens & rich silver veins hidden in side wings.', fogTint: [0.08, 0.14, 0.14], extraTraps: 1, lootMult: 1.30 },
-  { id: 'brimstone_surge', name: 'Curse of Brimstone Surge', desc: 'Explosive barrels & blazing vents line combat arenas.',      fogTint: [0.22, 0.09, 0.06], extraTraps: 2, lootMult: 1.35 },
+  { id: 'blood_frenzy',    name: 'Curse of Blood Frenzy',    desc: 'Demons gain Nightmare traits; +35% Gold & Soul Shards.',     fogTint: [0.10, 0.05, 0.05], extraTraps: 1, lootMult: 1.35 },
+  { id: 'trap_gauntlet',   name: 'Curse of the Gauntlet',    desc: 'Dense DOOM Infinite floor traps; bonus Quad Relic stash.',   fogTint: [0.09, 0.07, 0.05], extraTraps: 3, lootMult: 1.25 },
+  { id: 'void_shroud',     name: 'Curse of Abyssal Fog',     desc: 'Deep gothic shadow shroud; higher Epic & Relic drop rate.',  fogTint: [0.06, 0.06, 0.09], extraTraps: 1, lootMult: 1.40 },
+  { id: 'soul_harvest',    name: 'Curse of Soul Harvest',    desc: 'Extra Soul Tokens & rich silver caches hidden in wings.',    fogTint: [0.06, 0.09, 0.08], extraTraps: 1, lootMult: 1.30 },
+  { id: 'brimstone_surge', name: 'Curse of Brimstone Surge', desc: 'Explosive barrels & blazing vents line combat arenas.',      fogTint: [0.11, 0.06, 0.04], extraTraps: 2, lootMult: 1.35 },
+]);
+
+export const FLOOR_CHALLENGES = Object.freeze([
+  { id: 'slayer_trial',   name: "Slayer's Purge",   desc: 'Eliminate floor guardians to earn +30 Soul Shards.' },
+  { id: 'secret_seeker',  name: 'Relic Seeker',     desc: 'Flip the Wall Switch & raid the hidden Secret Chamber.' },
+  { id: 'iron_gauntlet',  name: 'Curse Breaker',    desc: 'Claim the Skull Key & unlock the Guardian Sanctum.' },
 ]);
 
 const DIRS = [
@@ -115,6 +121,8 @@ export class DungeonExpedition {
     if (m2.id === m1.id) m2 = DYNAMAP_MUTATIONS[(DYNAMAP_MUTATIONS.indexOf(m1) + 1) % DYNAMAP_MUTATIONS.length];
     this.mutations = [m1, m2];
     this.curse = m1;
+    this.challenge = FLOOR_CHALLENGES[(this.floor - 1 + Math.floor(this.rng() * FLOOR_CHALLENGES.length)) % FLOOR_CHALLENGES.length];
+    this.limboShopUsed = 0;
 
     this.cellSize = 14;
     this.wallH = this.archetype.wallH;
@@ -407,23 +415,30 @@ export class DungeonExpedition {
       });
     }
 
-    // Populate rooms with real DOOM Infinite lights, traps, skull key, switches, shrines, enemies & boss!
+    // Populate rooms with real DOOM Infinite lights, 3D floor trap plates, skull key, switches, shrines, enemies & boss!
     const trapKinds = [
-      { kind: 'explosive', tex: 'di_trap_expl',   dmg: 18, sfx: 'di_trap_blast', label: 'Explosive Mine Trap' },
-      { kind: 'poison',    tex: 'di_trap_poison', dmg: 10, sfx: 'di_trap_slow',  label: 'Toxic Acid Trap' },
-      { kind: 'slow',      tex: 'di_trap_slow',   dmg: 5,  sfx: 'di_trap_slow',  label: 'Gravity Snare Trap' },
-      { kind: 'spikes',    tex: 'di_trap_spikes', dmg: 14, sfx: 'di_trap_start', label: 'Hellspike Floor Trap' },
+      { kind: 'explosive', tex: 'di_trap_expl',   plateTex: 'di_trap_plate_expl',   dmg: 18, sfx: 'di_trap_blast', label: 'Explosive Mine Plate' },
+      { kind: 'poison',    tex: 'di_trap_poison', plateTex: 'di_trap_plate_poison', dmg: 10, sfx: 'di_trap_slow',  label: 'Toxic Acid Grate' },
+      { kind: 'slow',      tex: 'di_trap_slow',   plateTex: 'di_trap_plate_slow',   dmg: 5,  sfx: 'di_trap_slow',  label: 'Gravity Snare Plate' },
+      { kind: 'spikes',    tex: 'di_trap_spikes', plateTex: 'di_trap_plate_spikes', dmg: 14, sfx: 'di_trap_start', label: 'Hellspike Floor Plate' },
     ];
 
     for (const r of this.rooms) {
       const cx = r.gx * cs;
       const cz = r.gz * cs;
 
-      const lCol = r.kind === 'vault' ? [1.0, 0.34, 0.24]
-        : r.kind === 'key_room' ? [0.95, 0.78, 0.25]
-        : (r.kind === 'shrine' || r.kind === 'secret') ? [0.74, 0.40, 1.0]
+      // Moody atmospheric gothic torchlight (ZERO neon purple or flat red blowout!)
+      const lCol = r.kind === 'vault' ? [0.92, 0.44, 0.24]
+        : r.kind === 'key_room' ? [0.94, 0.76, 0.34]
+        : (r.kind === 'shrine' || r.kind === 'secret') ? [0.84, 0.68, 0.42]
         : arch.lightCol;
-      this.lights.push({ wx: cx, wy: r.roomH - 0.9, wz: cz, range: 18.5, color: lCol });
+      this.lights.push({ wx: cx, wy: r.roomH - 1.1, wz: cz, range: 15.5, color: lCol });
+
+      // Physical glowing wall sconce lanterns framing entrances & focal chambers!
+      if (r.kind === 'entry' || r.kind === 'vault' || r.kind === 'key_room' || r.kind === 'shrine' || r.style === 'pillar_hall') {
+        this.sprites.push({ id: `sconce_${r.gx}_${r.gz}_L`, tex: 'lantern', wx: cx - 3.6, wy: 2.35, wz: cz - 3.6, w: 0.68, h: 0.92, emissive: true });
+        this.sprites.push({ id: `sconce_${r.gx}_${r.gz}_R`, tex: 'lantern', wx: cx + 3.6, wy: 2.35, wz: cz + 3.6, w: 0.68, h: 0.92, emissive: true });
+      }
 
       if (r.kind === 'entry') {
         this.spawnPos = { x: cx, y: 0, z: cz + 1.8 };
@@ -431,6 +446,13 @@ export class DungeonExpedition {
           id: 'dungeon_exit', kind: 'dungeon_exit',
           label: `Return from ${this.location.name} (Floor ${this.floor}) to Frontier`,
           wx: cx, wy: 1.6, wz: cz + hw - 1.5, radius: 4.0,
+        });
+        // DOOM Infinite Limbo Soul Altar in Entry Vestibule (spend Soul Shards for run upgrades!)
+        this.sprites.push({ id: 'di_limbo_sigil', tex: 'di_infinity_sigil', wx: cx - 4.2, wy: 1.10, wz: cz - 1.0, w: 1.15, h: 1.15, emissive: true });
+        this.interactables.push({
+          id: 'di_limbo_altar', kind: 'di_limbo_altar',
+          label: 'Limbo Soul Altar (Spend 15 Soul Shards -> +15 Max HP, Full Heal & +Ammo)',
+          wx: cx - 4.2, wy: 1.2, wz: cz - 1.0, radius: 3.4,
         });
       } else if (r.kind === 'key_room') {
         // Glowing DOOM Infinite Skull Key on marble pedestal!
@@ -514,26 +536,30 @@ export class DungeonExpedition {
           });
         }
 
-        // Authentic DOOM Infinite Floor Traps in trap halls + cursed chambers!
+        // Authentic DOOM Infinite 3D Floor Trap Plates (rendered as crisp beveled floor geometry, ZERO floating green rectangles!)
         const trapCount = r.hasTraps ? (2 + (this.curse.extraTraps || 1)) : (this.rng() < 0.42 ? 1 : 0);
         for (let t = 0; t < trapCount; t++) {
           const tk = trapKinds[Math.floor(this.rng() * trapKinds.length)];
-          const tx = cx + (this.rng() - 0.5) * 6.8;
-          const tz = cz + (this.rng() - 0.5) * 6.8;
+          const tx = cx + (this.rng() - 0.5) * 6.4;
+          const tz = cz + (this.rng() - 0.5) * 6.4;
           this.floorTraps.push({
             id: `trap_${r.gx}_${r.gz}_${t}`,
-            kind: tk.kind, tex: tk.tex, dmg: tk.dmg, sfx: tk.sfx, label: tk.label,
-            wx: tx, wy: 0.04, wz: tz, radius: 1.45, cooldown: 0, disarmed: false, triggeredCount: 0,
+            kind: tk.kind, tex: tk.tex, plateTex: tk.plateTex, dmg: tk.dmg, sfx: tk.sfx, label: tk.label,
+            wx: tx, wy: 0.04, wz: tz, radius: 1.35, cooldown: 0, disarmed: false, triggeredCount: 0,
           });
         }
 
         if (r.kind === 'wing' && arch.hasOre) {
-          const oid = `dng_ore_${r.gx}_${r.gz}`;
-          this.sprites.push({ id: oid, tex: 'ore_silver', wx: cx - 2.6, wy: 0, wz: cz - 2.2, w: 1.24, h: 1.90 });
-          this.interactables.push({ id: oid, kind: 'ore_silver', label: 'Mine Pure Expedition Silver Vein', wx: cx - 2.6, wy: 1.0, wz: cz - 2.2, radius: 3.2 });
+          const oid = `dng_soulcache_${r.gx}_${r.gz}`;
+          this.pickups.push({ id: oid, kind: 'soul_token', collected: false, tex: 'di_soul_token', wx: cx - 2.6, wy: 0.55, wz: cz - 2.2, w: 0.95, h: 0.95 });
+          this.interactables.push({ id: oid, kind: 'di_soul_cache', label: 'Claim Expedition Soul Shard Cache (+12 Soul Shards & Silver)', wx: cx - 2.6, wy: 0.9, wz: cz - 2.2, radius: 3.2 });
         }
 
-        this.sprites.push({ id: `tnt_${r.gx}_${r.gz}`, tex: 'tnt_barrel', wx: cx + 3.2, wy: 0, wz: cz - 2.4, w: 0.96, h: 1.20 });
+        // Atmospheric catacomb clutter: oak barrels / skull offerings / TNT barrel
+        this.sprites.push({ id: `tnt_${r.gx}_${r.gz}`, tex: 'tnt_barrel', wx: cx + 3.4, wy: 0, wz: cz - 2.6, w: 0.96, h: 1.20 });
+        if (this.rng() < 0.65) {
+          this.sprites.push({ id: `dprop_${r.gx}_${r.gz}`, tex: this.rng() < 0.5 ? 'occult_skull' : 'oak_barrel', wx: cx - 3.6, wy: 0, wz: cz + 3.2, w: 0.90, h: 0.95 });
+        }
 
         // Spawn 1–2 foes per combat room (higher density on arenas & deeper floors!)
         const foeCount = (r.style === 'arena' || this.floor >= 2) ? 2 : 1;
@@ -576,51 +602,71 @@ export class DungeonExpedition {
       const wallTex = (r.kind === 'vault' || r.kind === 'key_room') ? arch.accentTex : ((r.gx + r.gz) % 2 === 0 ? arch.wallTex : arch.altWallTex);
       const floorTex = r.kind === 'vault' ? 'di_cursed_floor' : arch.floorTex;
 
-      // Floor & Ceiling Slabs (with stepped ceiling coffers on large arenas!)
+      // Floor & Ceiling Slabs + Gothic Ceiling Coffer Beams (architectural depth!)
       this.builder.addBox(floorTex, cx - hw, -0.5, cz - hw, cx + hw, 0.0, cz + hw, 0.25);
       this.builder.addBox(arch.ceilTex, cx - hw, h, cz - hw, cx + hw, h + 0.6, cz + hw, 0.25);
+      // Overhead dark gothic stone ceiling ribs spanning room width
+      this.builder.addBox(arch.trimTex, cx - hw + 0.75, h - 0.48, cz - 2.6, cx + hw - 0.75, h, cz - 2.1, 0.35);
+      this.builder.addBox(arch.trimTex, cx - hw + 0.75, h - 0.48, cz + 2.1, cx + hw - 0.75, h, cz + 2.6, 0.35);
+
+      // Corner gothic stone buttress pilasters inside every room (breaks up flat box corners!)
+      for (const [bx, bz] of [[-hw + 1.05, -hw + 1.05], [hw - 1.05, -hw + 1.05], [-hw + 1.05, hw - 1.05], [hw - 1.05, hw - 1.05]]) {
+        this.builder.addBox(arch.trimTex, cx + bx - 0.36, 0, cz + bz - 0.36, cx + bx + 0.36, h, cz + bz + 0.36, 0.35);
+      }
 
       // Varied Room Architecture (NO uniform box rooms!)
       if (r.kind === 'entry') {
-        // Real DOOM Doorway exit portal back to the Frontier Surface
-        this.builder.addBox('di_door_exit', cx - 1.9, 0, cz + hw - 1.05, cx + 1.9, 3.7, cz + hw - 0.65, 0.35, 0.45);
+        // Real DOOM Doorway exit portal back to the Frontier Surface + Limbo Soul Altar pedestal!
+        this.builder.addBox('di_door_exit', cx - 1.9, 0, cz + hw - 1.05, cx + 1.9, 3.7, cz + hw - 0.65, 0.35, 0.35);
+        this.builder.addBox('di_flat_marble', cx - 5.1, 0, cz - 1.9, cx - 3.3, 0.92, cz - 0.1, 0.45, 0.12);
+        this.colliders.push({ minX: cx - 5.1, maxX: cx - 3.3, minY: 0, maxY: 0.92, minZ: cz - 1.9, maxZ: cz - 0.1 });
       } else if (r.kind === 'key_room') {
-        // Raised marble Skull Key pedestal + 4 hell-trim columns
-        this.builder.addBox('di_flat_marble', cx - 1.1, 0, cz - 1.1, cx + 1.1, 0.95, cz + 1.1, 0.4, 0.2);
-        this.colliders.push({ minX: cx - 1.1, maxX: cx + 1.1, minY: 0, maxY: 0.95, minZ: cz - 1.1, maxZ: cz + 1.1 });
+        // Raised marble Skull Key pedestal + 4 gothic stone columns with plinths & capitals
+        this.builder.addBox('di_flat_marble', cx - 1.15, 0, cz - 1.15, cx + 1.15, 0.95, cz + 1.15, 0.4, 0.16);
+        this.colliders.push({ minX: cx - 1.15, maxX: cx + 1.15, minY: 0, maxY: 0.95, minZ: cz - 1.15, maxZ: cz + 1.15 });
         for (const [px, pz] of [[-4.2, -4.2], [4.2, -4.2], [-4.2, 4.2], [4.2, 4.2]]) {
-          this.builder.addBox('di_hell_trim', cx + px - 0.55, 0, cz + pz - 0.55, cx + px + 0.55, h, cz + pz + 0.55, 0.3);
-          this.colliders.push({ minX: cx + px - 0.6, maxX: cx + px + 0.6, minY: 0, maxY: h, minZ: cz + pz - 0.6, maxZ: cz + pz + 0.6 });
+          this.builder.addBox('di_stone_wall', cx + px - 0.72, 0, cz + pz - 0.72, cx + px + 0.72, 0.45, cz + pz + 0.72, 0.4);
+          this.builder.addBox('di_hell_trim',  cx + px - 0.55, 0.45, cz + pz - 0.55, cx + px + 0.55, h - 0.4, cz + pz + 0.55, 0.3);
+          this.builder.addBox('di_stone_wall', cx + px - 0.72, h - 0.4, cz + pz - 0.72, cx + px + 0.72, h, cz + pz + 0.72, 0.4);
+          this.colliders.push({ minX: cx + px - 0.65, maxX: cx + px + 0.65, minY: 0, maxY: h, minZ: cz + pz - 0.65, maxZ: cz + pz + 0.65 });
         }
       } else if (r.kind === 'shrine') {
-        this.builder.addBox('di_flat_marble', cx - 1.5, 0, cz - 1.5, cx + 1.5, 0.85, cz + 1.5, 0.35, 0.25);
+        // Stepped gothic altar plinth
+        this.builder.addBox('di_stone_wall',  cx - 2.1, 0, cz - 2.1, cx + 2.1, 0.35, cz + 2.1, 0.35);
+        this.builder.addBox('di_flat_marble', cx - 1.4, 0.35, cz - 1.4, cx + 1.4, 0.85, cz + 1.4, 0.35, 0.16);
         this.colliders.push({ minX: cx - 1.5, maxX: cx + 1.5, minY: 0, maxY: 0.85, minZ: cz - 1.5, maxZ: cz + 1.5 });
       } else if (r.kind === 'vault') {
-        // Boss Arena cover pillars + Relic Chest + Glowing DOOM Exit Switch Pedestal!
+        // Boss Arena gothic columns + Relic Chest + Glowing DOOM Exit Switch Pedestal!
         for (const [px, pz] of [[-4.4, -2.0], [4.4, -2.0], [-4.4, 3.2], [4.4, 3.2]]) {
-          this.builder.addBox('di_hell_trim', cx + px - 0.65, 0, cz + pz - 0.65, cx + px + 0.65, h, cz + pz + 0.65, 0.3, 0.15);
+          this.builder.addBox('di_stone_wall', cx + px - 0.80, 0, cz + pz - 0.80, cx + px + 0.80, 0.5, cz + pz + 0.80, 0.35);
+          this.builder.addBox('di_hell_trim',  cx + px - 0.62, 0.5, cz + pz - 0.62, cx + px + 0.62, h - 0.45, cz + pz + 0.62, 0.3, 0.08);
+          this.builder.addBox('di_stone_wall', cx + px - 0.80, h - 0.45, cz + pz - 0.80, cx + px + 0.80, h, cz + pz + 0.80, 0.35);
           this.colliders.push({ minX: cx + px - 0.7, maxX: cx + px + 0.7, minY: 0, maxY: h, minZ: cz + pz - 0.7, maxZ: cz + pz + 0.7 });
         }
         // Relic Vault Chest
-        this.builder.addBox('surv_woodbox', cx - 4.3, 0, cz - 4.3, cx - 2.1, 1.25, cz - 2.9, 0.5, 0.25);
+        this.builder.addBox('surv_woodbox', cx - 4.3, 0, cz - 4.3, cx - 2.1, 1.25, cz - 2.9, 0.5, 0.18);
         this.builder.addBox('dark_timber', cx - 4.35, 1.25, cz - 4.35, cx - 2.05, 1.45, cz - 2.85, 0.4);
         // Authentic DOOM Infinite Exit Switch Pillar (switches texture ON when boss is defeated!)
         const exitTex = this.bossDefeated ? 'di_exit_switch_on' : 'di_exit_switch_off';
-        this.builder.addBox(exitTex, cx + 2.35, 0, cz - 4.6, cx + 4.05, 2.5, cz - 3.6, 0.45, this.bossDefeated ? 0.65 : 0.2);
+        this.builder.addBox(exitTex, cx + 2.35, 0, cz - 4.6, cx + 4.05, 2.5, cz - 3.6, 0.45, this.bossDefeated ? 0.55 : 0.16);
         this.colliders.push({ minX: cx + 2.35, maxX: cx + 4.05, minY: 0, maxY: 2.5, minZ: cz - 4.6, maxZ: cz - 3.6 });
       } else if (r.style === 'pillar_hall' || arch.hasPillars) {
         for (const [px, pz] of [[-3.9, -3.9], [3.9, -3.9], [-3.9, 3.9], [3.9, 3.9]]) {
-          this.builder.addBox(arch.trimTex, cx + px - 0.55, 0, cz + pz - 0.55, cx + px + 0.55, h, cz + pz + 0.55, 0.3);
+          this.builder.addBox('di_stone_wall', cx + px - 0.68, 0, cz + pz - 0.68, cx + px + 0.68, 0.42, cz + pz + 0.68, 0.4);
+          this.builder.addBox(arch.trimTex, cx + px - 0.52, 0.42, cz + pz - 0.52, cx + px + 0.52, h - 0.4, cz + pz + 0.52, 0.3);
+          this.builder.addBox('di_stone_wall', cx + px - 0.68, h - 0.4, cz + pz - 0.68, cx + px + 0.68, h, cz + pz + 0.68, 0.4);
           this.colliders.push({ minX: cx + px - 0.6, maxX: cx + px + 0.6, minY: 0, maxY: h, minZ: cz + pz - 0.6, maxZ: cz + pz + 0.6 });
         }
       } else if (r.style === 'arena') {
-        // Low tactical combat cover walls inside wide DOOM arena!
-        this.builder.addBox('di_stone_wall', cx - 3.4, 0, cz - 1.2, cx - 2.4, 1.55, cz + 1.2, 0.35);
-        this.builder.addBox('di_stone_wall', cx + 2.4, 0, cz - 1.2, cx + 3.4, 1.55, cz + 1.2, 0.35);
-        this.colliders.push({ minX: cx - 3.4, maxX: cx - 2.4, minY: 0, maxY: 1.55, minZ: cz - 1.2, maxZ: cz + 1.2 });
-        this.colliders.push({ minX: cx + 2.4, maxX: cx + 3.4, minY: 0, maxY: 1.55, minZ: cz - 1.2, maxZ: cz + 1.2 });
+        // Gothic stone sarcophagi / tactical half-walls inside combat arena!
+        this.builder.addBox('di_stone_wall', cx - 3.4, 0, cz - 1.3, cx - 2.2, 1.35, cz + 1.3, 0.38);
+        this.builder.addBox('di_flat_marble', cx - 3.5, 1.35, cz - 1.4, cx - 2.1, 1.52, cz + 1.4, 0.4);
+        this.builder.addBox('di_stone_wall', cx + 2.2, 0, cz - 1.3, cx + 3.4, 1.35, cz + 1.3, 0.38);
+        this.builder.addBox('di_flat_marble', cx + 2.1, 1.35, cz - 1.4, cx + 3.5, 1.52, cz + 1.4, 0.4);
+        this.colliders.push({ minX: cx - 3.5, maxX: cx - 2.1, minY: 0, maxY: 1.55, minZ: cz - 1.4, maxZ: cz + 1.4 });
+        this.colliders.push({ minX: cx + 2.1, maxX: cx + 3.5, minY: 0, maxY: 1.55, minZ: cz - 1.4, maxZ: cz + 1.4 });
       } else if (arch.hasRails) {
-        this.builder.addBox('fist_track', cx - 1.1, 0.01, cz - hw, cx + 1.1, 0.09, cz + hw, 0.45);
+        this.builder.addBox('fist_track', cx - 1.1, 0.02, cz - hw, cx + 1.1, 0.10, cz + hw, 0.45);
         this.builder.addBox('dark_timber', cx - hw + 0.4, 0, cz - 0.3, cx - hw + 0.95, h, cz + 0.3, 0.4);
         this.builder.addBox('dark_timber', cx + hw - 0.95, 0, cz - 0.3, cx + hw - 0.4, h, cz + 0.3, 0.4);
       } else if (arch.hasCells && r.kind === 'wing') {
@@ -669,25 +715,31 @@ export class DungeonExpedition {
       }
     }
 
+    // Physical 3D Beveled Gothic Floor Trap Plates (seated crisply above y=0 floor — ZERO Z-fighting & ZERO floating billboards!)
+    for (const tr of this.floorTraps) {
+      const rx = 0.85;
+      // Dark iron stone surround bezel (y=0.0..0.045)
+      this.builder.addBox('di_flat_metal', tr.wx - rx - 0.14, 0.0, tr.wz - rx - 0.14, tr.wx + rx + 0.14, 0.045, tr.wz + rx + 0.14, 0.5);
+      // Glowing rune-inscribed pressure plate inset cleanly at y=0.046..0.068 (dimmed when disarmed!)
+      const pTex = tr.plateTex || 'di_trap_plate_expl';
+      const emit = tr.disarmed ? 0.0 : 0.38;
+      this.builder.addBox(pTex, tr.wx - rx, 0.045, tr.wz - rx, tr.wx + rx, 0.070, tr.wz + rx, 1.0 / (rx * 2), emit);
+    }
+
     // Physical Locked Skull Gate & Secret Sliding Wall (removed live once opened!)
     for (const d of this.dynamicDoors) {
       if (d.open) continue;
-      this.builder.addBox(d.tex, d.x0, 0, d.z0, d.x1, d.h, d.z1, 0.35, d.kind === 'locked_boss' ? 0.32 : 0.12);
+      this.builder.addBox(d.tex, d.x0, 0, d.z0, d.x1, d.h, d.z1, 0.35, d.kind === 'locked_boss' ? 0.25 : 0.08);
       this.colliders.push({ minX: d.x0, maxX: d.x1, minY: 0, maxY: d.h, minZ: d.z0, maxZ: d.z1 });
     }
   }
 
-  // Live sprite list including floor traps & uncollected Skull Key / Soul Token / Quad Relic!
+  // Live sprite list (uncollected Skull Key / Soul Token / Quad Relic — floor traps are now true 3D plates!)
   getLiveSprites() {
     const out = [...this.sprites];
     for (const p of this.pickups) {
       if (!p.collected) {
         out.push({ id: p.id, tex: p.tex, wx: p.wx, wy: p.wy, wz: p.wz, w: p.w, h: p.h, emissive: true });
-      }
-    }
-    for (const tr of this.floorTraps) {
-      if (!tr.disarmed) {
-        out.push({ id: tr.id, tex: tr.tex, wx: tr.wx, wy: tr.wy, wz: tr.wz, w: 1.55, h: 0.72, emissive: tr.cooldown <= 0 });
       }
     }
     return out;
@@ -705,6 +757,7 @@ export class DungeonExpedition {
       title: this.archetype.label,
       floor: this.floor,
       curseLabel: this.curse.name,
+      challengeLabel: this.challenge ? this.challenge.name : "Slayer's Purge",
       roomsDiscovered: this.discoveredRooms.size,
       totalRooms: this.rooms.length,
       enemiesAlive,

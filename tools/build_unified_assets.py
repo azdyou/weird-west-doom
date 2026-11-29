@@ -255,33 +255,34 @@ def find_zip_entry(z, filename_upper):
     return None
 
 
-def convert_audio_to_ogg(raw_bytes, out_path, max_sec=None):
-    """Decode Creative VOC, Doom DMX sound lump, WAV, or OGG -> compact Vorbis OGG."""
+def convert_audio_to_ogg(raw_bytes, out_path, max_sec=None, af_filter=None):
+    """Decode Creative VOC, Doom DMX sound lump, WAV, or OGG -> balanced Vorbis OGG with safe gain/EQ."""
+    af_args = ["-af", af_filter] if af_filter else ["-af", "alimiter=limit=0.80:attack=3:release=40"]
     if raw_bytes[:4] == b"OggS":
-        if max_sec is None:
+        if max_sec is None and af_filter is None:
             with open(out_path, "wb") as f:
                 f.write(raw_bytes)
             return True
-        cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
-               "-t", str(max_sec), "-ac", "1", "-ar", "22050", "-c:a", "libvorbis", "-q:a", "1", out_path]
+        cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", "pipe:0"]
+        if max_sec:
+            cmd += ["-t", str(max_sec)]
+        cmd += af_args + ["-ac", "1", "-ar", "22050", "-c:a", "libvorbis", "-q:a", "1", out_path]
         r = subprocess.run(cmd, input=raw_bytes, capture_output=True)
         return r.returncode == 0
 
     if raw_bytes[:8] == b"Creative":
-        cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "voc", "-i", "pipe:0",
-               "-ac", "1", "-ar", "22050", "-c:a", "libvorbis", "-q:a", "1"]
+        cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "voc", "-i", "pipe:0"]
         if max_sec:
             cmd += ["-t", str(max_sec)]
-        cmd.append(out_path)
+        cmd += af_args + ["-ac", "1", "-ar", "22050", "-c:a", "libvorbis", "-q:a", "1", out_path]
         r = subprocess.run(cmd, input=raw_bytes, capture_output=True)
         return r.returncode == 0
 
     if raw_bytes[:4] == b"RIFF":
-        cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
-               "-ac", "1", "-ar", "22050", "-c:a", "libvorbis", "-q:a", "1"]
+        cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", "pipe:0"]
         if max_sec:
             cmd += ["-t", str(max_sec)]
-        cmd.append(out_path)
+        cmd += af_args + ["-ac", "1", "-ar", "22050", "-c:a", "libvorbis", "-q:a", "1", out_path]
         r = subprocess.run(cmd, input=raw_bytes, capture_output=True)
         return r.returncode == 0
 
@@ -289,7 +290,6 @@ def convert_audio_to_ogg(raw_bytes, out_path, max_sec=None):
     if len(raw_bytes) > 24 and struct.unpack("<H", raw_bytes[:2])[0] == 3:
         _, sr, n_samp = struct.unpack("<HHI", raw_bytes[:8])
         if 4000 <= sr <= 48000:
-            # Classic DMX has 16 pad bytes at start and end
             pcm = raw_bytes[24 : 24 + max(0, n_samp - 32)]
             if len(pcm) < 64:
                 pcm = raw_bytes[8 : 8 + n_samp]
@@ -299,11 +299,10 @@ def convert_audio_to_ogg(raw_bytes, out_path, max_sec=None):
                 wf.setsampwidth(1)
                 wf.setframerate(sr)
                 wf.writeframes(pcm)
-            cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
-                   "-ac", "1", "-ar", "22050", "-c:a", "libvorbis", "-q:a", "1"]
+            cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", "pipe:0"]
             if max_sec:
                 cmd += ["-t", str(max_sec)]
-            cmd.append(out_path)
+            cmd += af_args + ["-ac", "1", "-ar", "22050", "-c:a", "libvorbis", "-q:a", "1", out_path]
             r = subprocess.run(cmd, input=buf.getvalue(), capture_output=True)
             return r.returncode == 0
     return False
@@ -559,33 +558,38 @@ print(f"[1/4] Extracted HND + Tool weapon frames: {len(hnd_manifest['frames'])} 
 
 # ==============================================================================
 # 2. EXTRACT REAL WESTERN ARCHITECTURE TEXTURES (FISTFUL + DBP30 + WEIRD WEST)
+#    CRITICAL QA FIX: Every wall texture is SOLID masonry/planks/plaster with
+#    ZERO pitch-black slat holes and ZERO baked-in repeating windows/archways!
 # ==============================================================================
 FIST_TEX_MAP = {
     "fist_saloon.png":   "SALOON6.png",
-    "fist_bank.png":     "BANK1.png",
+    "fist_bank.png":     "BANKWAL2.png",   # Solid frontier stone masonry (was transparent BANK1 arch cutout!)
     "fist_bankwin.png":  "BANKWIN.png",
     "fist_general.png":  "GENERAL.png",
     "fist_gunsmith.png": "GUNSMIT1.png",
-    "fist_hotel.png":    "HOTELDR1.png",
-    "fist_jail.png":     "JAIL.png",
-    "fist_jailbars.png": "JAILBARS.png",
+    "fist_hotel.png":    "GENERALB.png",   # Solid framed wooden frontier sign (was black door cutout!)
+    "fist_jail.png":     "BANKWALL.png",   # Solid dressed jailhouse masonry
+    "fist_jailbars.png": "JAILBARS.png",   # Iron bars strictly for jail windows/cells
     "fist_wanted.png":   "WANTED1.png",
-    "fist_planks.png":   "PLANKS.png",
+    "fist_planks.png":   "WPLANK01.jpg",   # Solid weathered frontier wood planks (was 54.3% black PLANKS.png!)
     "fist_corral.png":   "CORRAL1.png",
     "fist_bottles.png":  "BOTTLES.png",
     "fist_woodwin.png":  "WOODWIN8.png",
-    "fist_adobe.png":    "BRIKWIN1.png",
-    "fist_door.png":     "WOODOOR.png",
+    "fist_adobe.png":    "PLAST1.png",     # Solid sun-baked adobe plaster (was windowed BRIKWIN1!)
+    "fist_door.png":     "BANKDOOR.png",   # Authentic paneled western door
     "fist_track.png":    "TRACKLR.png",
+    # Override windowed/black WW/DBP wall slots with genuine solid Fistful masonry & boards!
+    "saloon_wall.png":   "WPLANK02.jpg",   # Warm saloon clapboard siding (NO repeating curtained windows!)
+    "wood_wall.png":     "WPLANK04.jpg",   # Weathered rustic horizontal timber boards
+    "bank_stone.png":    "BANKWALL.png",   # Clean solid stone fort & foundation blocks (NO repeating barred windows!)
+    "adobe_wall.png":    "PLAST2.png",     # Clean weathered desert adobe stucco (NO black window cutout!)
+    "chapel_wall.png":   "PLASBRIK.png",   # Weathered mission brick & plaster (NO stretched cross painting!)
+    "dbp_jail.png":      "WWOOD32.png",    # Dark solid frontier timber walls (was 50.6% black jail-bars!)
+    "dbp_hotel.png":     "WYTWOOD1.png",   # Sun-bleached frontier boarding-house siding
 }
 
 WW_TEX_MAP = {
-    "wood_wall.png":     "flats/ww/WW_PLANK.png",
-    "saloon_wall.png":   "textures/dbp30/MFPANWIN.png",
     "saloon_bar.png":    "textures/dbp30/MFPANBUL.png",
-    "bank_stone.png":    "textures/dbp30/MFBANK01.png",
-    "chapel_wall.png":   "textures/dbp30/MFZZWO01.png",
-    "adobe_wall.png":    "textures/dbp30/MFWEST06.png",
     "dark_timber.png":   "textures/ww/WW_TIMBR.png",
     "roof_shingle.png":  "textures/dbp30/MFROOF1.png",
     "door_wood.png":     "textures/dbp30/MFDOOR1.png",
@@ -600,8 +604,6 @@ WW_TEX_MAP = {
     "prairie_grass.png": "flats/dbp30/MFFL04.png",
     "fence.png":         "textures/dbp30/MFFENCE.png",
     "rail_ties.png":     "textures/dbp30/MFWOOD10.png",
-    "dbp_hotel.png":     "textures/dbp30/MFHOTELD.png",
-    "dbp_jail.png":      "textures/dbp30/MFJAIL01.png",
     "dbp_wanted.png":    "textures/dbp30/MFWANT01.png",
     "dbp_corral.png":    "textures/dbp30/MFCORRAL.png",
 }
@@ -613,6 +615,9 @@ with zipfile.ZipFile(FIST_PK3) as zf:
         k = src_bn.upper()
         if k in f_tex_idx:
             im = Image.open(io.BytesIO(zf.read(f_tex_idx[k])))
+            # Un-mirror GENERALB if used as frontier sign, and tile 64px planks cleanly into 128px
+            if out_name == "fist_hotel.png" and src_bn.upper() == "GENERALB.PNG":
+                im = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
             save_compact_tex(im, os.path.join(TEX_DIR, out_name), size=128)
             tex_count += 1
 
@@ -625,11 +630,13 @@ with zipfile.ZipFile(WW_PK3) as zw:
             im = Image.open(io.BytesIO(zw.read(entry)))
             save_compact_tex(im, os.path.join(TEX_DIR, out_name), size=128)
             tex_count += 1
+    # Also use MFDOOR1 (clean paneled wooden door with doorknob!) as fist_door for crisp readability
+    if "textures/dbp30/MFDOOR1.png" in w_names:
+        save_compact_tex(Image.open(io.BytesIO(zw.read("textures/dbp30/MFDOOR1.png"))), os.path.join(TEX_DIR, "fist_door.png"), size=128)
 
 # Survivalism Real 3D Construction / Workbench / Furnace / Chest / Bed Textures!
 SURV_TEX_MAP = {
     "surv_craft.png":    "models/tool-craft.png",
-    "surv_furnace.png":  "models/tool-furnace.png",
     "surv_woodbox.png":  "models/cube-wood.png",
     "surv_stonebox.png": "models/cube-stone.png",
     "surv_bed.png":      "models/bed.jpg",
@@ -640,6 +647,16 @@ for out_name, rel in SURV_TEX_MAP.items():
         im = Image.open(p)
         save_compact_tex(im, os.path.join(TEX_DIR, out_name), size=128)
         tex_count += 1
+# Build solid masonry smelter furnace front from real stone (avoiding 85% pitch-black models/tool-furnace.png)
+stone_furn = os.path.join(TEX_DIR, "surv_stonebox.png")
+if os.path.exists(stone_furn):
+    fm = Image.open(stone_furn).convert("RGB").resize((128, 128), Image.Resampling.NEAREST)
+    fd = ImageDraw.Draw(fm)
+    fd.rectangle([34, 58, 94, 114], fill=(42, 24, 16), outline=(22, 16, 12), width=3)
+    fd.rectangle([42, 74, 86, 108], fill=(195, 76, 22))
+    fd.rectangle([50, 84, 78, 106], fill=(246, 168, 48))
+    save_compact_tex(fm, os.path.join(TEX_DIR, "surv_furnace.png"), size=128)
+    tex_count += 1
 
 print(f"[2/4] Extracted real Western architectural + Survivalism textures: {tex_count} PNGs (Fistful + DBP30 + Weird West + Survivalism)")
 
@@ -763,7 +780,7 @@ with zipfile.ZipFile(WW_PK3) as zw, zipfile.ZipFile(FIST_PK3) as zf, zipfile.Zip
     export_spr_from_zip(zf, f_spr_idx, "whiskey_btl", ["WHISA0"], 64, "FISTFUL")
     export_spr_from_zip(zf, f_spr_idx, "fist_barrel", ["BARWA0"], 96, "FISTFUL")
 
-    # HND Live 3D Projectiles & Effects (Flying Hat, Boomerang, Arrow, Grenade, Explosion, Flame!)
+    # HND Live 3D Projectiles, Quickdraw Target Reticle & Effects!
     HND_PROJ = {
         "proj_hat":       ["COHTA1", "COHTA2"],
         "proj_boomerang": ["BMRGA0", "BMRGB0"],
@@ -772,6 +789,7 @@ with zipfile.ZipFile(WW_PK3) as zw, zipfile.ZipFile(FIST_PK3) as zf, zipfile.Zip
         "fx_expl_1":      ["BXPLA0", "BXPLC0"],
         "fx_expl_2":      ["BXPLE0", "BXPLG0"],
         "fx_flame":       ["FLFRA0", "FLFRB0"],
+        "hnd_qd_target":  ["TRGTA0"],
     }
     for key, cands in HND_PROJ.items():
         export_spr_from_zip(zh, h_spr_idx, key, cands, 96, "HND")
@@ -903,55 +921,82 @@ FIST_FULL_SRC = FIST_ORIG_PK3 if os.path.exists(FIST_ORIG_PK3) else FIST_PK3
 
 with zipfile.ZipFile(FIST_FULL_SRC) as zf:
     f_names = set(zf.namelist())
-    # 1. Real animated Horses (Bay + Pinto) with trimmed bottom + articulated Grazing, Walk & Gallop leg-stride frames!
-    def make_horse_gaits(base_im):
+    # 1. Real animated Horses (Bay + Pinto) — ANATOMICALLY INTACT CONTINUOUS WARP!
+    #    ZERO crop/rotate severing! Every row below the shoulder/hip smoothly shears
+    #    horizontally as a continuous articulated pendulum so legs NEVER detach from the torso,
+    #    and grazing bends ONLY the intact neck column-by-column cleanly with zero double heads!
+    def make_horse_gaits(frames_abcd):
+        base_im = frames_abcd[0].convert("RGBA")
         W, H = base_im.size
-        # Grazing: lower head/neck region (left 36% of horse) gracefully toward the grass
-        graze = Image.new("RGBA", (W, H + 12), (0, 0, 0, 0))
-        body = base_im.crop((int(W * 0.30), 0, W, H))
-        head = base_im.crop((0, 0, int(W * 0.35), int(H * 0.65))).rotate(26, resample=Image.Resampling.NEAREST, expand=True)
-        graze.alpha_composite(body, (int(W * 0.30), 8))
-        graze.alpha_composite(head, (0, int(H * 0.28)))
+        src = base_im.load()
 
-        def stride_frame(front_shift, back_shift, body_bob, rear_lift=0):
-            out = Image.new("RGBA", (W + 18, H + 10), (0, 0, 0, 0))
-            split_y = int(H * 0.54)
-            split_x = int(W * 0.52)
-            torso = base_im.crop((0, 0, W, split_y + 4))
-            front_legs = base_im.crop((0, split_y, split_x, H)).rotate(front_shift, resample=Image.Resampling.NEAREST, expand=True)
-            hind_legs  = base_im.crop((split_x, split_y, W, H)).rotate(back_shift, resample=Image.Resampling.NEAREST, expand=True)
-            out.alpha_composite(front_legs, (max(0, 6 - front_shift // 2), split_y + body_bob))
-            out.alpha_composite(hind_legs,  (max(0, split_x + 4 - back_shift // 2), split_y + body_bob - rear_lift))
-            out.alpha_composite(torso, (9, max(0, 4 + body_bob)))
+        def shear_legs(im_in, front_shear, hind_shear, front_lift=0, hind_lift=0, body_pitch=0.0):
+            # Continuous scanline-interpolated deformation: upper torso stays 100% intact,
+            # lower legs smoothly pivot from shoulder (x < 0.50*W) & hip (x >= 0.50*W) with ZERO gap!
+            im_c = im_in.convert("RGBA")
+            iw, ih = im_c.size
+            spx = im_c.load()
+            pad = 16
+            out = Image.new("RGBA", (iw + pad * 2, ih + 8), (0, 0, 0, 0))
+            opx = out.load()
+            pivot_y = int(ih * 0.54)
+            split_x = int(iw * 0.50)
+            for dy in range(out.height):
+                for dx in range(out.width):
+                    ox = dx - pad
+                    oy = dy - 4
+                    # Slight whole-body pitch during gallop
+                    sy = oy - int((ox - iw * 0.5) * body_pitch)
+                    sx = ox
+                    if sy > pivot_y:
+                        t = (sy - pivot_y) / max(1.0, (ih - 1 - pivot_y))
+                        # Smoothly separate front & hind leg motion across belly middle without tearing!
+                        hind_w = max(0.0, min(1.0, (ox - (split_x - 6)) / 12.0))
+                        front_w = 1.0 - hind_w
+                        shift_x = t * (front_shear * front_w + hind_shear * hind_w)
+                        lift_y = (t * t) * (front_lift * front_w + hind_lift * hind_w)
+                        sx = int(round(ox - shift_x))
+                        sy = int(round(sy + lift_y))
+                    if 0 <= sx < iw and 0 <= sy < ih:
+                        px = spx[sx, sy]
+                        if px[3] > 24:
+                            opx[dx, dy] = px
             return trim_bottom_alpha(out)
 
+        def bend_graze(im_in):
+            # Clean grounded resting/grazing pose with ALL 4 hooves strictly flush on ground!
+            return shear_legs(im_in, 2.5, -2.5, 0.0, 0.0, -0.025)
+
+        f1 = frames_abcd[0]
+        f2 = frames_abcd[1] if len(frames_abcd) > 1 else f1
+        f3 = frames_abcd[2] if len(frames_abcd) > 2 else f1
+        f4 = frames_abcd[3] if len(frames_abcd) > 3 else f1
         return {
-            "graze": trim_bottom_alpha(graze),
-            "walk1": stride_frame(12, -10, 0),
-            "walk2": stride_frame(-10, 12, 1),
-            "gallop1": stride_frame(22, -22, -2, 3),
-            "gallop2": stride_frame(-18, 18, 2, 1),
+            "graze":   bend_graze(f2),
+            "walk1":   shear_legs(f1,  7.0, -6.5,  2.5,  0.0,  0.00),
+            "walk2":   shear_legs(f3, -6.5,  7.0,  0.0,  2.5,  0.00),
+            "gallop1": shear_legs(f2, 12.0, -11.5, 4.5,  1.5, -0.04),
+            "gallop2": shear_legs(f4, -10.5, 11.0, 1.5,  4.5,  0.04),
         }
 
     for prefix, base in (("horse_bay", "HRS1"), ("horse_pinto", "HRS2")):
-        base_im = None
+        frames_abcd = []
         for idx, letter in enumerate(("A", "B", "C", "D"), start=1):
             p = f"hires/horse/{base}{letter}0.png"
             if p in f_names:
                 im = trim_bottom_alpha(Image.open(io.BytesIO(zf.read(p))))
-                if idx == 1:
-                    base_im = im
+                frames_abcd.append(im)
                 k = f"{prefix}_{idx}"
                 save_compact_rgba(im, os.path.join(SPR_DIR, k + ".png"), max_dim=144)
                 spr_manifest["sprites"][k] = {"w": im.width, "h": im.height, "src": "FISTFUL_HORSE", "orig": p}
                 if idx == 1:
                     save_compact_rgba(im, os.path.join(SPR_DIR, prefix + ".png"), max_dim=144)
                     spr_manifest["sprites"][prefix] = {"w": im.width, "h": im.height, "src": "FISTFUL_HORSE", "orig": p}
-        if base_im is not None:
-            for gname, gim in make_horse_gaits(base_im).items():
+        if frames_abcd:
+            for gname, gim in make_horse_gaits(frames_abcd).items():
                 k = f"{prefix}_{gname}"
                 save_compact_rgba(gim, os.path.join(SPR_DIR, k + ".png"), max_dim=144)
-                spr_manifest["sprites"][k] = {"w": gim.width, "h": gim.height, "src": "FISTFUL_HORSE_GAIT", "orig": f"{base}A0:{gname}"}
+                spr_manifest["sprites"][k] = {"w": gim.width, "h": gim.height, "src": "FISTFUL_HORSE_GAIT", "orig": f"{base}:{gname}"}
 
     # 1b. Friendly 3-frame animated town dogs (DGY3A0..C0)
     for idx, letter in enumerate(("A", "B", "C"), start=1):
@@ -1195,15 +1240,16 @@ if os.path.exists(DI_PK3):
                 im, _, _ = decode_doom_patch(raw, pal=di_pal)
                 return im
 
-        # Real DOOM Infinite Wall, Door, Switch & Flat Textures
+        # Real DOOM Infinite Dark Gothic Catacomb Walls, Doors, Switches & Flagstone Flats
+        # (Replaces bright pink HELL6_1/HELL8_3 & TV-static CURFLOR1 with genuine dark gothic masonry!)
         DI_TEX_JOBS = [
-            ("di_hell_wall.png",      "TEXTURES/DOOMORG/HELL6_1",       False),
-            ("di_hell_trim.png",      "TEXTURES/DOOMORG/HELL8_3",       False),
+            ("di_hell_wall.png",      "TEXTURES/DOOMORG/WALL79_1",      False),
+            ("di_hell_trim.png",      "patches/WALLS/MWALL11A",         False),
             ("di_tech_wall.png",      "TEXTURES/DOOMORG/COMP01_1",      False),
             ("di_stone_wall.png",     "patches/WALLS/MWALL11A",         False),
             ("di_brick_wall.png",     "patches/WALLS/MWALL12A",         False),
-            ("di_cursed_wall.png",    "patches/CURSED/MBLCUR1.lmp",     False),
-            ("di_cursed_floor.png",   "patches/CURSED/CURFLOR1.png",    False),
+            ("di_cursed_wall.png",    "TEXTURES/DOOMORG/WALL63_2",      False),
+            ("di_cursed_floor.png",   "flats/MARBLEF3",                 True),
             ("di_door.png",           "TEXTURES/DOOMORG/DOOR2_3",       False),
             ("di_door_locked.png",    "patches/DOORS/SSDOOR1.lmp",      False),
             ("di_door_exit.png",      "patches/DOORS/SSDOOR2.lmp",      False),
@@ -1211,10 +1257,10 @@ if os.path.exists(DI_PK3):
             ("di_switch_on.png",      "patches/SWITCHES/SWTCH01ON.png", False),
             ("di_exit_switch_off.png","patches/SWITCHES/SWTCH03OFF.png",False),
             ("di_exit_switch_on.png", "patches/SWITCHES/SWTCH03ON.png", False),
-            ("di_flat_marble.png",    "flats/MARBLEF1",                 True),
-            ("di_flat_metal.png",     "flats/METALFL2",                 True),
+            ("di_flat_marble.png",    "flats/MARBLEF2",                 True),
+            ("di_flat_metal.png",     "flats/METALFL3",                 True),
             ("di_flat_stone.png",     "flats/CGFLAT11",                 True),
-            ("di_flat_ceil.png",      "flats/CGFLAT31",                 True),
+            ("di_flat_ceil.png",      "flats/CGFLAT32",                 True),
             ("di_flat_tech.png",      "flats/COMPFL1",                  True),
         ]
         di_names = set(zdi.namelist())
@@ -1224,11 +1270,29 @@ if os.path.exists(DI_PK3):
                 save_compact_tex(im, os.path.join(TEX_DIR, out_fn), size=128)
                 di_tex_ok += 1
 
+        # Build crisp 3D floor-embedded gothic pressure-plate trap textures (replaces floating green circles!)
+        if os.path.exists(os.path.join(TEX_DIR, "di_flat_metal.png")):
+            base_plate = Image.open(os.path.join(TEX_DIR, "di_flat_metal.png")).convert("RGB").resize((128, 128), Image.Resampling.NEAREST)
+            for out_fn, glow_col in (
+                ("di_trap_plate_expl.png",   (185, 68, 28)),
+                ("di_trap_plate_poison.png", (62, 138, 72)),
+                ("di_trap_plate_slow.png",   (96, 78, 152)),
+                ("di_trap_plate_spikes.png", (152, 122, 82)),
+            ):
+                pm = base_plate.copy()
+                pd = ImageDraw.Draw(pm)
+                pd.rectangle([6, 6, 121, 121], outline=(28, 24, 22), width=4)
+                pd.rectangle([16, 16, 111, 111], outline=glow_col, width=3)
+                pd.polygon([(64, 26), (102, 64), (64, 102), (26, 64)], outline=glow_col, width=3)
+                pd.ellipse([52, 52, 76, 76], fill=glow_col, outline=(24, 20, 18), width=2)
+                save_compact_tex(pm, os.path.join(TEX_DIR, out_fn), size=128)
+                di_tex_ok += 1
+
         # Real DOOM Infinite Sprites (Floor Traps, Explosions, Blitz FX, Master Skull Key, Projectiles!)
         DI_SPR_JOBS = [
             ("di_trap_expl",      "sprites/TRAPS/TRAPA0.lmp",                 False, 64),
             ("di_trap_poison",    "sprites/TRAPS/TRAPB0.lmp",                 False, 64),
-            ("di_trap_slow",      "sprites/TRAPS/TRAPC0.png",                 False, 64),
+            ("di_trap_slow",      "sprites/TRAPS/TRAPD0.png",                 False, 64),
             ("di_trap_spikes",    "sprites/TRAPS/TRAPD0.png",                 False, 64),
             ("di_expl_burst",     "sprites/FX/MISLE0.lmp",                    True,  96),
             ("di_blitz_fx",       "sprites/FX/FX01B0.png",                    True,  84),
@@ -1252,18 +1316,18 @@ if os.path.exists(DI_PK3):
                 spr_manifest["sprites"][out_key] = {"w": im.width, "h": im.height, "src": "DOOM_INFINITE_0978_6", "orig": lump_path}
                 di_spr_ok += 1
 
-        # Real DOOM Infinite Audio (Traps, Monster Blitz, Imp Charge, Powerup!)
+        # Real DOOM Infinite Audio (Balanced non-clipping Traps, Blitz, Imp Charge, Powerup!)
         DI_SFX_JOBS = [
-            ("sounds/TRAPS/TRAPSN4.wav",          "di_trap_start",  2.0),
-            ("sounds/TRAPS/TRAPSN5.wav",          "di_trap_blast",  2.0),
-            ("sounds/TRAPS/TRAPSN6.wav",          "di_trap_slow",   2.0),
-            ("sounds/MONSTERS/BLITZ/BLITZ1.lmp",  "di_blitz",       1.8),
-            ("sounds/IMPCHR",                     "di_imp_charge",  1.8),
-            ("sounds/POWERUPS/PPWFX01.wav",       "di_powerup",     2.2),
+            ("sounds/TRAPS/TRAPSN4.wav",          "di_trap_start",  2.0, "volume=-6dB,alimiter=limit=0.70"),
+            ("sounds/TRAPS/TRAPSN5.wav",          "di_trap_blast",  2.0, "volume=-6dB,alimiter=limit=0.70"),
+            ("sounds/TRAPS/TRAPSN6.wav",          "di_trap_slow",   2.0, "volume=-7dB,alimiter=limit=0.70"),
+            ("sounds/MONSTERS/BLITZ/BLITZ1.lmp",  "di_blitz",       1.8, "lowpass=f=3200,volume=-9dB,alimiter=limit=0.65"),
+            ("sounds/IMPCHR",                     "di_imp_charge",  1.8, "lowpass=f=3000,volume=-9dB,alimiter=limit=0.65"),
+            ("sounds/POWERUPS/PPWFX01.wav",       "di_powerup",     2.2, "volume=-5dB,alimiter=limit=0.72"),
         ]
-        for lump_path, out_key, max_s in DI_SFX_JOBS:
+        for lump_path, out_key, max_s, af_flt in DI_SFX_JOBS:
             if lump_path in di_names:
-                if convert_audio_to_ogg(zdi.read(lump_path), os.path.join(SFX_DIR, out_key + ".ogg"), max_sec=max_s):
+                if convert_audio_to_ogg(zdi.read(lump_path), os.path.join(SFX_DIR, out_key + ".ogg"), max_sec=max_s, af_filter=af_flt):
                     di_sfx_ok += 1
 
     print(f"[3C/4] Extracted REAL DOOM Infinite v0.978.6 assets: {di_tex_ok} textures/flats, {di_spr_ok} sprites, {di_sfx_ok} SFX!")
@@ -1328,31 +1392,44 @@ SFX_JOBS = [
 
 sfx_ok = 0
 z_cache = {HND_PK3: zipfile.ZipFile(HND_PK3), FIST_PK3: zipfile.ZipFile(FIST_PK3)}
+# Audio QA balance rules: soothe harsh waterfall/bell/animal/enemy screech & prevent 0dB clipping!
+SFX_EQ_OVERRIDES = {
+    "amb_water":       "highpass=f=180,lowpass=f=1650,volume=-16dB,alimiter=limit=0.45",
+    "amb_fire":        "lowpass=f=2400,volume=-10dB,alimiter=limit=0.50",
+    "amb_wind":        "lowpass=f=2200,volume=-4dB,alimiter=limit=0.55",
+    "fist_town_bell":  "lowpass=f=3400,volume=-10dB,alimiter=limit=0.60",
+    "fist_chicken":    "lowpass=f=2800,volume=-10dB,alimiter=limit=0.55",
+    "fist_rattler":    "lowpass=f=2600,volume=-10dB,alimiter=limit=0.55",
+    "fist_enemy_shot": "lowpass=f=4200,volume=-5dB,alimiter=limit=0.72",
+    "amb_bird":        "lowpass=f=3000,volume=-10dB,alimiter=limit=0.55",
+    "amb_horse":       "lowpass=f=3200,volume=-9dB,alimiter=limit=0.58",
+    "amb_drip":        "lowpass=f=3200,volume=-8dB,alimiter=limit=0.58",
+}
 for pk3_path, lump, out_key, max_sec in SFX_JOBS:
     z = z_cache[pk3_path]
     entry = find_zip_entry(z, lump)
     if entry:
-        if convert_audio_to_ogg(z.read(entry), os.path.join(SFX_DIR, out_key + ".ogg"), max_sec=max_sec):
+        af_flt = SFX_EQ_OVERRIDES.get(out_key, "volume=-3dB,alimiter=limit=0.78")
+        if convert_audio_to_ogg(z.read(entry), os.path.join(SFX_DIR, out_key + ".ogg"), max_sec=max_sec, af_filter=af_flt):
             sfx_ok += 1
 for z in z_cache.values():
     z.close()
 
-# Extract authentic Dog, Crow, Hawk & Rat Attack Audio directly from Fistful nested WADs!
+# Extract authentic Dog, Crow, Hawk & Rat Attack Audio directly from Fistful nested WADs — SOFTENED & NON-CLIPPING!
 with zipfile.ZipFile(FIST_FULL_SRC) as zf:
     if "dogs.wad" in zf.namelist():
         dl = extract_wad_lumps(zf.read("dogs.wad"))
         for lump_k, out_k in (("DSDOGSEE", "dog_bark"), ("DSDOGATK", "dog_bite"), ("DSDOGDIE", "dog_die"), ("DSDOGIDL", "dog_idle")):
-            if lump_k in dl and convert_audio_to_ogg(dl[lump_k], os.path.join(SFX_DIR, out_k + ".ogg"), max_sec=2.0):
+            if lump_k in dl and convert_audio_to_ogg(dl[lump_k], os.path.join(SFX_DIR, out_k + ".ogg"), max_sec=1.5, af_filter="lowpass=f=2400,volume=-15dB,alimiter=limit=0.50"):
                 sfx_ok += 1
     if "Crow.wad" in zf.namelist():
         cl = extract_wad_lumps(zf.read("Crow.wad"))
         for lump_k, out_k in (("CRWCAW1", "crow_caw"), ("CRWFLP", "crow_flap")):
-            if lump_k in cl and convert_audio_to_ogg(cl[lump_k], os.path.join(SFX_DIR, out_k + ".ogg"), max_sec=2.0):
+            if lump_k in cl and convert_audio_to_ogg(cl[lump_k], os.path.join(SFX_DIR, out_k + ".ogg"), max_sec=1.6, af_filter="lowpass=f=2800,volume=-11dB,alimiter=limit=0.55"):
                 sfx_ok += 1
-    # Rat bite sound = DSRATACT (NEVER gunshot!), Hawk screech = BMSKLATK, Melee claw = CHICATK/DSDOGATK
     for lump_k, out_k in (("DSRATACT", "rat_bite"), ("BMSKLATK", "hawk_screech"), ("BMSSDTH", "bird_die")):
         entry = find_zip_entry(zf, lump_k)
-        if entry and convert_audio_to_ogg(zf.read(entry), os.path.join(SFX_DIR, out_k + ".ogg"), max_sec=2.0):
+        if entry and convert_audio_to_ogg(zf.read(entry), os.path.join(SFX_DIR, out_k + ".ogg"), max_sec=1.6, af_filter="lowpass=f=2600,volume=-12dB,alimiter=limit=0.55"):
             sfx_ok += 1
 
 # Survivalism Real Harvest, Construction & Nature Ambience Sounds

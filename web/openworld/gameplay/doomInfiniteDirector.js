@@ -1043,26 +1043,50 @@ export class DoomInfiniteDirector {
     this.metrics.aiCulled = culled;
   }
 
-  // High Noon Drifter Bullwhip Projectile Deflection!
+  // Authentic High Noon Drifter Bullwhip Projectile Deflection (-24°/0°/+24° wide arc + close stagger!)
   deflectNearbyProjectiles(playerPos, camFwdX, camFwdZ, audio) {
     let deflected = 0;
+    const flen = Math.hypot(camFwdX, camFwdZ) || 1;
+    const fx = camFwdX / flen, fz = camFwdZ / flen;
     for (const pr of this.enemyProjectiles) {
       if (pr.reflected) continue;
-      const dist = Math.hypot(pr.wx - playerPos.x, pr.wz - playerPos.z);
-      if (dist <= 8.5) {
+      const dx = pr.wx - playerPos.x, dz = pr.wz - playerPos.z;
+      const dist = Math.hypot(dx, dz);
+      // Wide HND whip sweep cone (~11.5m forward arc OR close 3.5m point-blank reflex parry!)
+      const dot = (dx * fx + dz * fz) / Math.max(0.01, dist);
+      if (dist <= 11.5 && (dot > 0.28 || dist < 3.6)) {
         pr.reflected = true;
         pr.parryBoost = true;
-        pr.vx = camFwdX * 48; // ULTRAKILL 2.6x high-velocity reticle-directed deflection!
-        pr.vz = camFwdZ * 48;
-        pr.vy = (pr.vy || 0) * 0.2 + 0.35;
-        pr.dmg = Math.round((pr.dmg || 14) * 2.5);
-        pr.life = 2.8;
+        // Aim reflection cleanly back toward shooter if known, else straight down player crosshair!
+        let rvx = fx, rvz = fz;
+        if (typeof pr.srcX === 'number' && typeof pr.srcZ === 'number') {
+          const sx = pr.srcX - pr.wx, sz = pr.srcZ - pr.wz;
+          const sl = Math.hypot(sx, sz);
+          if (sl > 1.0) { rvx = sx / sl; rvz = sz / sl; }
+        }
+        pr.vx = rvx * 52;
+        pr.vz = rvz * 52;
+        pr.vy = (pr.vy || 0) * 0.15 + 0.20;
+        pr.dmg = Math.round((pr.dmg || 14) * 2.8);
+        pr.life = 3.0;
         deflected++;
+      }
+    }
+    // Bullwhip shockwave also staggers/interrupts close enemies preparing attacks within 6.2m!
+    for (const e of this.enemies) {
+      const dx = e.wx - playerPos.x, dz = e.wz - playerPos.z;
+      const dist = Math.hypot(dx, dz);
+      const dot = (dx * fx + dz * fz) / Math.max(0.01, dist);
+      if (dist < 6.4 && dot > 0.35 && e.windup) {
+        e.windup = null;
+        e.telegraphFlash = 0;
+        e.recoveryTimer = Math.max(e.recoveryTimer || 0, 0.85);
+        e.hurtFlash = 0.8;
       }
     }
     if (deflected > 0) {
       this.metrics.projectilesDeflected += deflected;
-      this.hp = Math.min(this.maxHp, this.hp + 20); // ULTRAKILL heal-on-parry!
+      this.hp = Math.min(this.maxHp, this.hp + 20);
       audio?.playReal('hnd_whip_hit', 0.85);
     }
     return deflected;
@@ -1090,8 +1114,9 @@ export class DoomInfiniteDirector {
     // DOOMablo 6-tier rarity loot roll + DOOM Infinite Soul Shards!
     const rarity = rollRarityTier(e.tier || (e.boss ? 'legendary' : 'normal'), this.curseRank);
     const goldMult = (this.hasArtifact('cursed_doubloon') ? 2 : 1) * rarity.goldMult;
-    const reward = Math.round(e.gold * goldMult);
-    this.gold += reward;
+    const baseGold = Number.isFinite(e.gold) ? e.gold : 15;
+    const reward = Math.round(baseGold * goldMult);
+    this.gold = (Number.isFinite(this.gold) ? this.gold : 0) + reward;
     if (!e.wildlife) this.soulShards += (e.boss ? 8 : e.elite ? 3 : 1);
     this.addXp(e.boss ? 140 : e.elite ? 55 : e.wildlife ? 15 : 28);
     if (!e.wildlife) this.addPressure(e.boss ? 12 : 4);

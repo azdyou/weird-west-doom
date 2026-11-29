@@ -121,10 +121,9 @@ export class WildlifeDirector {
         a.historyStates.add('gallop');
         if (d < 22) audio?.playAttackSfx('horse_whinny', 0.48);
       } else if (a.category === 'dog' && a.friendly && a.state !== 'flee') {
-        a.state = 'bark';
-        a.stateTimer = 1.4;
-        a.historyStates.add('bark');
-        if (d < 22) { audio?.playAttackSfx('dog_bark', 0.45); this.metrics.dogBarks++; }
+        // Friendly town dogs stay calm & silent at their post (NEVER spam barking on every shot!)
+        a.state = 'idle';
+        a.stateTimer = 2.4;
       }
     }
   }
@@ -335,32 +334,19 @@ export class WildlifeDirector {
         this._moveGrounded(a, 5.4, dt, cols);
       }
     } else if (a.friendly) {
-      // Friendly town hound: follows nearby player happily, sniffs ground, trots & barks!
-      if (distP > 3.2 && distP < 10.5 && a.state !== 'bark') {
-        a.state = 'follow';
-        a.historyStates.add('follow');
-        a.yaw = Math.atan2(playerPos.z - a.wz, playerPos.x - a.wx);
-        this._moveGrounded(a, 2.5, dt, cols);
-      } else if (a.stateTimer <= 0) {
-        const r = Math.random();
-        if (r < 0.25 && distP < 14) {
-          a.state = 'bark';
-          a.stateTimer = 1.1;
-          if (a.soundCd <= 0) { audio?.playAttackSfx('dog_bark', 0.35); this.metrics.dogBarks++; a.soundCd = 7; }
-        } else if (r < 0.55) {
-          a.state = 'walk';
-          a.yaw = Math.atan2(a.homeZ - a.wz, a.homeX - a.wx) + (Math.random() - 0.5) * 2.4;
-          a.stateTimer = 2.0 + Math.random() * 2.5;
-        } else if (r < 0.80) {
-          a.state = 'sniff';
-          a.stateTimer = 2.0 + Math.random() * 2.0;
-        } else {
-          a.state = 'idle';
-          a.stateTimer = 1.8 + Math.random() * 2.2;
-        }
-        a.historyStates.add(a.state);
+      // Friendly town dog stays calmly stationed right at its home spot (NO chasing/following/spam-barking!)
+      const distHome = Math.hypot(a.homeX - a.wx, a.homeZ - a.wz);
+      if (distHome > 2.2) {
+        a.state = 'walk';
+        a.yaw = Math.atan2(a.homeZ - a.wz, a.homeX - a.wx);
+        this._moveGrounded(a, 1.4, dt, cols);
       } else {
-        this._moveGrounded(a, a.state === 'walk' ? 2.1 : 0, dt, cols);
+        if (a.stateTimer <= 0) {
+          a.state = Math.random() < 0.45 ? 'sniff' : 'idle';
+          a.stateTimer = 2.6 + Math.random() * 3.2;
+          a.historyStates.add(a.state);
+        }
+        this._moveGrounded(a, 0, dt, cols);
       }
     } else {
       if (a.stateTimer <= 0) {

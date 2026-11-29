@@ -94,14 +94,60 @@ export class BoxBatchBuilder {
     const dz = Math.abs(z1 - z0);
     const nx = peakH / len, ny = hw / len;
     const u = Math.max(1, dz * tileScale), v = Math.max(1, len * tileScale);
-    // Left & right roof slopes + undersides (so roofs NEVER appear half-culled from street view!)
+    // Left & right roof slopes + solid undersides (so roofs & watchtower canopies NEVER look hollow from below!)
     this._quad(b, [x0, y0, z0], [x0, y0, z1], [mx, y0 + peakH, z1], [mx, y0 + peakH, z0], [-nx, ny, 0], 0, 0, u, v, 0);
     this._quad(b, [x1, y0, z1], [x1, y0, z0], [mx, y0 + peakH, z0], [mx, y0 + peakH, z1], [nx, ny, 0], 0, 0, u, v, 0);
+    // Solid underside soffit faces (prevents back-face culling when looking up at watchtower/porch canopy!)
+    const bu = this._bucket('dark_timber');
+    this._quad(bu, [x0, y0, z1], [x0, y0, z0], [mx, y0 + peakH, z0], [mx, y0 + peakH, z1], [ nx, -ny, 0], 0, 0, u, v, 0);
+    this._quad(bu, [x1, y0, z0], [x1, y0, z1], [mx, y0 + peakH, z1], [mx, y0 + peakH, z0], [-nx, -ny, 0], 0, 0, u, v, 0);
     // Solid front & back triangular gable end walls closing the pitched roof cleanly!
     const bg = this._bucket('dark_timber');
     const gu = Math.max(1, hw * 2 * tileScale), gv = Math.max(1, peakH * tileScale);
     this._quad(bg, [x0, y0, z1], [x1, y0, z1], [mx, y0 + peakH, z1], [mx, y0 + peakH, z1], [0, 0, 1], 0, 0, gu, gv, 0);
     this._quad(bg, [x1, y0, z0], [x0, y0, z0], [mx, y0 + peakH, z0], [mx, y0 + peakH, z0], [0, 0, -1], 0, 0, gu, gv, 0);
+  }
+
+  // Structural 3D timber/rail beam connecting ANY two 3D joints (A -> B) cleanly
+  // Used for diagonal X-bracing, ladder rails & rungs, slope-following fence rails, and trestle bents!
+  addBeam(tex, x0, y0, z0, x1, y1, z1, halfW = 0.10, tileScale = 0.45, emit = 0) {
+    const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 0.02) return;
+    const fx = dx / len, fy = dy / len, fz = dz / len;
+    // Pick stable reference up vector not collinear with beam axis
+    let rx = 0, ry = 1, rz = 0;
+    if (Math.abs(fy) > 0.92) { rx = 1; ry = 0; rz = 0; }
+    // side = normalize(cross(f, r))
+    let sx = fy * rz - fz * ry;
+    let sy = fz * rx - fx * rz;
+    let sz = fx * ry - fy * rx;
+    const sl = Math.hypot(sx, sy, sz) || 1;
+    sx /= sl; sy /= sl; sz /= sl;
+    // up = cross(side, f)
+    const ux = sy * fz - sz * fy;
+    const uy = sz * fx - sx * fz;
+    const uz = sx * fy - sy * fx;
+
+    const pt = (ax, ay, az, os, ou) => [
+      ax + sx * os + ux * ou,
+      ay + sy * os + uy * ou,
+      az + sz * os + uz * ou,
+    ];
+    const h = halfW;
+    const a0 = pt(x0, y0, z0, -h, -h), a1 = pt(x0, y0, z0,  h, -h), a2 = pt(x0, y0, z0,  h,  h), a3 = pt(x0, y0, z0, -h,  h);
+    const b0 = pt(x1, y1, z1, -h, -h), b1 = pt(x1, y1, z1,  h, -h), b2 = pt(x1, y1, z1,  h,  h), b3 = pt(x1, y1, z1, -h,  h);
+    const b = this._bucket(tex);
+    const uL = Math.max(0.25, len * tileScale);
+    const uW = Math.max(0.20, h * 2 * tileScale);
+    // 4 longitudinal beam faces (strictly outward winding!)
+    this._quad(b, a1, b1, b2, a2, [ sx,  sy,  sz], 0, 0, uL, uW, emit);
+    this._quad(b, b0, a0, a3, b3, [-sx, -sy, -sz], 0, 0, uL, uW, emit);
+    this._quad(b, a2, b2, b3, a3, [ ux,  uy,  uz], 0, 0, uL, uW, emit);
+    this._quad(b, b1, a1, a0, b0, [-ux, -uy, -uz], 0, 0, uL, uW, emit);
+    // End caps
+    this._quad(b, a0, a1, a2, a3, [-fx, -fy, -fz], 0, 0, uW, uW, emit);
+    this._quad(b, b1, b0, b3, b2, [ fx,  fy,  fz], 0, 0, uW, uW, emit);
   }
 }
 
@@ -210,19 +256,98 @@ export function addRealTimberCabin(builder, colliders, lights, wx, wz, rotY = 0)
 }
 
 export function addRealWatchtower(builder, colliders, lights, wx, wz, rotY = 0) {
-  const gy = sampleWorldHeight(wx, wz);
-  // 4-leg timber Frontier Watchtower with elevated observation deck & roof canopy!
-  for (const [ox, oz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) {
-    builder.addBox('dark_timber', wx + ox - 0.22, gy - 1.2, wz + oz - 0.22, wx + ox + 0.22, gy + 6.8, wz + oz + 0.22, 0.45);
+  // Complete structural Frontier Watchtower:
+  // - 4 slope-grounded stone footing piers (anchored below lowest corner)
+  // - 4 heavy vertical corner timber posts rising flush into roof headers
+  // - Floor rim joists + center cross-joist supporting a solid plank deck
+  // - Structural diagonal X-bracing beams on N, E, W faces
+  // - Solid weathered plank parapet walls with handrail cap & South ladder access opening
+  // - Full grounded timber ladder (rails + rungs every 0.42m) into South deck opening
+  // - Proper pitched shingle roof seated squarely on top header beams!
+  const postOff = 1.65;
+  const corners = [
+    [wx - postOff, wz - postOff],
+    [wx + postOff, wz - postOff],
+    [wx - postOff, wz + postOff],
+    [wx + postOff, wz + postOff],
+  ];
+  let minY = sampleWorldHeight(wx, wz), maxY = minY;
+  for (const [cx, cz] of corners) {
+    const cy = sampleWorldHeight(cx, cz);
+    if (cy < minY) minY = cy;
+    if (cy > maxY) maxY = cy;
   }
-  builder.addBox('planks',       wx - 2.1, gy + 4.0, wz - 2.1, wx + 2.1, gy + 4.35, wz + 2.1, 0.35);
-  builder.addBox('fist_planks',  wx - 2.1, gy + 4.35, wz - 2.1, wx + 2.1, gy + 5.25, wz - 1.9, 0.35);
-  builder.addBox('fist_planks',  wx - 2.1, gy + 4.35, wz + 1.9, wx + 2.1, gy + 5.25, wz + 2.1, 0.35);
-  builder.addBox('fist_planks',  wx - 2.1, gy + 4.35, wz - 2.1, wx - 1.9, gy + 5.25, wz + 2.1, 0.35);
-  builder.addBox('fist_planks',  wx + 1.9, gy + 4.35, wz - 2.1, wx + 2.1, gy + 5.25, wz + 2.1, 0.35);
-  builder.addBox('roof_shingle', wx - 2.4, gy + 6.8, wz - 2.4, wx + 2.4, gy + 7.25, wz + 2.4, 0.35);
-  lights.push({ wx, wy: gy + 5.9, wz, range: 20, color: [1.0, 0.70, 0.28] });
-  colliders.push({ minX: wx - 1.9, maxX: wx + 1.9, minY: gy, maxY: gy + 4.1, minZ: wz - 1.9, maxZ: wz + 1.9 });
+  const baseY = maxY; // Platform height measured cleanly above highest ground corner!
+  const deckY = baseY + 4.10;
+  const roofY = deckY + 2.75;
+
+  // 1. Stone foundation piers & continuous heavy timber corner posts
+  for (const [cx, cz] of corners) {
+    builder.addBox('bank_stone',  cx - 0.36, minY - 1.8, cz - 0.36, cx + 0.36, baseY + 0.38, cz + 0.36, 0.45);
+    builder.addBox('dark_timber', cx - 0.19, baseY + 0.25, cz - 0.19, cx + 0.19, roofY + 0.08, cz + 0.19, 0.45);
+  }
+
+  // 2. Horizontal mid-ties & diagonal structural X-bracing on North, West & East bays
+  const braceB = baseY + 0.48;
+  const braceT = deckY - 0.18;
+  // North bay (z = wz - postOff)
+  builder.addBeam('dark_timber', wx - postOff, braceB, wz - postOff, wx + postOff, braceT, wz - postOff, 0.09);
+  builder.addBeam('dark_timber', wx + postOff, braceB, wz - postOff, wx - postOff, braceT, wz - postOff, 0.09);
+  // West bay (x = wx - postOff)
+  builder.addBeam('dark_timber', wx - postOff, braceB, wz - postOff, wx - postOff, braceT, wz + postOff, 0.09);
+  builder.addBeam('dark_timber', wx - postOff, braceB, wz + postOff, wx - postOff, braceT, wz - postOff, 0.09);
+  // East bay (x = wx + postOff)
+  builder.addBeam('dark_timber', wx + postOff, braceB, wz - postOff, wx + postOff, braceT, wz + postOff, 0.09);
+  builder.addBeam('dark_timber', wx + postOff, braceB, wz + postOff, wx + postOff, braceT, wz - postOff, 0.09);
+
+  // 3. Floor rim girders & center cross-joist directly supporting platform deck
+  builder.addBox('dark_timber', wx - 2.10, deckY - 0.28, wz - 1.80, wx + 2.10, deckY, wz - 1.50, 0.40);
+  builder.addBox('dark_timber', wx - 2.10, deckY - 0.28, wz + 1.50, wx + 2.10, deckY, wz + 1.80, 0.40);
+  builder.addBox('dark_timber', wx - 1.80, deckY - 0.28, wz - 1.80, wx - 1.50, deckY, wz + 1.80, 0.40);
+  builder.addBox('dark_timber', wx + 1.50, deckY - 0.28, wz - 1.80, wx + 1.80, deckY, wz + 1.80, 0.40);
+  builder.addBox('dark_timber', wx - 1.70, deckY - 0.24, wz - 0.14, wx + 1.70, deckY, wz + 0.14, 0.45);
+
+  // 4. Solid timber plank observation deck
+  builder.addBox('planks', wx - 2.18, deckY, wz - 2.18, wx + 2.18, deckY + 0.26, wz + 2.18, 0.36);
+
+  // 5. Solid plank parapet walls (0% black holes!) + handrail cap, with clean South ladder opening (x in [-0.55, +0.55])
+  const paraB = deckY + 0.26, paraT = deckY + 1.24;
+  builder.addBox('fist_planks', wx - 2.14, paraB, wz - 2.14, wx + 2.14, paraT, wz - 1.94, 0.35); // North
+  builder.addBox('fist_planks', wx - 2.14, paraB, wz - 2.14, wx - 1.94, paraT, wz + 2.14, 0.35); // West
+  builder.addBox('fist_planks', wx + 1.94, paraB, wz - 2.14, wx + 2.14, paraT, wz + 2.14, 0.35); // East
+  // South parapet split around grounded ladder opening
+  builder.addBox('fist_planks', wx - 2.14, paraB, wz + 1.94, wx - 0.56, paraT, wz + 2.14, 0.35);
+  builder.addBox('fist_planks', wx + 0.56, paraB, wz + 1.94, wx + 2.14, paraT, wz + 2.14, 0.35);
+  // Handrail timber caps
+  builder.addBox('dark_timber', wx - 2.20, paraT, wz - 2.20, wx + 2.20, paraT + 0.12, wz - 1.88, 0.45);
+  builder.addBox('dark_timber', wx - 2.20, paraT, wz - 2.20, wx - 1.88, paraT + 0.12, wz + 2.20, 0.45);
+  builder.addBox('dark_timber', wx + 1.88, paraT, wz - 2.20, wx + 2.20, paraT + 0.12, wz + 2.20, 0.45);
+  builder.addBox('dark_timber', wx - 2.20, paraT, wz + 1.88, wx - 0.52, paraT + 0.12, wz + 2.20, 0.45);
+  builder.addBox('dark_timber', wx + 0.52, paraT, wz + 1.88, wx + 2.20, paraT + 0.12, wz + 2.20, 0.45);
+
+  // 6. Grounded Wooden Ladder climbing South face right onto the observation deck!
+  const ladFootY = sampleWorldHeight(wx, wz + 2.65);
+  const ladBotZ = wz + 2.75, ladTopZ = wz + 2.12;
+  const ladTopY = deckY + 0.40;
+  builder.addBeam('dark_timber', wx - 0.36, ladFootY - 0.25, ladBotZ, wx - 0.36, ladTopY, ladTopZ, 0.065);
+  builder.addBeam('dark_timber', wx + 0.36, ladFootY - 0.25, ladBotZ, wx + 0.36, ladTopY, ladTopZ, 0.065);
+  const rungCount = Math.max(7, Math.floor((ladTopY - ladFootY) / 0.42));
+  for (let r = 1; r <= rungCount; r++) {
+    const t = r / (rungCount + 0.4);
+    const ry = ladFootY + (ladTopY - ladFootY) * t;
+    const rz = ladBotZ + (ladTopZ - ladBotZ) * t;
+    builder.addBeam('fist_planks', wx - 0.34, ry, rz, wx + 0.34, ry, rz, 0.042);
+  }
+
+  // 7. Roof header beams connecting all 4 corner posts cleanly + pitched shingle canopy roof!
+  builder.addBox('dark_timber', wx - 1.85, roofY - 0.24, wz - 1.85, wx + 1.85, roofY + 0.04, wz - 1.48, 0.40);
+  builder.addBox('dark_timber', wx - 1.85, roofY - 0.24, wz + 1.48, wx + 1.85, roofY + 0.04, wz + 1.85, 0.40);
+  builder.addBox('dark_timber', wx - 1.85, roofY - 0.24, wz - 1.85, wx - 1.48, roofY + 0.04, wz + 1.85, 0.40);
+  builder.addBox('dark_timber', wx + 1.48, roofY - 0.24, wz - 1.85, wx + 1.85, roofY + 0.04, wz + 1.85, 0.40);
+  builder.addPitchedRoof('roof_shingle', wx - 2.55, roofY, wz - 2.55, wx + 2.55, wz + 2.55, 1.55, 0.38);
+
+  lights.push({ wx, wy: deckY + 2.15, wz, range: 20, color: [1.0, 0.70, 0.28] });
+  colliders.push({ minX: wx - 1.9, maxX: wx + 1.9, minY: minY - 0.5, maxY: deckY, minZ: wz - 1.9, maxZ: wz + 1.9 });
 }
 
 // ============================================================================
@@ -230,16 +355,32 @@ export function addRealWatchtower(builder, colliders, lights, wx, wz, rotY = 0) 
 // ============================================================================
 
 function addWesternBuilding(builder, colliders, lights, cx, cz, w, d, h, opts = {}) {
-  const gy = sampleWorldHeight(cx, cz);
   const hw = w * 0.5, hd = d * 0.5;
   const x0 = cx - hw, x1 = cx + hw, z0 = cz - hd, z1 = cz + hd;
   const wallTex = opts.wallTex || 'wood_wall';
   const roofTex = opts.roofTex || 'roof_shingle';
   const faceZ = opts.faceZ !== undefined ? opts.faceZ : 1;
 
-  // Deep grounded foundation skirt (prevents floating corners on gentle slopes!)
-  builder.addBox('bank_stone', x0 - 0.15, gy - 2.8, z0 - 0.15, x1 + 0.15, gy + 0.22, z1 + 0.15, 0.3);
-  builder.addBox(wallTex, x0, gy + 0.20, z0, x1, gy + h, z1, 0.24);
+  // Slope-aware 6-point ground sampling (4 corners + 2 porch corners) -> ZERO floating foundations!
+  const pz0 = faceZ > 0 ? z1 : z0 - 2.5;
+  const pz1 = faceZ > 0 ? z1 + 2.5 : z0;
+  const gy = sampleWorldHeight(cx, cz);
+  const minCornerY = Math.min(
+    gy,
+    sampleWorldHeight(x0, z0), sampleWorldHeight(x1, z0),
+    sampleWorldHeight(x0, z1), sampleWorldHeight(x1, z1),
+    sampleWorldHeight(x0, faceZ > 0 ? pz1 : pz0),
+    sampleWorldHeight(x1, faceZ > 0 ? pz1 : pz0),
+  );
+
+  // Deep grounded stone foundation skirt anchored well below lowest terrain corner
+  builder.addBox('bank_stone', x0 - 0.16, minCornerY - 2.4, z0 - 0.16, x1 + 0.16, gy + 0.24, z1 + 0.16, 0.30);
+  builder.addBox(wallTex, x0, gy + 0.22, z0, x1, gy + h, z1, 0.24);
+
+  // Corner timber trim pilasters for crisp authentic Western architectural framing
+  for (const [tx, tz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
+    builder.addBox('dark_timber', tx - 0.12, gy + 0.22, tz - 0.12, tx + 0.12, gy + h + 0.04, tz + 0.12, 0.45);
+  }
 
   const falseFrontH = opts.falseFrontH ?? 1.5;
   if (falseFrontH > 0) {
@@ -255,15 +396,22 @@ function addWesternBuilding(builder, colliders, lights, cx, cz, w, d, h, opts = 
     builder.addBox(roofTex, x0 - 0.25, gy + h, z0 - 0.25, x1 + 0.25, gy + h + 0.32, z1 + 0.25, 0.3);
   }
 
-  // Boardwalk Porch & Posts
-  const pz0 = faceZ > 0 ? z1 : z0 - 2.5;
-  const pz1 = faceZ > 0 ? z1 + 2.5 : z0;
-  builder.addBox('planks', x0 - 0.4, gy - 1.2, pz0, x1 + 0.4, gy + 0.24, pz1, 0.4);
-  const postZ = faceZ > 0 ? z1 + 2.25 : z0 - 2.25;
-  for (const px of [x0 + 0.4, cx - hw * 0.35, cx + hw * 0.35, x1 - 0.4]) {
-    builder.addBox('dark_timber', px - 0.12, gy + 0.24, postZ - 0.12, px + 0.12, gy + 3.4, postZ + 0.12, 0.5);
+  // Grounded Boardwalk Porch + Continuous Timber Header Beam + Tightly Joined Posts (ZERO gap!)
+  builder.addBox('bank_stone', x0 - 0.42, minCornerY - 2.0, pz0, x1 + 0.42, gy + 0.02, pz1, 0.38);
+  builder.addBox('planks', x0 - 0.44, gy, pz0, x1 + 0.44, gy + 0.26, pz1, 0.40);
+  const postZ = faceZ > 0 ? z1 + 2.24 : z0 - 2.24;
+  // Horizontal porch header beam spanning cleanly across all 4 posts right beneath the porch roof!
+  builder.addBox('dark_timber', x0 - 0.28, gy + 3.18, postZ - 0.15, x1 + 0.28, gy + 3.42, postZ + 0.15, 0.42);
+  for (const px of [x0 + 0.40, cx - hw * 0.34, cx + hw * 0.34, x1 - 0.40]) {
+    builder.addBox('dark_timber', px - 0.12, gy + 0.24, postZ - 0.12, px + 0.12, gy + 3.22, postZ + 0.12, 0.50);
+    // Short diagonal knee braces at top of outer porch posts
+    if (px === x0 + 0.40 || px === x1 - 0.40) {
+      const inward = px < cx ? 0.55 : -0.55;
+      builder.addBeam('dark_timber', px, gy + 2.68, postZ, px + inward, gy + 3.22, postZ, 0.065);
+    }
   }
-  builder.addBox('roof_shingle', x0 - 0.3, gy + 3.35, pz0, x1 + 0.3, gy + 3.55, pz1, 0.35);
+  // Porch roof seated directly flush onto the header beam & main wall!
+  builder.addBox('roof_shingle', x0 - 0.34, gy + 3.38, pz0, x1 + 0.34, gy + 3.62, pz1, 0.35);
 
   const frontZ = faceZ > 0 ? z1 + 0.05 : z0 - 0.05;
   builder.addSignQuad('fist_door', cx - 0.95, gy + 0.24, frontZ, cx + 0.95, gy + 2.85, faceZ, 0.04);
@@ -285,18 +433,33 @@ function addWesternBuilding(builder, colliders, lights, cx, cz, w, d, h, opts = 
     const lz = faceZ > 0 ? z1 + 1.6 : z0 - 1.6;
     lights.push({ wx: cx, wy: gy + 2.9, wz: lz, range: 17, color: [1.0, 0.70, 0.32] });
   }
-  colliders.push({ minX: x0 - 0.2, maxX: x1 + 0.2, minY: gy - 1, maxY: gy + h + 1.5, minZ: z0 - 0.2, maxZ: z1 + 0.2 });
+  colliders.push({ minX: x0 - 0.2, maxX: x1 + 0.2, minY: minCornerY - 1, maxY: gy + h + 1.5, minZ: z0 - 0.2, maxZ: z1 + 0.2 });
 }
 
 function addWaterTower(builder, colliders, cx, cz) {
   const gy = sampleWorldHeight(cx, cz);
-  for (const [ox, oz] of [[-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7], [1.7, 1.7]]) {
-    builder.addBox('dark_timber', cx + ox - 0.22, gy - 2.0, cz + oz - 0.22, cx + ox + 0.22, gy + 6.5, cz + oz + 0.22, 0.4);
+  const legs = [[-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7], [1.7, 1.7]];
+  let minY = gy;
+  for (const [ox, oz] of legs) minY = Math.min(minY, sampleWorldHeight(cx + ox, cz + oz));
+  for (const [ox, oz] of legs) {
+    builder.addBox('bank_stone',  cx + ox - 0.35, minY - 1.6, cz + oz - 0.35, cx + ox + 0.35, gy + 0.42, cz + oz + 0.35, 0.45);
+    builder.addBox('dark_timber', cx + ox - 0.21, gy + 0.25, cz + oz - 0.21, cx + ox + 0.21, gy + 6.42, cz + oz + 0.21, 0.42);
   }
-  builder.addBox('planks', cx - 2.4, gy + 6.2, cz - 2.4, cx + 2.4, gy + 6.55, cz + 2.4, 0.35);
-  builder.addBox('wood_wall', cx - 2.0, gy + 6.55, cz - 2.0, cx + 2.0, gy + 10.2, cz + 2.0, 0.3);
-  builder.addPitchedRoof('roof_shingle', cx - 2.3, gy + 10.2, cz - 2.3, cx + 2.3, cz + 2.3, 1.6);
-  colliders.push({ minX: cx - 2.0, maxX: cx + 2.0, minY: gy, maxY: gy + 10.5, minZ: cz - 2.0, maxZ: cz + 2.0 });
+  // Structural diagonal X-bracing across all 4 water tower faces!
+  const pairs = [
+    [-1.7, -1.7,  1.7, -1.7], [ 1.7, -1.7,  1.7,  1.7],
+    [ 1.7,  1.7, -1.7,  1.7], [-1.7,  1.7, -1.7, -1.7],
+  ];
+  for (const [ax, az, bx, bz] of pairs) {
+    builder.addBeam('dark_timber', cx + ax, gy + 0.55, cz + az, cx + bx, gy + 3.45, cz + bz, 0.085);
+    builder.addBeam('dark_timber', cx + bx, gy + 0.55, cz + bz, cx + ax, gy + 3.45, cz + az, 0.085);
+    builder.addBeam('dark_timber', cx + ax, gy + 3.55, cz + az, cx + bx, gy + 6.20, cz + bz, 0.085);
+    builder.addBeam('dark_timber', cx + bx, gy + 3.55, cz + bz, cx + ax, gy + 6.20, cz + az, 0.085);
+  }
+  builder.addBox('planks', cx - 2.4, gy + 6.25, cz - 2.4, cx + 2.4, gy + 6.58, cz + 2.4, 0.35);
+  builder.addBox('wood_wall', cx - 2.0, gy + 6.58, cz - 2.0, cx + 2.0, gy + 10.2, cz + 2.0, 0.3);
+  builder.addPitchedRoof('roof_shingle', cx - 2.35, gy + 10.2, cz - 2.35, cx + 2.35, cz + 2.35, 1.6);
+  colliders.push({ minX: cx - 2.0, maxX: cx + 2.0, minY: minY, maxY: gy + 10.5, minZ: cz - 2.0, maxZ: cz + 2.0 });
 }
 
 function addCorralFence(builder, colliders, cx, cz, w, d) {
@@ -309,25 +472,28 @@ function addCorralFence(builder, colliders, cx, cz, w, d) {
     [cx + hw, cz - hd, cx + hw, cz + hd],
   ];
   for (const [ax, az, bx, bz] of pts) {
-    const gy = sampleWorldHeight((ax + bx) * 0.5, (az + bz) * 0.5);
-    const x0 = Math.min(ax, bx) - 0.08, x1 = Math.max(ax, bx) + 0.08;
-    const z0 = Math.min(az, bz) - 0.08, z1 = Math.max(az, bz) + 0.08;
-    // Two horizontal split-rail bars
-    builder.addBox('dark_timber', x0, gy + 0.65, z0, x1, gy + 0.82, z1, 0.5);
-    builder.addBox('dark_timber', x0, gy + 1.22, z0, x1, gy + 1.39, z1, 0.5);
-    // Grounded vertical fence posts anchoring every rail cleanly into the earth!
     const segLen = Math.hypot(bx - ax, bz - az);
     const postCount = Math.max(2, Math.ceil(segLen / 2.4) + 1);
+    let prevX = 0, prevZ = 0, prevY = 0;
+    let minPy = 1e9;
     for (let i = 0; i < postCount; i++) {
       const t = i / (postCount - 1);
       const px = ax + (bx - ax) * t;
       const pz = az + (bz - az) * t;
       const py = sampleWorldHeight(px, pz);
-      builder.addBox('dark_timber', px - 0.13, py - 0.55, pz - 0.13, px + 0.13, py + 1.54, pz + 0.13, 0.55);
+      if (py < minPy) minPy = py;
+      builder.addBox('dark_timber', px - 0.13, py - 0.65, pz - 0.13, px + 0.13, py + 1.54, pz + 0.13, 0.55);
+      // Slope-conforming split-rail beams joining exact adjacent posts cleanly (ZERO floating rails!)
+      if (i > 0) {
+        builder.addBeam('dark_timber', prevX, prevY + 0.72, prevZ, px, py + 0.72, pz, 0.075);
+        builder.addBeam('dark_timber', prevX, prevY + 1.28, prevZ, px, py + 1.28, pz, 0.075);
+      }
+      prevX = px; prevZ = pz; prevY = py;
     }
-    // Solid collider so neither animals nor enemies walk through corral fences!
+    const x0 = Math.min(ax, bx) - 0.15, x1 = Math.max(ax, bx) + 0.15;
+    const z0 = Math.min(az, bz) - 0.15, z1 = Math.max(az, bz) + 0.15;
     if (colliders) {
-      colliders.push({ minX: x0 - 0.15, maxX: x1 + 0.15, minY: gy - 0.5, maxY: gy + 1.8, minZ: z0 - 0.15, maxZ: z1 + 0.15 });
+      colliders.push({ minX: x0, maxX: x1, minY: minPy - 0.5, maxY: minPy + 2.4, minZ: z0, maxZ: z1 });
     }
   }
 }
@@ -523,10 +689,15 @@ function buildLocationPrefab(p, builder, colliders, sprites, interactables, ligh
     spawnPoints.push({ id: `foe_${tid}_1`, wx: p.x - 5.2, wy: gy, wz: p.z + 7.5, tier: p.tier, biome: p.biome });
 
   } else if (p.prefabId === 'canyon_fort') {
-    // Legendary Canyon Fort Bastion with enterable Fort Prison Basement!
-    builder.addBox('bank_stone', p.x - 11, gy - 2, p.z - 10, p.x + 11, gy + 4.0, p.z - 8.8, 0.25);
-    builder.addBox('bank_stone', p.x - 11, gy - 2, p.z - 10, p.x - 9.8, gy + 4.0, p.z + 9, 0.25);
-    builder.addBox('bank_stone', p.x + 9.8, gy - 2, p.z - 10, p.x + 11, gy + 4.0, p.z + 9, 0.25);
+    // Legendary Canyon Fort Bastion with grounded ramparts, gatehouse & enterable Fort Prison Basement!
+    let cMinY = gy;
+    for (const [fx, fz] of [[-11,-10],[11,-10],[-11,9],[11,9]]) cMinY = Math.min(cMinY, sampleWorldHeight(p.x + fx, p.z + fz));
+    builder.addBox('bank_stone', p.x - 11.2, cMinY - 2.2, p.z - 10.2, p.x + 11.2, gy + 4.1, p.z - 8.8, 0.25);
+    builder.addBox('bank_stone', p.x - 11.2, cMinY - 2.2, p.z - 10.2, p.x - 9.8,  gy + 4.1, p.z + 9.2, 0.25);
+    builder.addBox('bank_stone', p.x + 9.8,  cMinY - 2.2, p.z - 10.2, p.x + 11.2, gy + 4.1, p.z + 9.2, 0.25);
+    builder.addBox('bank_stone', p.x - 11.2, cMinY - 2.2, p.z + 7.8,  p.x - 3.2,  gy + 4.1, p.z + 9.2, 0.25);
+    builder.addBox('bank_stone', p.x + 3.2,  cMinY - 2.2, p.z + 7.8,  p.x + 11.2, gy + 4.1, p.z + 9.2, 0.25);
+    builder.addBox('dark_timber', p.x - 3.6, gy + 4.0, p.z + 7.7, p.x + 3.6, gy + 4.85, p.z + 9.3, 0.35);
     addRealWatchtower(builder, colliders, lights, p.x - 8.2, p.z - 7.5, 0);
     addRealChest(builder, colliders, p.x + 4.0, p.z + 1.5, 0);
     const cid = `chest_${tid}`;
@@ -573,42 +744,98 @@ export function buildChunkContent(cx, cz, delta) {
   const smokePlumes = []; // Witcher 3 distant visual discovery smoke cues!
 
   // --------------------------------------------------------------------------
-  // 1. CONTINUOUS SLOPE-CONFORMING RAILROAD TRACKS & REAL 3D CROSSROADS SIGNPOSTS
-  //    (Each track segment follows exact terrain slope + deep timber embankment so ZERO tracks float!)
+  // 1. SMOOTH CATMULL-ROM SPLINE RAILROAD / TIMBER TRACKS WITH EMBANKMENT SKIRTS
+  //    & STRUCTURAL TRESTLE BENTS (Zero sharp kinks, zero floating hillside edges!)
   // --------------------------------------------------------------------------
+  const railStations = [];
   for (let i = 0; i < RAILROAD_PATH.length - 1; i++) {
-    const [ax, az] = RAILROAD_PATH[i], [bx, bz] = RAILROAD_PATH[i + 1];
-    const dist = Math.hypot(bx - ax, bz - az);
-    const steps = Math.max(1, Math.ceil(dist / 3.4));
-    const dirX = (bx - ax) / Math.max(0.01, dist);
-    const dirZ = (bz - az) / Math.max(0.01, dist);
-    const perpX = -dirZ * 1.35;
-    const perpZ = dirX * 1.35;
-    const bTrack = builder._bucket('fist_track');
-    for (let s = 0; s < steps; s++) {
-      const t0 = s / steps, t1 = (s + 1) / steps;
-      const xA = ax + (bx - ax) * t0, zA = az + (bz - az) * t0;
-      const xB = ax + (bx - ax) * t1, zB = az + (bz - az) * t1;
-      const mx = (xA + xB) * 0.5, mz = (zA + zB) * 0.5;
-      if (mx < x0 || mx >= x1 || mz < z0 || mz >= z1) continue;
-      const wyA = sampleWorldHeight(xA, zA);
-      const wyB = sampleWorldHeight(xB, zB);
-      const wyM = sampleWorldHeight(mx, mz);
-      const isTrestle = wyM < WATER_LEVEL + 1.1;
-      const yA = (isTrestle ? WATER_LEVEL + 2.1 : wyA + 0.08);
-      const yB = (isTrestle ? WATER_LEVEL + 2.1 : wyB + 0.08);
-      // Terrain-hugging sloped steel rail & sleeper quad (NEVER pokes horizontally off hillsides!)
-      builder._quad(
-        bTrack,
-        [xA - perpX, yA, zA - perpZ],
-        [xA + perpX, yA, zA + perpZ],
-        [xB + perpX, yB, zB + perpZ],
-        [xB - perpX, yB, zB - perpZ],
-        [0, 1, 0], 0, 0, 1.0, 1.4, 0,
-      );
-      if (isTrestle) {
-        builder.addBox('dark_timber', mx - 1.45, wyM - 2.0, mz - 0.35, mx - 1.05, WATER_LEVEL + 2.08, mz + 0.35, 0.4);
-        builder.addBox('dark_timber', mx + 1.05, wyM - 2.0, mz - 0.35, mx + 1.45, WATER_LEVEL + 2.08, mz + 0.35, 0.4);
+    const p0 = RAILROAD_PATH[Math.max(0, i - 1)];
+    const p1 = RAILROAD_PATH[i];
+    const p2 = RAILROAD_PATH[i + 1];
+    const p3 = RAILROAD_PATH[Math.min(RAILROAD_PATH.length - 1, i + 2)];
+    const segDist = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+    const sub = Math.max(4, Math.ceil(segDist / 2.6));
+    for (let s = 0; s < sub; s++) {
+      if (i > 0 && s === 0) continue;
+      const t = s / sub, t2 = t * t, t3 = t2 * t;
+      const sx = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+      const sz = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+      railStations.push([sx, sz]);
+    }
+  }
+  railStations.push(RAILROAD_PATH[RAILROAD_PATH.length - 1]);
+
+  // Precompute cross-slope-leveled deck height & perpendicular vectors per station
+  const halfTrackW = 1.42;
+  const skirtOutW  = 2.15;
+  const stMeta = railStations.map((pt, idx) => {
+    const prev = railStations[Math.max(0, idx - 1)];
+    const next = railStations[Math.min(railStations.length - 1, idx + 1)];
+    const dx = next[0] - prev[0], dz = next[1] - prev[1];
+    const dl = Math.hypot(dx, dz) || 1;
+    const px = -dz / dl, pz = dx / dl;
+    const yC = sampleWorldHeight(pt[0], pt[1]);
+    const yL = sampleWorldHeight(pt[0] - px * halfTrackW, pt[1] - pz * halfTrackW);
+    const yR = sampleWorldHeight(pt[0] + px * halfTrackW, pt[1] + pz * halfTrackW);
+    const overWater = yC < WATER_LEVEL + 1.05;
+    const deckY = overWater ? (WATER_LEVEL + 2.25) : (Math.max(yC, yL, yR) + 0.16);
+    return { x: pt[0], z: pt[1], px, pz, yC, yL, yR, deckY, overWater };
+  });
+
+  // Gentle longitudinal grade smoothing pass so deck transitions smoothly over crests/dips
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 1; i < stMeta.length - 1; i++) {
+      if (stMeta[i].overWater) continue;
+      const avg = (stMeta[i - 1].deckY + stMeta[i].deckY * 2 + stMeta[i + 1].deckY) * 0.25;
+      stMeta[i].deckY = Math.max(stMeta[i].deckY, avg);
+    }
+  }
+
+  const bTrack = builder._bucket('fist_track');
+  const bEmbank = builder._bucket('dark_timber');
+  const bStone  = builder._bucket('bank_stone');
+  for (let i = 0; i < stMeta.length - 1; i++) {
+    const A = stMeta[i], B = stMeta[i + 1];
+    const mx = (A.x + B.x) * 0.5, mz = (A.z + B.z) * 0.5;
+    if (mx < x0 || mx >= x1 || mz < z0 || mz >= z1) continue;
+
+    const segLen = Math.hypot(B.x - A.x, B.z - A.z);
+    const aL = [A.x - A.px * halfTrackW, A.deckY, A.z - A.pz * halfTrackW];
+    const aR = [A.x + A.px * halfTrackW, A.deckY, A.z + A.pz * halfTrackW];
+    const bR = [B.x + B.px * halfTrackW, B.deckY, B.z + B.pz * halfTrackW];
+    const bL = [B.x - B.px * halfTrackW, B.deckY, B.z - B.pz * halfTrackW];
+    // Continuous flat cross-leveled timber sleeper & iron rail top deck!
+    builder._quad(bTrack, aL, aR, bR, bL, [0, 1, 0], 0, 0, 1.0, Math.max(0.5, segLen * 0.48), 0);
+
+    // Solid beveled hillside embankment skirts descending cleanly into terrain on BOTH flanks!
+    const aLBot = [A.x - A.px * skirtOutW, Math.min(A.yL, A.deckY) - 1.45, A.z - A.pz * skirtOutW];
+    const bLBot = [B.x - B.px * skirtOutW, Math.min(B.yL, B.deckY) - 1.45, B.z - B.pz * skirtOutW];
+    const aRBot = [A.x + A.px * skirtOutW, Math.min(A.yR, A.deckY) - 1.45, A.z + A.pz * skirtOutW];
+    const bRBot = [B.x + B.px * skirtOutW, Math.min(B.yR, B.deckY) - 1.45, B.z + B.pz * skirtOutW];
+    const sideBucket = (A.overWater || B.overWater) ? bEmbank : bStone;
+    const vSpan = Math.max(0.4, segLen * 0.35);
+    // Timber deck edge fascia (0.28m thick sleeper beam) + stone/earth embankment below!
+    builder._quad(bEmbank, aL, bL, [bL[0], bL[1] - 0.30, bL[2]], [aL[0], aL[1] - 0.30, aL[2]], [-A.px, 0.25, -A.pz], 0, 0, vSpan, 0.35, 0);
+    builder._quad(bEmbank, bR, aR, [aR[0], aR[1] - 0.30, aR[2]], [bR[0], bR[1] - 0.30, bR[2]], [ A.px, 0.25,  A.pz], 0, 0, vSpan, 0.35, 0);
+    if (!A.overWater && !B.overWater) {
+      builder._quad(sideBucket, [aL[0], aL[1] - 0.26, aL[2]], [bL[0], bL[1] - 0.26, bL[2]], bLBot, aLBot, [-A.px * 0.85, 0.52, -A.pz * 0.85], 0, 0, vSpan, 0.9, 0);
+      builder._quad(sideBucket, [bR[0], bR[1] - 0.26, bR[2]], [aR[0], aR[1] - 0.26, aR[2]], aRBot, bRBot, [ A.px * 0.85, 0.52,  A.pz * 0.85], 0, 0, vSpan, 0.9, 0);
+    }
+
+    // Structural cross-braced Timber Trestle Bent whenever elevated over ravines, slopes or water!
+    const clearance = Math.max(A.deckY - A.yC, A.deckY - A.yL, A.deckY - A.yR);
+    if ((A.overWater || clearance > 0.85) && (i % 2 === 0)) {
+      const lx = A.x - A.px * 1.25, lz = A.z - A.pz * 1.25;
+      const rx = A.x + A.px * 1.25, rz = A.z + A.pz * 1.25;
+      const footY = Math.min(A.yL, A.yR, A.yC) - 1.4;
+      const capY  = A.deckY - 0.22;
+      builder.addBeam('dark_timber', lx, footY, lz, lx, capY, lz, 0.14);
+      builder.addBeam('dark_timber', rx, footY, rz, rx, capY, rz, 0.14);
+      builder.addBeam('dark_timber', lx - A.px * 0.25, capY, lz - A.pz * 0.25, rx + A.px * 0.25, capY, rz + A.pz * 0.25, 0.14);
+      if (capY - (footY + 1.4) > 1.0) {
+        const bBot = Math.max(footY + 1.1, A.yC - 0.2);
+        builder.addBeam('dark_timber', lx, bBot, lz, rx, capY - 0.15, rz, 0.085);
+        builder.addBeam('dark_timber', rx, bBot, rz, lx, capY - 0.15, lz, 0.085);
       }
     }
   }
@@ -754,14 +981,43 @@ export function buildChunkContent(cx, cz, delta) {
       const isCorbucci = loc.id === 'corbucci_fort';
       const isCinder = loc.id === 'fort_cinder';
       const wall = isCorbucci || isCinder ? 'bank_stone' : 'fist_planks';
-      builder.addBox(wall, loc.x - 14, gy - 2, loc.z - 12, loc.x + 14, gy + 4.2, loc.z - 10.6, 0.25);
-      builder.addBox(wall, loc.x - 14, gy - 2, loc.z - 12, loc.x - 12.6, gy + 4.2, loc.z + 12, 0.25);
-      builder.addBox(wall, loc.x + 12.6, gy - 2, loc.z - 12, loc.x + 14, gy + 4.2, loc.z + 12, 0.25);
+      // Slope-aware perimeter wall base anchoring (zero floating wall corners on hillside forts!)
+      let fortMinY = gy;
+      for (const [fx, fz] of [[-14,-12],[14,-12],[-14,12],[14,12]]) {
+        fortMinY = Math.min(fortMinY, sampleWorldHeight(loc.x + fx, loc.z + fz));
+      }
+      const wallTop = gy + 4.35;
+      // Continuous North, West, East rampart walls + framed South front gatehouse curtain walls!
+      builder.addBox(wall, loc.x - 14.2, fortMinY - 2.4, loc.z - 12.2, loc.x + 14.2, wallTop, loc.z - 10.6, 0.24);
+      builder.addBox(wall, loc.x - 14.2, fortMinY - 2.4, loc.z - 12.2, loc.x - 12.6, wallTop, loc.z + 12.2, 0.24);
+      builder.addBox(wall, loc.x + 12.6, fortMinY - 2.4, loc.z - 12.2, loc.x + 14.2, wallTop, loc.z + 12.2, 0.24);
+      // South curtain wings framing a proper 6.4m wide frontier gatehouse entrance!
+      builder.addBox(wall, loc.x - 14.2, fortMinY - 2.4, loc.z + 10.6, loc.x - 3.4, wallTop, loc.z + 12.2, 0.24);
+      builder.addBox(wall, loc.x + 3.4,  fortMinY - 2.4, loc.z + 10.6, loc.x + 14.2, wallTop, loc.z + 12.2, 0.24);
+      // Heavy timber gatehouse towers + overhead lintel beam + top crenellations!
+      builder.addBox('dark_timber', loc.x - 3.6, fortMinY - 1.2, loc.z + 10.4, loc.x - 2.9, wallTop + 1.5, loc.z + 12.4, 0.40);
+      builder.addBox('dark_timber', loc.x + 2.9, fortMinY - 1.2, loc.z + 10.4, loc.x + 3.6, wallTop + 1.5, loc.z + 12.4, 0.40);
+      builder.addBox('dark_timber', loc.x - 4.0, wallTop + 0.75, loc.z + 10.5, loc.x + 4.0, wallTop + 1.48, loc.z + 12.3, 0.35);
+      // Interior timber firing step / catwalk along North wall & corner stone bastions
+      builder.addBox('planks', loc.x - 12.6, gy + 2.85, loc.z - 10.6, loc.x + 12.6, gy + 3.12, loc.z - 9.1, 0.35);
+      for (const [bx, bz] of [[-14.0, -12.0], [12.0, -12.0], [-14.0, 10.2], [12.0, 10.2]]) {
+        builder.addBox(wall, loc.x + bx, fortMinY - 2.4, loc.z + bz, loc.x + bx + 2.2, wallTop + 0.85, loc.z + bz + 2.2, 0.28);
+      }
+      // Solid fort rampart colliders (leaving the South gatehouse wide open!)
+      colliders.push({ minX: loc.x - 14.2, maxX: loc.x + 14.2, minY: fortMinY - 1, maxY: wallTop + 1, minZ: loc.z - 12.2, maxZ: loc.z - 10.5 });
+      colliders.push({ minX: loc.x - 14.2, maxX: loc.x - 12.5, minY: fortMinY - 1, maxY: wallTop + 1, minZ: loc.z - 12.2, maxZ: loc.z + 12.2 });
+      colliders.push({ minX: loc.x + 12.5, maxX: loc.x + 14.2, minY: fortMinY - 1, maxY: wallTop + 1, minZ: loc.z - 12.2, maxZ: loc.z + 12.2 });
+      colliders.push({ minX: loc.x - 14.2, maxX: loc.x - 3.2,  minY: fortMinY - 1, maxY: wallTop + 1, minZ: loc.z + 10.5, maxZ: loc.z + 12.2 });
+      colliders.push({ minX: loc.x + 3.2,  maxX: loc.x + 14.2, minY: fortMinY - 1, maxY: wallTop + 1, minZ: loc.z + 10.5, maxZ: loc.z + 12.2 });
+
       addWesternBuilding(builder, colliders, lights, loc.x, loc.z - 5, 11, 8.5, 4.8, {
         wallTex: isCorbucci ? 'dbp_jail' : 'fist_adobe', signTex: 'fist_wanted', lit: true, faceZ: 1,
       });
+      // Grounded courtyard barrels & supply crates + corner watchtower!
+      sprites.push({ id: `${loc.id}_barrel1`, tex: 'oak_barrel', wx: loc.x - 6.8, wy: sampleWorldHeight(loc.x - 6.8, loc.z + 1.0), wz: loc.z + 1.0, w: 1.02, h: 1.20 });
+      sprites.push({ id: `${loc.id}_barrel2`, tex: 'oak_barrel', wx: loc.x - 5.6, wy: sampleWorldHeight(loc.x - 5.6, loc.z + 0.5), wz: loc.z + 0.5, w: 1.02, h: 1.20 });
       if (isCorbucci || isCinder) {
-        addRealWatchtower(builder, colliders, lights, loc.x - 10.2, loc.z - 8.5, 0);
+        addRealWatchtower(builder, colliders, lights, loc.x - 9.8, loc.z - 8.0, 0);
       }
 
       // Corbucci Stronghold enterable Fort Prison Basement (6th Dungeon Archetype!)
@@ -827,8 +1083,7 @@ export function buildChunkContent(cx, cz, delta) {
           if (delta?.harvested?.[o.id]) continue;
           const oy = sampleWorldHeight(o.ox, o.oz);
           sprites.push({ id: o.id, tex: o.kind, wx: o.ox, wy: oy, wz: o.oz, w: 2.1, h: 2.45 });
-          harvestNodes.push({ id: o.id, kind: o.kind, hp: 100, maxHp: 100, wx: o.ox, wy: oy, wz: o.oz, w: 2.1, h: 2.45, cx, cz });
-          interactables.push({ id: o.id, kind: o.kind, label: `Mine ${o.kind === 'ore_silver' ? 'Silver' : 'Iron'} Outcrop ([9] Pickaxe or [E])`, wx: o.ox, wy: oy + 1.0, wz: o.oz, radius: 3.4 });
+          harvestNodes.push({ id: o.id, kind: o.kind, label: o.kind === 'ore_silver' ? 'Silver Ore Vein' : 'Iron Ore Vein', yieldItem: o.kind === 'ore_silver' ? 'silver_ore' : 'iron_ore', hp: 100, maxHp: 100, wx: o.ox, wy: oy, wz: o.oz, w: 2.1, h: 2.45, cx, cz });
         }
       }
       spawnPoints.push({ id: `dguard_${loc.id}_1`, wx: loc.x - 6, wy: gy, wz: loc.z + 9, region: loc.id, tier: loc.tier });
@@ -914,7 +1169,6 @@ export function buildChunkContent(cx, cz, delta) {
       if (s.stage >= 3) {
         sprites.push({ id: s.id, tex: 'df_tree_pine', wx: s.wx, wy: sy, wz: s.wz, w: 3.6, h: 5.8 });
         harvestNodes.push({ id: s.id, kind: 'tree', label: 'Regrown Frontier Pine', yieldItem: 'timber', hp: 100, maxHp: 100, wx: s.wx, wy: sy, wz: s.wz, w: 3.6, h: 5.8, tex: 'df_tree_pine', cx, cz });
-        interactables.push({ id: s.id, kind: 'timber', label: 'Chop Regrown Pine Tree ([8] Axe or [E])', wx: s.wx, wy: sy + 1.4, wz: s.wz, radius: 3.4 });
       } else if (s.stage === 2) {
         sprites.push({ id: s.id, tex: 'tree_young', wx: s.wx, wy: sy, wz: s.wz, w: 2.0, h: 3.1 });
       } else if (s.stage === 1) {
@@ -966,14 +1220,18 @@ export function buildChunkContent(cx, cz, delta) {
         if (alreadyFelled) {
           addRealTreeStump(builder, sprites, wx, wz, spKind, pid);
         } else {
-          // Harmonized real-world timber canopy heights (6.4..8.2m) matching exact PNG aspect ratios!
+          // Harmonized real-world timber canopy heights (6.4..8.2m) + natural understory cluster!
           const tTex = pick < 0.28 ? 'df_tree_pine' : pick < 0.45 ? 'df_tree_oak' : 'tree_pine';
           const asp = tTex === 'df_tree_pine' ? 0.58 : tTex === 'df_tree_oak' ? 0.55 : 0.77;
           const th = 6.4 + (pick * 3.4);
           const tw = th * asp;
           sprites.push({ id: pid, tex: tTex, wx, wy, wz, w: tw, h: th });
           harvestNodes.push({ id: pid, kind: 'tree', label: spKind === 'pine' ? 'Frontier Pine Tree' : 'Frontier Oak Tree', yieldItem: 'timber', hp: 100, maxHp: 100, wx, wy, wz, w: tw, h: th, tex: tTex, cx, cz });
-          interactables.push({ id: pid, kind: 'timber', label: 'Chop Standing Tree ([8] Axe or [E])', wx, wy: wy + 1.4, wz, radius: 3.4 });
+          // Natural ecological companion bush / sapling beside trunk (eliminates lonely isolated trees!)
+          const cx1 = wx + 1.85 * Math.cos(i * 2.1), cz1 = wz + 1.85 * Math.sin(i * 2.1);
+          if (!isBlockedPropSpot(cx1, cz1)) {
+            sprites.push({ id: pid + '_u1', tex: pick < 0.24 ? 'tree_scrub' : 'bush', wx: cx1, wy: sampleWorldHeight(cx1, cz1), wz: cz1, w: 1.15, h: 1.15 });
+          }
         }
       } else if (pick < 0.68 && !alreadyFelled) {
         // Wild Ingredients cluster flora (exact PNG aspect: berry_bush 1.24, bush 0.43)
@@ -981,64 +1239,65 @@ export function buildChunkContent(cx, cz, delta) {
         sprites.push({ id: pid + '_c', tex: 'bush', wx: wx + 1.1, wy: sampleWorldHeight(wx + 1.1, wz + 0.6), wz: wz + 0.6, w: 0.60, h: 1.35 });
         interactables.push({ id: pid, kind: 'berries', label: 'Forage Wild Frontier Berries', wx, wy: wy + 0.6, wz, radius: 2.8 });
       } else if (pick < 0.80 && !alreadyFelled) {
-        // Ore veins (ore_iron aspect 0.65 -> realistic 1.24x1.90m boulder!)
+        // Ore veins (strictly Pickaxe-harvestable via harvestNodes, NO [E] hand-mining!)
         sprites.push({ id: pid, tex: 'ore_iron', wx, wy, wz, w: 1.24, h: 1.90 });
         harvestNodes.push({ id: pid, kind: 'ore_iron', label: 'Frontier Iron Ore Vein', yieldItem: 'iron_ore', hp: 100, maxHp: 100, wx, wy, wz, w: 1.24, h: 1.90, cx, cz });
-        interactables.push({ id: pid, kind: 'ore_iron', label: 'Mine Iron Vein ([9] Pickaxe or [E])', wx, wy: wy + 0.9, wz, radius: 3.2 });
       } else if (pick < 0.90 && !alreadyFelled) {
         if (pick < 0.85) wildlifeSpawns.push({ id: pid + '_crow', kind: 'crow', wx, wz, homeX: wx, homeZ: wz });
         else wildlifeSpawns.push({ id: pid + '_horse', kind: hash3i(cx, cz, i) > 0.5 ? 'horse_bay' : 'horse_pinto', wx, wz, homeX: wx, homeZ: wz });
       } else if (!alreadyFelled) {
         sprites.push({ id: pid, tex: 'tree_scrub', wx, wy, wz, w: 1.56, h: 1.20 });
+        const sx2 = wx - 1.4, sz2 = wz + 1.1;
+        if (!isBlockedPropSpot(sx2, sz2)) sprites.push({ id: pid + '_r', tex: 'rock_prop', wx: sx2, wy: sampleWorldHeight(sx2, sz2), wz: sz2, w: 1.65, h: 1.12 });
       }
     } else if (biome.id === 'desert_mesa' || biome.id === 'red_canyon' || biome.id === 'sage_badlands' || biome.id === 'desert' || biome.id === 'badlands') {
       if (pick < 0.34) {
-        // Consistent desert cactus scale matching exact PNG aspect ratios!
-        // cactus_tall (0.75) = 3.4..4.0m Saguaro; cactus_flwr (0.53) = 1.65..2.05m prickly cactus!
+        // Natural desert cactus + sage scrub + sandstone outcrop grouping!
         const isTall = pick < 0.21;
         const cTex = isTall ? 'cactus_tall' : 'cactus_flwr';
         const ch = isTall ? (3.35 + (pick * 3.0)) : (1.65 + ((pick - 0.21) * 3.0));
         const cw = ch * (isTall ? 0.75 : 0.53);
         sprites.push({ id: pid, tex: cTex, wx, wy, wz, w: cw, h: ch });
+        const cx2 = wx + 1.9 * Math.cos(i * 1.7), cz2 = wz + 1.9 * Math.sin(i * 1.7);
+        if (!isBlockedPropSpot(cx2, cz2)) {
+          sprites.push({ id: pid + '_sub', tex: isTall ? 'cactus_flwr' : 'tree_scrub', wx: cx2, wy: sampleWorldHeight(cx2, cz2), wz: cz2, w: 1.05, h: 1.45 });
+        }
       } else if (pick < 0.56) {
         if (alreadyFelled) {
           addRealTreeStump(builder, sprites, wx, wz, 'dead', pid);
         } else {
-          // Dead / gnarled desert trees (exact 0.48 aspect, taller than cacti: 5.0..6.2m!)
           const tTex = pick < 0.45 ? 'tree_dead' : 'tree_gnarled';
           const th = 5.0 + ((pick - 0.34) * 5.2);
           const tw = th * 0.48;
           sprites.push({ id: pid, tex: tTex, wx, wy, wz, w: tw, h: th });
           harvestNodes.push({ id: pid, kind: 'tree', label: 'Frontier Timber Tree', yieldItem: 'timber', hp: 100, maxHp: 100, wx, wy, wz, w: tw, h: th, tex: tTex, cx, cz });
-          interactables.push({ id: pid, kind: 'timber', label: 'Chop Frontier Timber ([8] Axe or [E])', wx, wy: wy + 1.2, wz, radius: 3.4 });
+          const rx1 = wx + 1.6, rz1 = wz - 1.3;
+          if (!isBlockedPropSpot(rx1, rz1)) sprites.push({ id: pid + '_rk', tex: 'rock_prop', wx: rx1, wy: sampleWorldHeight(rx1, rz1), wz: rz1, w: 1.55, h: 1.06 });
         }
       } else if (pick < 0.72 && !alreadyFelled) {
         const oreKind = (biome.id === 'red_canyon' || biome.id === 'badlands') ? 'ore_silver' : 'ore_iron';
         sprites.push({ id: pid, tex: oreKind, wx, wy, wz, w: 1.24, h: 1.90 });
         harvestNodes.push({ id: pid, kind: oreKind, label: oreKind === 'ore_silver' ? 'Silver Ore Vein' : 'Iron Ore Vein', yieldItem: oreKind === 'ore_silver' ? 'silver_ore' : 'iron_ore', hp: 100, maxHp: 100, wx, wy, wz, w: 1.24, h: 1.90, cx, cz });
-        interactables.push({ id: pid, kind: oreKind, label: `Mine ${oreKind === 'ore_silver' ? 'Silver' : 'Iron'} Vein ([9] Pickaxe or [E])`, wx, wy: wy + 0.9, wz, radius: 3.2 });
       } else if (pick < 0.88) {
-        // Desert sandstone boulder (rock_prop aspect 1.46 -> grounded 2.25 x 1.54m!)
+        // Grouped desert sandstone talus cluster (main boulder + smaller companion stone + scrub!)
         sprites.push({ id: pid, tex: 'rock_prop', wx, wy, wz, w: 2.25, h: 1.54 });
+        const rx2 = wx + 1.85, rz2 = wz + 0.95;
+        if (!isBlockedPropSpot(rx2, rz2)) sprites.push({ id: pid + '_r2', tex: 'tree_scrub', wx: rx2, wy: sampleWorldHeight(rx2, rz2), wz: rz2, w: 1.35, h: 1.04 });
       } else {
-        // Living wild birds (perched crows & hawks that take off cleanly when approached!)
         wildlifeSpawns.push({ id: pid + '_bird', kind: pick < 0.94 ? 'hawk' : 'crow', wx, wz, homeX: wx, homeZ: wz });
       }
     } else if (biome.id === 'occult_rift' || biome.id === 'ashen' || biome.id === 'swamp') {
       if (pick < 0.45) {
         if (alreadyFelled) addRealTreeStump(builder, sprites, wx, wz, 'dead', pid);
         else {
-          // Bog Cypress (aspect 0.52 -> tall 6.4m silhouette!)
           const th = 6.0 + pick * 2.6;
           const tw = th * 0.52;
           sprites.push({ id: pid, tex: 'tree_swamp', wx, wy, wz, w: tw, h: th });
           harvestNodes.push({ id: pid, kind: 'tree', label: 'Bog Cypress Tree', yieldItem: 'timber', hp: 100, maxHp: 100, wx, wy, wz, w: tw, h: th, tex: 'tree_swamp', cx, cz });
-          interactables.push({ id: pid, kind: 'timber', label: 'Chop Bog Tree ([8] Axe or [E])', wx, wy: wy + 1.2, wz, radius: 3.4 });
         }
       } else if (pick < 0.72 && !alreadyFelled) {
         sprites.push({ id: pid, tex: 'ore_coal', wx, wy, wz, w: 1.24, h: 1.90 });
         harvestNodes.push({ id: pid, kind: 'ore_coal', label: 'Brimstone Coal Vein', yieldItem: 'coal', hp: 100, maxHp: 100, wx, wy, wz, w: 1.24, h: 1.90, cx, cz });
-        interactables.push({ id: pid, kind: 'ore_coal', label: 'Mine Brimstone Coal Vein ([9] Pickaxe)', wx, wy: wy + 0.9, wz, radius: 3.2 });
       } else {
         if (pick < 0.86) sprites.push({ id: pid, tex: 'grave_cross', wx, wy, wz, w: 1.15, h: 1.55 });
         else sprites.push({ id: pid, tex: 'occult_skull', wx, wy, wz, w: 0.72, h: 0.40 });

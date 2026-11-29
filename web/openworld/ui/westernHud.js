@@ -670,10 +670,10 @@ export class WesternHud {
     if (closeDlgBtn) closeDlgBtn.onclick = () => this.closeLedger();
   }
 
-  // World-lit, softly anti-aliased weapon frame compositing so weapons feel grounded in the 3D scene!
+  // Crisp world-lit retro pixel-art weapon compositing (nearest-neighbor + integer snapping -> ZERO blur!)
   _drawLitWeaponSprite(ctx, img, dx, dy, dw, dh, lightRgb, muzzleBoost = 0, mirror = false) {
-    const bw = Math.min(512, Math.max(16, Math.ceil(dw)));
-    const bh = Math.min(512, Math.max(16, Math.ceil(dh)));
+    const bw = Math.min(512, Math.max(16, Math.round(dw)));
+    const bh = Math.min(512, Math.max(16, Math.round(dh)));
     const wc = this._wepCtx;
     if (this._wepBuf.width < bw || this._wepBuf.height < bh) {
       this._wepBuf.width = Math.max(512, bw);
@@ -681,32 +681,30 @@ export class WesternHud {
     }
     wc.clearRect(0, 0, bw, bh);
     wc.save();
-    wc.imageSmoothingEnabled = true;
-    wc.imageSmoothingQuality = 'medium';
+    wc.imageSmoothingEnabled = false;
     if (mirror) {
       wc.translate(bw, 0);
       wc.scale(-1, 1);
     }
     wc.drawImage(img, 0, 0, bw, bh);
     // Multiply by live outdoor/dusk/night/dungeon ambient+sun lighting (+ warm muzzle flash bounce)
-    const lr = Math.min(255, Math.round(Math.min(1.22, (lightRgb?.[0] ?? 0.96) + muzzleBoost * 0.45) * 255));
-    const lg = Math.min(255, Math.round(Math.min(1.16, (lightRgb?.[1] ?? 0.92) + muzzleBoost * 0.36) * 255));
-    const lb = Math.min(255, Math.round(Math.min(1.10, (lightRgb?.[2] ?? 0.86) + muzzleBoost * 0.20) * 255));
+    const lr = Math.min(255, Math.round(Math.min(1.18, (lightRgb?.[0] ?? 0.96) + muzzleBoost * 0.42) * 255));
+    const lg = Math.min(255, Math.round(Math.min(1.14, (lightRgb?.[1] ?? 0.92) + muzzleBoost * 0.34) * 255));
+    const lb = Math.min(255, Math.round(Math.min(1.08, (lightRgb?.[2] ?? 0.86) + muzzleBoost * 0.18) * 255));
     wc.globalCompositeOperation = 'multiply';
     wc.fillStyle = `rgb(${lr},${lg},${lb})`;
     wc.fillRect(0, 0, bw, bh);
-    // Clip multiply tint strictly back to original sprite alpha silhouette!
+    // Clip multiply tint strictly back to original crisp sprite alpha silhouette!
     wc.globalCompositeOperation = 'destination-in';
     wc.drawImage(img, 0, 0, bw, bh);
     wc.restore();
 
     ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'medium';
-    ctx.shadowColor = 'rgba(8, 4, 2, 0.48)';
-    ctx.shadowBlur = 12;
-    ctx.shadowOffsetY = 5;
-    ctx.drawImage(this._wepBuf, 0, 0, bw, bh, dx, dy, dw, dh);
+    ctx.imageSmoothingEnabled = false;
+    ctx.shadowColor = 'rgba(8, 4, 2, 0.36)';
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 3;
+    ctx.drawImage(this._wepBuf, 0, 0, bw, bh, Math.round(dx), Math.round(dy), bw, bh);
     ctx.restore();
   }
 
@@ -782,7 +780,9 @@ export class WesternHud {
       ctx.restore();
     } else if (draw && draw.img) {
       ctx.save();
-      const scale = (H / 200) * 0.62; // Refined proportions — never dominates or blocks the frontier vista!
+      const wepKey = weapons.getWeaponDef().key;
+      // Crisp, well-proportioned FPS weapon scale (never bloated or obscuring the reticle!)
+      const scale = (H / 200) * (wepKey === 'revolver' ? 0.50 : 0.54);
 
       if (slideRoll !== 0) {
         ctx.translate(W * 0.5, H * 0.72);
@@ -792,12 +792,15 @@ export class WesternHud {
 
       if (draw.isStandard) {
         const doomLeft = (W - 320 * scale) * 0.5;
-        const dx = doomLeft + (-draw.xoff) * scale + bobX;
+        // Subtle right-hand FPS offset on revolver; keep whip cleanly inward from bottom-right HUD weapon card!
+        const handShift = (wepKey === 'revolver' && !weapons.quickdrawActive) ? Math.round(W * 0.045)
+          : (wepKey === 'whip') ? Math.round(-W * 0.04) : 0;
+        const dx = doomLeft + (-draw.xoff) * scale + handShift + bobX;
         const dw = draw.w * scale;
         const dh = draw.h * scale;
-        // Rest weapon wrist cleanly onto the top border of the bottom HUD dock (classic DOOM framing!)
-        const dockTop = H - 56;
-        const dy = (dockTop - dh + 14) + bobY + (weapons.recoilKick * 14);
+        // Rest weapon wrist cleanly above bottom HUD dock (clear of both hotbar & side cards even at 1024x768!)
+        const dockTop = wepKey === 'whip' ? (H - 76) : (H - 58);
+        const dy = (dockTop - dh + 10) + bobY + (weapons.recoilKick * 12);
         ctx.save();
         ctx.beginPath();
         ctx.rect(0, 0, W, dockTop + 4);
@@ -805,22 +808,22 @@ export class WesternHud {
         if (weapons.muzzleFlash > 0.25 && weapons.getWeaponDef().kind === 'gun') {
           const mx = dx + dw * 0.48;
           const my = dy + dh * 0.18;
-          const mg = ctx.createRadialGradient(mx, my, 4, mx, my, 66 * weapons.muzzleFlash);
+          const mg = ctx.createRadialGradient(mx, my, 4, mx, my, 58 * weapons.muzzleFlash);
           mg.addColorStop(0, `rgba(255, 242, 185, ${0.65 * weapons.muzzleFlash})`);
           mg.addColorStop(1, 'rgba(255, 130, 25, 0)');
           ctx.fillStyle = mg;
-          ctx.beginPath(); ctx.arc(mx, my, 66 * weapons.muzzleFlash, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(mx, my, 58 * weapons.muzzleFlash, 0, Math.PI * 2); ctx.fill();
         }
         this._drawLitWeaponSprite(ctx, draw.img, dx, dy, dw, dh, wLight, weapons.muzzleFlash || 0, false);
         ctx.restore();
       } else {
         // Hi-res / wide frames (Bow, Mask of Basilissa, Dark Staff, Axe, Pickaxe, 2x Reloads)
-        const targetH = Math.min(H * 0.39, draw.h * (H / 490));
+        const targetH = Math.min(H * 0.35, draw.h * (H / 520));
         const aspect = draw.w / Math.max(1, draw.h);
         const targetW = targetH * aspect;
         const dx = (W - targetW) * 0.5 + bobX;
         const dockTop = H - 56;
-        const dy = (dockTop - targetH + 16) + bobY + (weapons.recoilKick * 15);
+        const dy = (dockTop - targetH + 12) + bobY + (weapons.recoilKick * 13);
         ctx.save();
         ctx.beginPath();
         ctx.rect(0, 0, W, dockTop + 4);
@@ -941,10 +944,10 @@ export class WesternHud {
           : (dungeonInfo.doorUnlocked ? '<span class="di-warn">☐ DEFEAT GUARDIAN</span>' : 'Locked');
         this.hudDungeonEl.innerHTML = `
           <div class="di-hdr">${dungeonInfo.title} · Floor ${dungeonInfo.floor}</div>
-          <div>Curse: <b style="color:#ff9e75">${dungeonInfo.curseLabel}</b></div>
-          <div>Rooms: <b>${dungeonInfo.roomsDiscovered}/${dungeonInfo.totalRooms}</b> · Hostiles: <b>${dungeonInfo.enemiesAlive}</b></div>
-          <div>${keyTxt} · Switches: <b>${dungeonInfo.switchesPulled}/${dungeonInfo.totalSwitches}</b></div>
-          <div>Exit Gate: ${exitTxt} · Secret: <b>${dungeonInfo.secretFound ? 'Found' : 'Hidden'}</b></div>
+          <div>Curse: <b style="color:#e6a36c">${dungeonInfo.curseLabel}</b> · Souls: <b style="color:#8fd9e8">${director.soulShards || 0}</b></div>
+          <div>Trial: <b>${dungeonInfo.challengeLabel || "Slayer's Purge"}</b> · Rooms: <b>${dungeonInfo.roomsDiscovered}/${dungeonInfo.totalRooms}</b> · Foes: <b>${dungeonInfo.enemiesAlive}</b></div>
+          <div>${keyTxt} · Switches: <b>${dungeonInfo.switchesPulled}/${dungeonInfo.totalSwitches}</b> · Secret: <b>${dungeonInfo.secretFound ? 'Found' : 'Hidden'}</b></div>
+          <div>Exit Gate: ${exitTxt} · Limbo Altar in Entry</div>
         `;
       } else {
         this.hudDungeonEl.classList.add('hidden');

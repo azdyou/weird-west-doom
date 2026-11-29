@@ -768,6 +768,12 @@
    "src": "HND_FX_ALPHA",
    "orig": "fx_flame.png"
   },
+  "hnd_qd_target": {
+   "w": 28,
+   "h": 28,
+   "src": "HND",
+   "orig": "TRGTA0.png"
+  },
   "tree_pine": {
    "w": 98,
    "h": 128,
@@ -961,34 +967,34 @@
    "orig": "hires/horse/HRS1D0.png"
   },
   "horse_bay_graze": {
-   "w": 131,
-   "h": 116,
+   "w": 139,
+   "h": 124,
    "src": "FISTFUL_HORSE_GAIT",
-   "orig": "HRS1A0:graze"
+   "orig": "HRS1:graze"
   },
   "horse_bay_walk1": {
-   "w": 144,
+   "w": 140,
    "h": 127,
    "src": "FISTFUL_HORSE_GAIT",
-   "orig": "HRS1A0:walk1"
+   "orig": "HRS1:walk1"
   },
   "horse_bay_walk2": {
-   "w": 142,
-   "h": 132,
+   "w": 144,
+   "h": 123,
    "src": "FISTFUL_HORSE_GAIT",
-   "orig": "HRS1A0:walk2"
+   "orig": "HRS1:walk2"
   },
   "horse_bay_gallop1": {
-   "w": 144,
-   "h": 128,
+   "w": 138,
+   "h": 122,
    "src": "FISTFUL_HORSE_GAIT",
-   "orig": "HRS1A0:gallop1"
+   "orig": "HRS1:gallop1"
   },
   "horse_bay_gallop2": {
-   "w": 142,
-   "h": 132,
+   "w": 144,
+   "h": 121,
    "src": "FISTFUL_HORSE_GAIT",
-   "orig": "HRS1A0:gallop2"
+   "orig": "HRS1:gallop2"
   },
   "horse_pinto_1": {
    "w": 144,
@@ -1015,34 +1021,34 @@
    "orig": "hires/horse/HRS2D0.png"
   },
   "horse_pinto_graze": {
-   "w": 130,
-   "h": 119,
+   "w": 141,
+   "h": 129,
    "src": "FISTFUL_HORSE_GAIT",
-   "orig": "HRS2A0:graze"
+   "orig": "HRS2:graze"
   },
   "horse_pinto_walk1": {
-   "w": 144,
-   "h": 132,
+   "w": 140,
+   "h": 131,
    "src": "FISTFUL_HORSE_GAIT",
-   "orig": "HRS2A0:walk1"
+   "orig": "HRS2:walk1"
   },
   "horse_pinto_walk2": {
-   "w": 138,
-   "h": 132,
+   "w": 144,
+   "h": 131,
    "src": "FISTFUL_HORSE_GAIT",
-   "orig": "HRS2A0:walk2"
+   "orig": "HRS2:walk2"
   },
   "horse_pinto_gallop1": {
-   "w": 144,
-   "h": 132,
+   "w": 139,
+   "h": 127,
    "src": "FISTFUL_HORSE_GAIT",
-   "orig": "HRS2A0:gallop1"
+   "orig": "HRS2:gallop1"
   },
   "horse_pinto_gallop2": {
-   "w": 138,
-   "h": 136,
+   "w": 144,
+   "h": 128,
    "src": "FISTFUL_HORSE_GAIT",
-   "orig": "HRS2A0:gallop2"
+   "orig": "HRS2:gallop2"
   },
   "town_dog_1": {
    "w": 33,
@@ -1243,10 +1249,10 @@
    "orig": "sprites/TRAPS/TRAPB0.lmp"
   },
   "di_trap_slow": {
-   "w": 64,
-   "h": 64,
+   "w": 48,
+   "h": 48,
    "src": "DOOM_INFINITE_0978_6",
-   "orig": "sprites/TRAPS/TRAPC0.png"
+   "orig": "sprites/TRAPS/TRAPD0.png"
   },
   "di_trap_spikes": {
    "w": 48,

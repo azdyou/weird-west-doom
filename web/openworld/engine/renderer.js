@@ -197,18 +197,57 @@ float hash2(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
+// Smooth bilinear value noise (ELIMINATES blocky grid/checkerboard tiling!)
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash2(i + vec2(0.0, 0.0)), hash2(i + vec2(1.0, 0.0)), u.x),
+    mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+float fbmSoil(vec2 p) {
+  float v = 0.0;
+  v += 0.52 * vnoise(p);
+  v += 0.31 * vnoise(p * 2.13 + vec2(17.3, 9.2));
+  v += 0.17 * vnoise(p * 4.61 + vec2(3.7, 24.8));
+  return v;
+}
+
 void main() {
   vec3 n = normalize(vNormal);
-  // Crisp multi-scale retro terrain detail in continuous world coordinates (zero swimming on floating-origin recenter!)
+  // Natural multi-scale retro soil, dry-grass & cliff strata in continuous world space
+  // (ZERO square checkerboard blocks, consistent texel density on flat ground & steep slopes!)
   vec2 wpos = vScenePos.xz + uWorldOrigin.xz;
-  float fineTex = (hash2(floor(wpos * 7.5)) - 0.5) * 0.065;
-  float medTex  = (hash2(floor(wpos * 2.2)) - 0.5) * 0.045;
-  float pebble  = smoothstep(0.92, 0.99, hash2(floor(wpos * 4.0))) * 0.06;
-  float strata  = sin(vScenePos.y * 2.6 + wpos.x * 0.04) * 0.025 * (1.0 - clamp(n.y, 0.0, 1.0));
-  vec3 base = clamp(vColor + fineTex + medTex + pebble + strata, 0.04, 1.0);
+  float slopeMask = clamp(1.0 - n.y, 0.0, 1.0);
+  float distFade = 1.0 - smoothstep(22.0, 110.0, vDist);
+
+  // Macro organic earth patches + fine soil/pebble grit (anti-aliased cleanly with distance!)
+  float macroGrain = (fbmSoil(wpos * 0.18) - 0.5) * 0.11;
+  float medGrain   = (fbmSoil(wpos * 0.85) - 0.5) * 0.085 * (0.35 + 0.65 * distFade);
+  // Subtle crisp retro pixel-grain dither (high-frequency ~0.12m, NOT giant 0.5m checkerboard tiles!)
+  float crispGrit  = (vnoise(wpos * 4.2) - 0.5) * 0.055 * distFade;
+  float pebbles    = smoothstep(0.76, 0.90, vnoise(wpos * 2.9 + vec2(5.1, 1.7))) * 0.045 * distFade;
+
+  // Tri-planar cliff rock bedding strata so steep hillsides & mesas look crisply stratified!
+  float cliffCoord = vScenePos.y * 1.45 + fbmSoil(wpos * 0.16) * 1.8;
+  float strata = (sin(cliffCoord * 3.1) * 0.5 + (vnoise(vec2(wpos.x + wpos.y, vScenePos.y * 2.4)) - 0.5)) * 0.095 * smoothstep(0.06, 0.28, slopeMask);
+
+  // Subtle retro-Western warm earth modulation (keeps grass & desert organically textured!)
+  vec3 tint = vec3(
+    1.0 + macroGrain + medGrain + crispGrit + pebbles + strata,
+    1.0 + macroGrain * 0.92 + medGrain * 0.90 + crispGrit * 0.92 + pebbles * 0.85 + strata * 0.72,
+    1.0 + macroGrain * 0.75 + medGrain * 0.78 + crispGrit * 0.82 + pebbles * 0.70 + strata * 0.50
+  );
+  vec3 base = clamp(vColor * tint, 0.04, 1.0);
 
   float ndl = max(dot(n, normalize(uSunDir)), 0.0);
-  vec3 amb = mix(uAmbientGround, uAmbientSky, clamp(n.y * 0.5 + 0.5, 0.0, 1.0));
+  // Crisp hemisphere lighting with gentle slope crevice darkening for clear silhouette readability
+  float slopeAO = 1.0 - slopeMask * 0.16;
+  vec3 amb = mix(uAmbientGround, uAmbientSky, clamp(n.y * 0.5 + 0.5, 0.0, 1.0)) * slopeAO;
   vec3 lit = base * (amb + uSunColor * (ndl * uSunScale));
 
   // Warm frontier point lights (campfires, porch lanterns, mine portals)
@@ -555,6 +594,7 @@ export class FrontierRenderer {
       'di_cursed_wall', 'di_cursed_floor', 'di_door', 'di_door_locked', 'di_door_exit',
       'di_switch_off', 'di_switch_on', 'di_exit_switch_off', 'di_exit_switch_on',
       'di_flat_marble', 'di_flat_metal', 'di_flat_stone', 'di_flat_ceil', 'di_flat_tech',
+      'di_trap_plate_expl', 'di_trap_plate_poison', 'di_trap_plate_slow', 'di_trap_plate_spikes',
     ];
     let sprKeys = [
       'tree_pine', 'tree_dead', 'tree_gnarled', 'tree_swamp', 'tree_scrub', 'tree_young', 'bush',

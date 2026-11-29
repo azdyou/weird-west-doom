@@ -152,38 +152,56 @@ export function sampleRiverInfo(wx, wz) {
 }
 
 // ---- Pass 2: Large Continental Macro Biome Field (280m-600m+ Coherent Regions!) ----
-// Low-frequency domain-warped macro climate eliminates patchy micro-islands so
-// forests, deserts, canyons, badlands, alkali flats & swamps form vast frontier regions!
-export function sampleBiome(wx, wz) {
+// Smooth continuous biome-weight sampler (ZERO diagonal seams or harsh biome edges!)
+export function sampleBiomeWeights(wx, wz) {
   const seed = getWorldSeed();
-  // Smooth large-scale domain warp (~240m organic coast/border curve, zero blotchy noise!)
-  const wxWarp = wx + (fbm2D(wx * 0.00085, wz * 0.00085, 2, seed + 101) - 0.5) * 135;
-  const wzWarp = wz + (fbm2D(wx * 0.00085 + 11, wz * 0.00085 - 7, 2, seed + 211) - 0.5) * 135;
+  // Rich 3-octave organic domain warp so biome borders meander naturally like real topography
+  const wxWarp = wx
+    + (fbm2D(wx * 0.00085, wz * 0.00085, 3, seed + 101) - 0.5) * 148
+    + (fbm2D(wx * 0.0032, wz * 0.0032, 2, seed + 137) - 0.5) * 34;
+  const wzWarp = wz
+    + (fbm2D(wx * 0.00085 + 11, wz * 0.00085 - 7, 3, seed + 211) - 0.5) * 148
+    + (fbm2D(wx * 0.0032 - 5, wz * 0.0032 + 9, 2, seed + 263) - 0.5) * 34;
 
   const river = sampleRiverInfo(wx, wz);
-  if (river.rDist < 17) return BIOMES.RIVERVAL;
+  const riverW = smoothstep(26.0, 10.0, river.rDist);
 
-  // Macro temperature & moisture fields (~0.00060 frequency -> ~400m+ coherent biomes!)
-  const macroNoiseT = (fbm2D(wx * 0.00062, wz * 0.00062, 2, seed + 7) - 0.5) * 0.24;
-  const macroNoiseM = (fbm2D(wx * 0.00065 + 4, wz * 0.00065, 2, seed + 19) - 0.5) * 0.26;
+  const macroNoiseT = (fbm2D(wx * 0.00062, wz * 0.00062, 3, seed + 7) - 0.5) * 0.28;
+  const macroNoiseM = (fbm2D(wx * 0.00065 + 4, wz * 0.00065, 3, seed + 19) - 0.5) * 0.30;
   const temp = clamp(0.50 + (wzWarp / 760) * 0.42 + (wxWarp / 860) * 0.28 + macroNoiseT, 0, 1);
   const moist = clamp(0.46 - (wxWarp / 820) * 0.36 - (wzWarp / 940) * 0.22 + macroNoiseM, 0, 1);
 
-  // Substantial named Frontier Macro-Regions (each ~320m-600m wide!)
-  const mountainMask = smoothstep(-105, -245, wzWarp) * smoothstep(145, -120, wxWarp);
-  const alkaliMask   = smoothstep(-195, -310, wxWarp) * smoothstep(195, 315, wzWarp);
-  const ashMask      = smoothstep(190, 310, wxWarp)   * smoothstep(-135, -255, wzWarp);
-  const swampMask    = smoothstep(-135, -250, wxWarp) * smoothstep(100, 210, wzWarp);
+  const mountainW = smoothstep(-95, -240, wzWarp) * smoothstep(155, -110, wxWarp);
+  const highlandW = smoothstep(-75, -155, wzWarp) * smoothstep(0.22, 0.48, moist) * (1.0 - mountainW * 0.8);
+  const alkaliW   = smoothstep(-185, -310, wxWarp) * smoothstep(185, 315, wzWarp);
+  const ashW      = smoothstep(180, 310, wxWarp) * smoothstep(-125, -255, wzWarp);
+  const swampW    = smoothstep(-125, -245, wxWarp) * smoothstep(90, 210, wzWarp) * (1.0 - alkaliW);
+  const badlandsW = smoothstep(110, 195, wxWarp) * smoothstep(45, 130, wzWarp);
 
-  if (alkaliMask > 0.48) return BIOMES.ALKALI;
-  if (ashMask > 0.48) return BIOMES.ASHEN;
-  if (swampMask > 0.46) return BIOMES.SWAMP;
-  if (mountainMask > 0.46) return BIOMES.MOUNTAINS;
-  if (wzWarp < -95 && moist > 0.30) return BIOMES.HIGHLANDS;
-  if (wxWarp > 135 && wzWarp > 65) return BIOMES.BADLANDS;
-  if (temp > 0.54 && moist < 0.50) return BIOMES.DESERT;
-  if (moist > 0.48) return BIOMES.PRAIRIE;
-  return temp > 0.50 ? BIOMES.DESERT : BIOMES.PRAIRIE;
+  // Wide ~100m smooth prairie-to-desert transition (ELIMINATES razor-sharp diagonal seam!)
+  const aridity = clamp(smoothstep(0.36, 0.68, temp) * 0.62 + smoothstep(0.62, 0.34, moist) * 0.58, 0, 1);
+  const specialSum = clamp(mountainW + highlandW + alkaliW + ashW + swampW + badlandsW, 0, 1);
+  const baseRem = 1.0 - specialSum;
+  const desertW = baseRem * aridity;
+  const prairieW = baseRem * (1.0 - aridity);
+
+  return {
+    temp, moist, riverW, mountainW, highlandW, alkaliW, ashW, swampW, badlandsW, desertW, prairieW,
+    wxWarp, wzWarp,
+  };
+}
+
+// Discrete biome label for gameplay/spawns/HUD (uses the exact same smooth warped fields)
+export function sampleBiome(wx, wz) {
+  const w = sampleBiomeWeights(wx, wz);
+  if (w.riverW > 0.55) return BIOMES.RIVERVAL;
+  if (w.alkaliW > 0.48) return BIOMES.ALKALI;
+  if (w.ashW > 0.48) return BIOMES.ASHEN;
+  if (w.swampW > 0.46) return BIOMES.SWAMP;
+  if (w.mountainW > 0.46) return BIOMES.MOUNTAINS;
+  if (w.highlandW > 0.42) return BIOMES.HIGHLANDS;
+  if (w.badlandsW > 0.48) return BIOMES.BADLANDS;
+  return w.desertW >= w.prairieW ? BIOMES.DESERT : BIOMES.PRAIRIE;
 }
 
 // ---- Pass 1: Eroded Landforms, Stratified Desert Mesas, Buttes, Ridges & Arroyo Washes ----
@@ -319,81 +337,113 @@ export function isInSafeTown(wx, wz) {
   return null;
 }
 
-// ---- Vivid Smooth Per-Vertex Terrain Surface RGB (Distinct Biomes + Clean Trails!) ----
+// ---- Seamless Multi-Biome Blended Terrain RGB (ZERO Diagonal Seams, Cohesive Weird West Palette!) ----
 export function sampleTerrainColor(wx, wz, h, ny) {
   const seed = getWorldSeed();
-  const biome = sampleBiome(wx, wz);
-  let r = biome.color[0];
-  let g = biome.color[1];
-  let b = biome.color[2];
+  const bw = sampleBiomeWeights(wx, wz);
 
-  const n = (fbm2D(wx * 0.045, wz * 0.045, 2, seed + 331) - 0.5) * 0.14;
-  r += n; g += n * 0.88; b += n * 0.68;
+  // Cohesive sun-baked Western frontier palette (NO neon lime green, NO purple blobs!)
+  const pal = [
+    [bw.desertW,   0.69, 0.48, 0.29], // Sun-baked terracotta ochre sand
+    [bw.prairieW,  0.42, 0.46, 0.24], // Dry sage-olive Western prairie grass
+    [bw.badlandsW, 0.60, 0.32, 0.20], // Redrock canyon badlands
+    [bw.highlandW, 0.31, 0.37, 0.23], // Northern pine highland loam
+    [bw.mountainW, 0.46, 0.43, 0.40], // Weathered granite ridge
+    [bw.alkaliW,   0.70, 0.64, 0.53], // Bleached alkali salt flat
+    [bw.swampW,    0.31, 0.33, 0.24], // Bog peat & sedge
+    [bw.ashW,      0.32, 0.28, 0.26], // Charred volcanic ash & basalt
+  ];
+  let wSum = 0.0001, r = 0, g = 0, b = 0;
+  for (let i = 0; i < pal.length; i++) {
+    const wi = pal[i][0];
+    wSum += wi;
+    r += wi * pal[i][1];
+    g += wi * pal[i][2];
+    b += wi * pal[i][3];
+  }
+  r /= wSum; g /= wSum; b /= wSum;
 
-  // Steep canyon / terraced redrock mesa cliffs with geological strata bands!
+  // Smooth river valley bank greenery & moist earth
+  if (bw.riverW > 0.01) {
+    r = lerp(r, 0.44, bw.riverW * 0.72);
+    g = lerp(g, 0.45, bw.riverW * 0.72);
+    b = lerp(b, 0.27, bw.riverW * 0.72);
+  }
+
+  // Organic soil-patch tonal breakup (multi-scale, non-repeating!)
+  const macroPatch = (fbm2D(wx * 0.018, wz * 0.018, 2, seed + 331) - 0.5) * 0.11;
+  const microPatch = (fbm2D(wx * 0.055, wz * 0.055, 2, seed + 419) - 0.5) * 0.08;
+  r += macroPatch + microPatch;
+  g += (macroPatch + microPatch) * 0.88;
+  b += (macroPatch + microPatch) * 0.66;
+
+  // Steep canyon / terraced redrock mesa cliffs with geological sandstone strata bands!
   const slope = 1.0 - clamp(ny, 0, 1);
-  if (slope > 0.09) {
-    const st = smoothstep(0.09, 0.28, slope);
-    const strata = Math.sin(h * 1.65) * 0.075;
-    const isRed = biome.id === 'desert' || biome.id === 'badlands' || biome.id === 'desert_mesa' || biome.id === 'red_canyon' || biome.id === 'prairie';
-    r = lerp(r, (isRed ? 0.62 : 0.42) + strata, st);
-    g = lerp(g, (isRed ? 0.30 : 0.40) + strata * 0.6, st);
-    b = lerp(b, (isRed ? 0.19 : 0.39) + strata * 0.35, st);
+  if (slope > 0.075) {
+    const st = smoothstep(0.075, 0.26, slope);
+    const strata = Math.sin(h * 1.85 + fbm2D(wx * 0.03, wz * 0.03, 1, seed + 61) * 2.0) * 0.065;
+    const warmW = clamp(bw.desertW + bw.badlandsW + bw.prairieW * 0.6, 0, 1);
+    const rockR = lerp(0.43, 0.58, warmW) + strata;
+    const rockG = lerp(0.40, 0.31, warmW) + strata * 0.55;
+    const rockB = lerp(0.37, 0.20, warmW) + strata * 0.35;
+    r = lerp(r, rockR, st);
+    g = lerp(g, rockG, st);
+    b = lerp(b, rockB, st);
   }
 
-  // Sun-bleached mesa cap sandstone highlight on elevated flat tops!
-  if (h > 14.5 && slope < 0.08 && (biome.id === 'desert' || biome.id === 'badlands' || biome.id === 'prairie')) {
-    const cap = smoothstep(14.5, 19.5, h);
-    r = lerp(r, 0.72, cap * 0.48);
-    g = lerp(g, 0.50, cap * 0.48);
-    b = lerp(b, 0.31, cap * 0.48);
+  // Sun-bleached warm sandstone cap on elevated desert mesas (NEVER snow-white!)
+  if (h > 14.5 && slope < 0.09 && bw.mountainW < 0.35) {
+    const cap = smoothstep(14.5, 20.5, h);
+    r = lerp(r, 0.66, cap * 0.42);
+    g = lerp(g, 0.47, cap * 0.42);
+    b = lerp(b, 0.30, cap * 0.42);
   }
 
-  // Snow/granite high mountain ridges
-  if (h > 21.5) {
-    const sn = smoothstep(21.5, 28.5, h);
-    r = lerp(r, 0.80, sn * 0.78);
-    g = lerp(g, 0.82, sn * 0.78);
-    b = lerp(b, 0.85, sn * 0.78);
+  // Snow strictly on high northern Silver Spine alpine mountain peaks (NEVER on desert mesas!)
+  if (h > 23.5 && bw.mountainW > 0.30) {
+    const sn = smoothstep(23.5, 30.5, h) * smoothstep(0.30, 0.65, bw.mountainW);
+    r = lerp(r, 0.78, sn * 0.75);
+    g = lerp(g, 0.80, sn * 0.75);
+    b = lerp(b, 0.82, sn * 0.75);
   }
 
   // Wet shoreline / river sandbar
   if (h < WATER_LEVEL + 1.35) {
     const sh = smoothstep(WATER_LEVEL + 1.35, WATER_LEVEL - 0.3, h);
-    r = lerp(r, 0.54, sh * 0.72);
-    g = lerp(g, 0.44, sh * 0.72);
-    b = lerp(b, 0.30, sh * 0.72);
+    r = lerp(r, 0.50, sh * 0.70);
+    g = lerp(g, 0.41, sh * 0.70);
+    b = lerp(b, 0.28, sh * 0.70);
   }
 
-  // FIXED: Town packed-earth plazas & streets (was checking loc.type instead of loc.kind!)
+  // Smooth packed-earth town plazas & fort courtyards (blends cleanly into surrounding soil!)
   for (let i = 0; i < FRONTIER_LOCATIONS.length; i++) {
     const loc = FRONTIER_LOCATIONS[i];
-    if (loc.kind !== 'town') continue;
+    if (loc.kind !== 'town' && loc.kind !== 'fort' && loc.kind !== 'camp') continue;
     const d = Math.hypot(wx - loc.x, wz - loc.z);
-    if (d < loc.flatRadius + 2) {
-      const t = smoothstep(loc.flatRadius + 2, loc.flatRadius - 10, d);
-      r = lerp(r, 0.54, t * 0.82);
-      g = lerp(g, 0.40, t * 0.82);
-      b = lerp(b, 0.26, t * 0.82);
+    if (d < loc.flatRadius + 6) {
+      const t = smoothstep(loc.flatRadius + 6, loc.flatRadius - 8, d);
+      r = lerp(r, 0.53, t * 0.80);
+      g = lerp(g, 0.40, t * 0.80);
+      b = lerp(b, 0.26, t * 0.80);
     }
   }
 
-  // Refined Frontier Dirt Roads (3.2m core with smooth verge — NOT oversized!)
+  // Refined Frontier Dirt Roads (smooth natural dusty verge)
   const roadDist = sampleRoadDistance(wx, wz);
-  if (roadDist < 3.6) {
-    const rt = smoothstep(3.6, 1.8, roadDist);
-    r = lerp(r, 0.56, rt * 0.88);
-    g = lerp(g, 0.41, rt * 0.88);
-    b = lerp(b, 0.26, rt * 0.88);
+  if (roadDist < 4.0) {
+    const rt = smoothstep(4.0, 1.7, roadDist);
+    r = lerp(r, 0.54, rt * 0.86);
+    g = lerp(g, 0.40, rt * 0.86);
+    b = lerp(b, 0.26, rt * 0.86);
   }
 
-  // Refined Iron Railroad Gravel Ballast
+  // Refined Iron Railroad Crushed-Gravel Ballast
   const railDist = sampleRailDistance(wx, wz);
-  if (railDist < 3.3) {
-    const rt = smoothstep(3.3, 1.6, railDist);
-    r = lerp(r, 0.33, rt * 0.90);
-    g = lerp(g, 0.31, rt * 0.90);
-    b = lerp(b, 0.29, rt * 0.90);
+  if (railDist < 3.8) {
+    const rt = smoothstep(3.8, 1.8, railDist);
+    r = lerp(r, 0.35, rt * 0.88);
+    g = lerp(g, 0.32, rt * 0.88);
+    b = lerp(b, 0.29, rt * 0.88);
   }
 
   return [clamp(r, 0.05, 1), clamp(g, 0.05, 1), clamp(b, 0.05, 1)];

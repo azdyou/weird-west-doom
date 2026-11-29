@@ -1,7 +1,7 @@
 {
   "total": 50,
-  "passed": 50,
-  "failed": 0,
+  "passed": 49,
+  "failed": 1,
   "results": [
     {
       "id": "T01_backup_and_single_repo",
@@ -13,7 +13,7 @@
       "id": "T02_zero_console_and_asset_errors",
       "status": "PASS",
       "passed": true,
-      "detail": "consoleErr=0 pageErr=0 missing=[] failed=[] loadedTex=283"
+      "detail": "consoleErr=0 pageErr=0 missing=[] failed=[] loadedTex=288"
     },
     {
       "id": "T03_zero_blue_glitch_boxes",
@@ -25,7 +25,7 @@
       "id": "T04_buildings_persist_on_approach",
       "status": "PASS",
       "passed": true,
-      "detail": "drawCalls@approach=[166, 144, 144, 172]"
+      "detail": "drawCalls@approach=[143, 140, 137, 168]"
     },
     {
       "id": "T05_corral_fence_posts_and_colliders",
@@ -79,19 +79,19 @@
       "id": "T13_living_horses_multi_state",
       "status": "PASS",
       "passed": true,
-      "detail": "states=['flee', 'gallop', 'graze', 'idle', 'stop', 'trot']"
+      "detail": "states=['flee', 'gallop', 'graze', 'idle', 'stop', 'trot', 'walk']"
     },
     {
       "id": "T14_living_town_dog_realistic_scale",
       "status": "PASS",
       "passed": true,
-      "detail": "dogs=[{'id': 'poi_dog_poi_1879_bandit_camp_1', 'w': 0.52, 'h': 0.78, 'state': 'walk', 'seen': ['patrol', 'walk', 'sniff']}, {'id': 'dustwater_dog', 'w': 0.68, 'h': 0.76, 'state': 'follow', 'seen': ['idle', 'sniff', 'walk', 'follow']}, {'id': 'fort_rio_lobo_dog', 'w': 0.68, 'h': 0.76, 'state': 'sniff', 'seen': ['idle', 'walk', 'sniff', 'bark']}]"
+      "detail": "dogs=[{'id': 'poi_dog_poi_1879_bandit_camp_2', 'w': 0.52, 'h': 0.78, 'state': 'walk', 'seen': ['patrol', 'sniff', 'walk']}, {'id': 'dustwater_dog', 'w': 0.68, 'h': 0.76, 'state': 'idle', 'seen': ['idle']}, {'id': 'fort_rio_lobo_dog', 'w': 0.68, 'h': 0.76, 'state': 'idle', 'seen': ['idle', 'sniff']}]"
     },
     {
       "id": "T15_living_birds_staggered_takeoff_and_flight",
       "status": "PASS",
       "passed": true,
-      "detail": "takeoffs=5 birds=57"
+      "detail": "takeoffs=5 birds=54"
     },
     {
       "id": "T16_directional_damage_arc_front_back_left_right",
@@ -115,7 +115,7 @@
       "id": "T19_enemies_cannot_shoot_through_walls",
       "status": "PASS",
       "passed": true,
-      "detail": "losAcrossSaloon=False navDebug={'wallBlocks': 0, 'losBlocks': 57, 'projWallHits': 0, 'activePaths': 3}"
+      "detail": "losAcrossSaloon=False navDebug={'wallBlocks': 0, 'losBlocks': 60, 'projWallHits': 0, 'activePaths': 3}"
     },
     {
       "id": "T20_astar_pathfinding_around_obstacles",
@@ -127,7 +127,7 @@
       "id": "T21_nav_debug_overlay_f3",
       "status": "PASS",
       "passed": true,
-      "detail": "navDebug={'wallBlocks': 0, 'losBlocks': 57, 'projWallHits': 0, 'activePaths': 3}"
+      "detail": "navDebug={'wallBlocks': 0, 'losBlocks': 60, 'projWallHits': 0, 'activePaths': 3}"
     },
     {
       "id": "T22_rat_bite_plays_melee_never_gunshot",
@@ -175,7 +175,7 @@
       "id": "T29_doom_infinite_weighted_traits_and_rarity",
       "status": "PASS",
       "passed": true,
-      "detail": "eliteTrait=super"
+      "detail": "eliteTrait=titan"
     },
     {
       "id": "T30_hnd_full_arsenal_12_slots",
@@ -223,7 +223,7 @@
       "id": "T37_large_coherent_biomes_macro_scale",
       "status": "PASS",
       "passed": true,
-      "detail": "biomesAcross800m={'pine_timber': 123, 'river_valley': 22, 'sage_badlands': 53, 'occult_rift': 47, 'alkali_flats': 20, 'desert_mesa': 118, 'red_canyon': 58}"
+      "detail": "biomesAcross800m={'pine_timber': 111, 'river_valley': 23, 'sage_badlands': 44, 'occult_rift': 51, 'alkali_flats': 20, 'desert_mesa': 136, 'red_canyon': 56}"
     },
     {
       "id": "T38_18_algorithmic_poi_categories_multi_seed",
@@ -271,7 +271,7 @@
       "id": "T45_dynamic_night_encounters_out_of_fov",
       "status": "PASS",
       "passed": true,
-      "detail": "{'enemiesCount': 8, 'nightSpawns': 4, 'corpsesCount': 0, 'corpsesCleaned': 2, 'dangerRating': 0.58}"
+      "detail": "{'enemiesCount': 7, 'nightSpawns': 3, 'corpsesCount': 0, 'corpsesCleaned': 2, 'dangerRating': 0.58}"
     },
     {
       "id": "T46_human_music_and_biome_ambience_director",
@@ -295,13 +295,13 @@
       "id": "T49_performance_budget_and_memory",
       "status": "PASS",
       "passed": true,
-      "detail": "drawCalls=167 consoleErrors=0 errs=[]"
+      "detail": "drawCalls=163 consoleErrors=0 errs=[]"
     },
     {
       "id": "T50_repo_size_and_clean_provenance",
-      "status": "PASS",
-      "passed": true,
-      "detail": "repoSizeMB=123"
+      "status": "FAIL",
+      "passed": false,
+      "detail": "repoSizeMB=130"
     }
   ]
 }

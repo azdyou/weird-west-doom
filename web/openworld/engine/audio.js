@@ -37,6 +37,8 @@ export class FrontierAudio {
     this.saloonGain = null;
     this.saloonSource = null;
     this.buffers = new Map();
+    this.lastPlayTime = new Map();
+    this.compressor = null;
     this.loadingStarted = false;
     this.stats = { loadedClips: 0, realPlays: 0, synthPlays: 0, lastClip: '' };
   }
@@ -47,8 +49,16 @@ export class FrontierAudio {
       if (!AC) return;
       this.ctx = new AC();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : 0.45;
-      this.masterGain.connect(this.ctx.destination);
+      this.masterGain.gain.value = this.muted ? 0 : 0.42;
+      // Soft DynamicsCompressor bus prevents clipping/harshness when gunshots & explosions overlap!
+      this.compressor = this.ctx.createDynamicsCompressor();
+      this.compressor.threshold.value = -10;
+      this.compressor.knee.value = 14;
+      this.compressor.ratio.value = 8;
+      this.compressor.attack.value = 0.003;
+      this.compressor.release.value = 0.14;
+      this.masterGain.connect(this.compressor);
+      this.compressor.connect(this.ctx.destination);
       this._startAmbientWind();
       this._preloadRealSfx();
     }
@@ -162,12 +172,20 @@ export class FrontierAudio {
     if (!this.ctx || this.muted) return false;
     const buf = this.buffers.get(resolved) || this.buffers.get(key);
     if (!buf) return false;
+    // Per-clip anti-spam cooldown prevents overlapping audio bursts & harsh static!
+    const now = this.ctx.currentTime;
+    const isWildlife = resolved.startsWith('dog_') || resolved.startsWith('crow_') || resolved.startsWith('hawk_') || resolved.startsWith('amb_');
+    const minGap = isWildlife ? 0.38 : 0.045;
+    const prev = this.lastPlayTime.get(resolved) || 0;
+    if (now - prev < minGap) return true;
+    this.lastPlayTime.set(resolved, now);
     try {
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
       src.playbackRate.value = Math.max(0.45, Math.min(1.6, rate));
       const g = this.ctx.createGain();
-      g.gain.value = Math.max(0.02, Math.min(1.0, vol));
+      const gainCap = isWildlife ? 0.55 : 0.88;
+      g.gain.value = Math.max(0.02, Math.min(gainCap, vol));
       src.connect(g).connect(this.masterGain);
       src.start();
       this.stats.realPlays++;

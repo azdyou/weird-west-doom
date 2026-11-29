@@ -316,9 +316,11 @@ export class HndWeaponController {
   startQuickdraw(audio) {
     if (this.quickdrawActive) return false;
     this.quickdrawActive = true;
-    this.quickdrawTimer = 3.8;
+    this.quickdrawTimer = 4.2;
     this.quickdrawTargets = [];
-    this.activeIdx = 1; // Draw Thunderhawk Revolver!
+    this.quickdrawBurstQueue = [];
+    this.quickdrawBurstTimer = 0;
+    this.activeIdx = 1; // Draw Thunderhawk Revolver in HND QDRW stance!
     this.playAnim('quickdraw', 'revolver_quickdraw', 0.07);
     audio?.playReal('hnd_quickdraw_slow', 0.72);
     audio?.playReal('hnd_quickdraw_bell', 0.62);
@@ -362,10 +364,10 @@ export class HndWeaponController {
 
   triggerWhipParryOverlay(audio) {
     if (this.parryCooldown > 0) return false;
-    this.parryWindow = 0.22; // 220ms timed ULTRAKILL parry window!
+    this.parryWindow = 0.32; // Generous 320ms HND Bullwhip parry window!
     this.parryCooldown = 0.42;
-    this.whipOverlayTimer = 0.30;
-    this.playAnim('alt', 'whip_alt', 0.048);
+    this.whipOverlayTimer = 0.34;
+    this.playAnim('alt', 'whip_alt', 0.046);
     audio?.playReal('hnd_whip_swing', 0.78);
     return true;
   }
@@ -532,7 +534,7 @@ export class HndWeaponController {
 
   startSlide(audio) { return this.startCombatSlide(0, -1, audio); }
 
-  getTimeScale() { return this.quickdrawActive ? 0.28 : 1.0; }
+  getTimeScale() { return this.quickdrawActive ? 0.18 : 1.0; }
 
   getDrawInfo() {
     const sp = this.getCurrentSpriteInfo();
@@ -626,11 +628,11 @@ export class HndWeaponController {
       return { kind: 'tool', weapon: def.key, dmg: def.dmg };
     }
 
-    // 4. Corzo's Bullwhip (Repaired full frame cycle + ULTRAKILL 220ms Timed Parry Window!)
+    // 4. Corzo's Bullwhip (Authentic HND wide-arc -24/0/+24 deg projectile parry + melee lash!)
     if (def.key === 'whip') {
       this.cooldown = def.fireRate;
       this.recoil = 0.55;
-      this.parryWindow = 0.22; // Opens timed parry window!
+      this.parryWindow = 0.32; // Generous 320ms reliable timed parry window!
       this.parryCooldown = 0.36;
       this.playAnim(isAlt ? 'alt' : 'fire', (isAlt && def.altSeq) ? def.altSeq : def.fireSeq, 0.048);
       audio?.playReal(def.fireSfx, 0.80);

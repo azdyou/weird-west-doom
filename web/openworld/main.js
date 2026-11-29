@@ -392,20 +392,15 @@ class UnifiedWeirdWestGame {
   _fireCurrentWeapon(isAlt = false) {
     const def = this.weapons.getWeaponDef();
 
-    // Quickdraw Deadeye burst execution when firing while Quickdraw is active!
+    // Authentic High Noon Drifter Quickdraw Deadeye sequential fan-fire execution!
     if (this.weapons.quickdrawActive && def.kind === 'gun') {
       const locked = this.director.enemies.filter((e) => e.lockedTarget);
       if (locked.length > 0) {
-        for (const e of locked) {
-          e.lockedTarget = false;
-          const idx = this.director.enemies.indexOf(e);
-          if (idx >= 0) {
-            this._damageEnemy(idx, Math.round(def.dmg * 1.85), true);
-          }
-        }
-        this.weapons.toggleQuickdraw(this.audio);
-        this.audio.playGunshot(def.key);
-        this.hud.toast(`QUICKDRAW DEADEYE — ${locked.length} target${locked.length > 1 ? 's' : ''} dropped!`);
+        this.weapons.quickdrawBurstQueue = locked.map((e) => ({ enemy: e, dmg: Math.round(def.dmg * 1.85), wepKey: def.key }));
+        this.weapons.quickdrawBurstTimer = 0.01;
+        this.weapons.quickdrawActive = false;
+        this.weapons.quickdrawTimer = 0;
+        this.hud.toast(`QUICKDRAW DEADEYE — Fanning ${locked.length} marked target${locked.length > 1 ? 's' : ''}!`);
         return;
       }
     }
@@ -500,7 +495,7 @@ class UnifiedWeirdWestGame {
       const hitBarrel = this._raycastTntBarrel(eye, rx, ry, rz, maxRange);
       if (hitBarrel) { this._detonateBarrel(hitBarrel); continue; }
 
-      // Raycast active enemies (blocked cleanly by solid building walls!)
+      // Raycast active enemies AND living frontier wildlife (horses, friendly/guard dogs, birds!)
       const wallCols = this.inDungeon ? this.dungeon.colliders : this.streamer.getNearbyColliders(eye.x, eye.z, 40);
       let bestIdx = -1, bestT = maxRange;
       for (let i = 0; i < this.director.enemies.length; i++) {
@@ -516,8 +511,33 @@ class UnifiedWeirdWestGame {
           bestIdx = i;
         }
       }
+      let bestAnimal = null;
+      if (!this.inDungeon) {
+        for (const a of this.wildlife.animals.values()) {
+          if (a.state === 'dead') continue;
+          const ax = a.wx - eye.x, ay = (a.wy + a.h * 0.50) - eye.y, az = a.wz - eye.z;
+          const proj = ax * rx + ay * ry + az * rz;
+          if (proj < 0.4 || proj > bestT) continue;
+          const perpX = ax - rx * proj, perpY = ay - ry * proj, perpZ = az - rz * proj;
+          const hitR = Math.max(0.55, a.w * 0.52);
+          if (Math.hypot(perpX, perpZ) <= hitR && Math.abs(perpY) <= Math.max(0.55, a.h * 0.62)) {
+            if (segmentHitsSolidWall(eye.x, eye.y, eye.z, a.wx, a.wy + a.h * 0.45, a.wz, wallCols)) continue;
+            bestT = proj;
+            bestIdx = -1;
+            bestAnimal = a;
+          }
+        }
+      }
       if (bestIdx >= 0) {
         this._damageEnemy(bestIdx, dmg, isSilver);
+      } else if (bestAnimal) {
+        const killed = this.wildlife.damageAnimal(bestAnimal, dmg, this.audio);
+        this.director.hitMarker = 1.0;
+        this.hud.spawnImpactParticles('blood', 6);
+        if (killed) {
+          this.inventory.add('raw_meat', 1);
+          this.hud.toast(`Killed ${bestAnimal.kind.replace('_', ' ')} (+1 Frontier Meat)`);
+        }
       }
     }
   }
@@ -590,6 +610,13 @@ class UnifiedWeirdWestGame {
       const e = this.director.enemies[i];
       const d = Math.hypot(e.wx - wx, e.wz - wz);
       if (d <= radius) this._damageEnemy(i, Math.round(dmg * (1 - d / (radius * 1.25))), false);
+    }
+    if (!this.inDungeon) {
+      for (const a of this.wildlife.animals.values()) {
+        if (a.state === 'dead') continue;
+        const d = Math.hypot(a.wx - wx, a.wz - wz);
+        if (d <= radius) this.wildlife.damageAnimal(a, Math.round(dmg * (1 - d / (radius * 1.25))), this.audio);
+      }
     }
     // Chain-react nearby TNT barrels!
     for (const ch of this.streamer.chunks.values()) {
@@ -825,16 +852,38 @@ class UnifiedWeirdWestGame {
       this.hud.toast(`[${rarity.name.toUpperCase()} LOOT] +$${goldGain} Gold, +${2 + rarity.bonusQty} Silver Ore, +${6 + rarity.bonusQty * 2} Silver Rounds!`);
       return;
     }
-    if (it.kind === 'ore_silver' || it.kind === 'ore_iron' || it.kind === 'ore_coal' || it.kind === 'berries' || it.kind === 'harvest_berry') {
-      const rewardId = it.kind === 'ore_silver' ? 'silver_ore' : it.kind === 'ore_iron' ? 'iron_ore' : it.kind === 'ore_coal' ? 'coal' : 'wild_berries';
-      this.inventory.add(rewardId, 2);
-      if (it.kind === 'berries') {
-        const cx = Math.floor(it.wx / CHUNK_SIZE), cz = Math.floor(it.wz / CHUNK_SIZE);
-        this.stateStore.markHarvested(`${cx},${cz}`, it.id);
-        this.streamer.rebuildChunk(`${cx},${cz}`);
+    if (it.kind === 'di_limbo_altar' && this.dungeon) {
+      if ((this.director.soulShards || 0) < 15) {
+        this.audio.playReal('di_trap_slow', 0.55);
+        this.hud.toast(`Limbo Soul Altar requires 15 Soul Shards (you have ${this.director.soulShards || 0}). Slay demons or raid secret caches!`);
+        return;
       }
-      this.audio.playReal('hnd_pickup', 0.7);
-      this.hud.toast(`Gathered +2 ${ITEM_DEFS[rewardId]?.name || rewardId}!`);
+      this.director.soulShards -= 15;
+      this.director.maxHp += 15;
+      this.director.hp = this.director.maxHp;
+      this.inventory.add('ammo_silver', 12);
+      this.dungeon.limboShopUsed = (this.dungeon.limboShopUsed || 0) + 1;
+      this.audio.playReal('di_powerup', 0.85);
+      this.hud.toast(`LIMBO BLESSING! +15 Max HP (${this.director.maxHp}), Full Heal & +12 Silver Rounds!`);
+      return;
+    }
+    if (it.kind === 'di_soul_cache' && this.dungeon) {
+      const pk = this.dungeon.pickups.find((p) => p.id === it.id);
+      if (pk) pk.collected = true;
+      this.dungeon.interactables = this.dungeon.interactables.filter((x) => x.id !== it.id);
+      this.director.soulShards += 12;
+      this.inventory.add('silver_ore', 2);
+      this.audio.playReal('di_powerup', 0.78);
+      this.hud.toast('Claimed Soul Shard Cache! +12 Soul Shards & +2 Silver Ore!');
+      return;
+    }
+    if (it.kind === 'berries' || it.kind === 'harvest_berry') {
+      this.inventory.add('wild_berries', 2);
+      const cx = Math.floor(it.wx / CHUNK_SIZE), cz = Math.floor(it.wz / CHUNK_SIZE);
+      this.stateStore.markHarvested(`${cx},${cz}`, it.id);
+      this.streamer.rebuildChunk(`${cx},${cz}`);
+      this.audio.playReal('hnd_pickup', 0.65);
+      this.hud.toast(`Foraged +2 ${ITEM_DEFS.wild_berries?.name || 'Wild Berries'}!`);
     }
   }
 
@@ -1359,14 +1408,50 @@ class UnifiedWeirdWestGame {
 
     if (this.buildMode.active) this._updateBuildGhost();
 
-    // Quickdraw Deadeye target painting near center reticle!
+    // Authentic High Noon Drifter Quickdraw Deadeye target painting (max 8 chambers, shrinking TRGTA0 reticle + chime!)
     if (this.weapons.quickdrawActive) {
       const dir = this._getAimDir();
+      let lockedCount = this.director.enemies.filter((e) => e.lockedTarget).length;
       for (const e of this.director.enemies) {
+        if (e.lockedTarget) {
+          e.lockAge = (e.lockAge || 0) + dt;
+          continue;
+        }
+        if (lockedCount >= 8) break;
         const dx = e.wx - this.player.pos.x, dz = e.wz - this.player.pos.z;
         const dist = Math.hypot(dx, dz);
-        if (dist < 42 && (dx * dir.x + dz * dir.z) / Math.max(0.1, dist) > 0.92) {
+        if (dist < 48 && (dx * dir.x + dz * dir.z) / Math.max(0.1, dist) > 0.88) {
           e.lockedTarget = true;
+          e.lockAge = 0;
+          lockedCount++;
+          this.audio.playReal('hnd_quickdraw_target', 0.78);
+        }
+      }
+      // Auto-execute burst if Quickdraw timer expires with locked targets!
+      if (this.weapons.quickdrawTimer <= 0.06 && lockedCount > 0) {
+        const def = this.weapons.getWeaponDef();
+        const locked = this.director.enemies.filter((e) => e.lockedTarget);
+        this.weapons.quickdrawBurstQueue = locked.map((e) => ({ enemy: e, dmg: Math.round(def.dmg * 1.85), wepKey: def.key }));
+        this.weapons.quickdrawBurstTimer = 0.01;
+        this.weapons.quickdrawActive = false;
+        this.weapons.quickdrawTimer = 0;
+      }
+    }
+
+    // Sequential HND Fan-Fire Deadeye Burst Playback (0.095s staggered revolver shots!)
+    if (this.weapons.quickdrawBurstQueue && this.weapons.quickdrawBurstQueue.length > 0) {
+      this.weapons.quickdrawBurstTimer -= dt;
+      if (this.weapons.quickdrawBurstTimer <= 0) {
+        this.weapons.quickdrawBurstTimer = 0.095;
+        const shot = this.weapons.quickdrawBurstQueue.shift();
+        if (shot && shot.enemy) {
+          shot.enemy.lockedTarget = false;
+          const idx = this.director.enemies.indexOf(shot.enemy);
+          this.weapons.recoil = 0.9;
+          this.weapons.muzzleFlash = 1.0;
+          this.weapons.playAnim('fire', 'revolver_fire', 0.042);
+          this.audio.playReal('hnd_revolver_fire', 0.78) || this.audio.playGunshot(shot.wepKey);
+          if (idx >= 0) this._damageEnemy(idx, shot.dmg, true);
         }
       }
     }
@@ -1430,12 +1515,14 @@ class UnifiedWeirdWestGame {
     const biome = sampleBiome(this.player.pos.x, this.player.pos.z);
     const bossActive = this.director.enemies.some((e) => e.boss && e.alerted);
     const inCombat = this.director.enemies.some((e) => !e.wildlife && e.alerted && Math.hypot(e.wx - this.player.pos.x, e.wz - this.player.pos.z) < 42);
-    const nearWater = !this.inDungeon && sampleRiverInfo(this.player.pos.x, this.player.pos.z).rDist < 24;
+    const rDist = this.inDungeon ? 999 : sampleRiverInfo(this.player.pos.x, this.player.pos.z).rDist;
+    const waterProximity = this.inDungeon ? 0 : Math.max(0, Math.min(1, 1 - (rDist - 5) / 14));
+    const nearWater = waterProximity > 0.05;
     const nearFire = this.nearestInteract?.kind === 'campfire';
     this.musicDirector.update(dt, {
       bossActive, inCombat, inDungeon: this.inDungeon, inTown, isNight,
       biomeId: biome.id, pressure: this.director.pressure,
-      weatherWind: WEATHER_MODES[this.weatherIdx].wind, nearWater, nearFire,
+      weatherWind: WEATHER_MODES[this.weatherIdx].wind, nearWater, waterProximity, nearFire,
     });
 
     this._updateDynamicWorld(dt * timeScale);
@@ -1738,6 +1825,18 @@ class UnifiedWeirdWestGame {
       const isBag = dr.tex === 'gold_bag';
       list.push({ tex: dr.tex, wx: dr.wx, wy: dr.wy + Math.sin(dr.bob) * 0.06, wz: dr.wz, w: isBag ? 0.68 : 0.84, h: isBag ? 0.76 : 0.76 });
     }
+    // Authentic HND Shrinking Gold Quickdraw Lock Reticle (`hnd_qd_target` / TRGTA0!) over marked foes
+    if (this.weapons.quickdrawActive || (this.weapons.quickdrawBurstQueue && this.weapons.quickdrawBurstQueue.length > 0)) {
+      for (const e of this.director.enemies) {
+        if (!e.lockedTarget) continue;
+        const shrink = Math.max(0.75, 1.55 - (e.lockAge || 0) * 1.4);
+        list.push({
+          tex: 'hnd_qd_target',
+          wx: e.wx, wy: e.wy + e.h * 0.42, wz: e.wz,
+          w: shrink, h: shrink, emissive: true,
+        });
+      }
+    }
     return list;
   }
 
@@ -1767,6 +1866,7 @@ class UnifiedWeirdWestGame {
   // Diagnostic & Automated 24-Point Gameplay Proof Bridge
   _exposeDiagnostics() {
     window.__WEIRD_WEST__ = {
+      _app: this,
       startGame: () => document.getElementById('btn-new-game')?.click(),
       getState: () => ({
         ready: this.ready,
