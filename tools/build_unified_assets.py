@@ -62,6 +62,7 @@ for d in (HND_DIR, TEX_DIR, SPR_DIR, SFX_DIR):
 HND_PK3 = os.path.join(ROOT, "web/cowboy/hnd_gunslinger.pk3")
 FIST_PK3 = os.path.join(ROOT, "web/cowboy/fistful_world.pk3")
 WW_PK3 = os.path.join(ROOT, "web/cowboy/weird_west.pk3")
+DI_PK3 = "/opt/cowboy-work/extracted/doom_infinite/Doom Infinite v0.978.6 Demo.pk3"
 SURV_SRC = "/opt/cowboy-work/research_repos/survivalism/src"
 PLAYPAL_WAD = "/opt/cowboy-work/freedoom2_slim.wad"
 
@@ -140,6 +141,76 @@ def load_any_sprite(data):
         return im, im.width // 2, im.height
     except Exception:
         return decode_doom_patch(data)
+
+
+def key_black_fx_alpha(im, black_thresh=24):
+    """Convert opaque black-background additive explosion/fire/energy FX sprites into
+    true smooth-alpha RGBA so ZERO black rectangular boxes EVER render around blasts!"""
+    im = im.convert("RGBA")
+    w, h = im.size
+    px = im.load()
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                px[x, y] = (0, 0, 0, 0)
+                continue
+            lum = max(r, g, b)
+            if lum <= black_thresh:
+                px[x, y] = (0, 0, 0, 0)
+            else:
+                # Smooth ramp from black_thresh -> full fiery alpha while preserving warm flame hues
+                fa = min(255, int(((lum - black_thresh) / max(1, 145 - black_thresh)) * 255))
+                fa = min(a, fa)
+                # Subtle un-premultiply lift on soft dark fringes so zero grey/black edge halo appears
+                boost = min(1.35, 255.0 / max(120, lum)) if lum < 140 else 1.0
+                px[x, y] = (
+                    min(255, int(r * boost)),
+                    min(255, int(g * boost)),
+                    min(255, int(b * boost)),
+                    fa,
+                )
+    return im
+
+
+def strip_border_black_bg(im, thresh=14):
+    """Flood-fill opaque near-black pixels connected to the outer border to true alpha=0."""
+    im = im.convert("RGBA")
+    w, h = im.size
+    px = im.load()
+    stack = []
+    visited = bytearray(w * h)
+    for x in range(w):
+        for y in (0, h - 1):
+            r, g, b, a = px[x, y]
+            if a > 0 and max(r, g, b) <= thresh:
+                stack.append((x, y))
+                visited[y * w + x] = 1
+    for y in range(h):
+        for x in (0, w - 1):
+            r, g, b, a = px[x, y]
+            if a > 0 and max(r, g, b) <= thresh and not visited[y * w + x]:
+                stack.append((x, y))
+                visited[y * w + x] = 1
+    while stack:
+        cx, cy = stack.pop()
+        px[cx, cy] = (0, 0, 0, 0)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx, ny = cx + dx, cy + dy
+            if 0 <= nx < w and 0 <= ny < h and not visited[ny * w + nx]:
+                r, g, b, a = px[nx, ny]
+                if a > 0 and max(r, g, b) <= thresh:
+                    visited[ny * w + nx] = 1
+                    stack.append((nx, ny))
+    return im
+
+
+def save_soft_alpha_rgba(im, out_path, max_dim=None):
+    """Save RGBA PNG preserving smooth semi-transparent alpha (critical for explosions/FX!)."""
+    im = im.convert("RGBA")
+    if max_dim and (im.width > max_dim or im.height > max_dim):
+        im.thumbnail((max_dim, max_dim), Image.Resampling.BILINEAR)
+    im.save(out_path, format="PNG", optimize=True)
 
 
 def save_compact_rgba(im, out_path, max_dim=None):
@@ -1075,8 +1146,127 @@ with zipfile.ZipFile(FIST_FULL_SRC) as zf:
     smd = ImageDraw.Draw(smoke)
     for sx, sy, sr, a in ((24, 30, 14, 115), (18, 22, 12, 95), (30, 20, 11, 90), (24, 14, 10, 75)):
         smd.ellipse([sx - sr, sy - sr, sx + sr, sy + sr], fill=(208, 198, 186, a))
-    save_compact_rgba(smoke, os.path.join(SPR_DIR, "smoke_puff.png"), max_dim=48)
+    save_soft_alpha_rgba(smoke, os.path.join(SPR_DIR, "smoke_puff.png"), max_dim=48)
     spr_manifest["sprites"]["smoke_puff"] = {"w": 48, "h": 48, "src": "WEIRD_WEST_VFX", "orig": "smoke_puff.png"}
+
+# ==============================================================================
+# 3B. PRIORITY #1 TRANSPARENCY FIX: KEY BLACK BACKGROUNDS ON EXPLOSIONS & FX!
+# ==============================================================================
+for fx_key in ("fx_expl_1", "fx_expl_2", "fx_flame"):
+    p = os.path.join(SPR_DIR, fx_key + ".png")
+    if os.path.exists(p):
+        im = Image.open(p).convert("RGBA")
+        im = key_black_fx_alpha(im, black_thresh=26)
+        save_soft_alpha_rgba(im, p, max_dim=112)
+        spr_manifest["sprites"][fx_key] = {"w": im.width, "h": im.height, "src": "HND_FX_ALPHA", "orig": fx_key + ".png"}
+
+for clean_key in ("dog_w1", "dog_w2", "dog_w3", "dog_w4", "dog_atk1", "dog_atk2", "dog_hurt", "snake_oil"):
+    p = os.path.join(SPR_DIR, clean_key + ".png")
+    if os.path.exists(p):
+        im = strip_border_black_bg(Image.open(p), thresh=16)
+        save_compact_rgba(im, p)
+
+# ==============================================================================
+# 3C. EXTRACT AUTHENTIC ASSETS DIRECTLY FROM DOOM INFINITE v0.978.6 DEMO PK3!
+#     (Real Dungeon Walls, Doors, Switches, Flats, Floor Traps, Explosions,
+#      Keys, Projectiles & Real DOOM Infinite Audio!)
+# ==============================================================================
+di_tex_ok = 0
+di_spr_ok = 0
+di_sfx_ok = 0
+if os.path.exists(DI_PK3):
+    with zipfile.ZipFile(DI_PK3) as zdi:
+        di_pal = zdi.read("PLAYPAL")[:768] if "PLAYPAL" in zdi.namelist() else PLAYPAL
+
+        def decode_di_img(entry_name, is_flat=False):
+            raw = zdi.read(entry_name)
+            if is_flat and len(raw) == 4096:
+                rgb = bytearray(64 * 64 * 3)
+                for idx, c in enumerate(raw):
+                    rgb[idx * 3] = di_pal[c * 3]
+                    rgb[idx * 3 + 1] = di_pal[c * 3 + 1]
+                    rgb[idx * 3 + 2] = di_pal[c * 3 + 2]
+                return Image.frombytes("RGB", (64, 64), bytes(rgb)).convert("RGBA")
+            if raw[:8] == b"\x89PNG\r\n\x1a\n":
+                return Image.open(io.BytesIO(raw)).convert("RGBA")
+            try:
+                return Image.open(io.BytesIO(raw)).convert("RGBA")
+            except Exception:
+                im, _, _ = decode_doom_patch(raw, pal=di_pal)
+                return im
+
+        # Real DOOM Infinite Wall, Door, Switch & Flat Textures
+        DI_TEX_JOBS = [
+            ("di_hell_wall.png",      "TEXTURES/DOOMORG/HELL6_1",       False),
+            ("di_hell_trim.png",      "TEXTURES/DOOMORG/HELL8_3",       False),
+            ("di_tech_wall.png",      "TEXTURES/DOOMORG/COMP01_1",      False),
+            ("di_stone_wall.png",     "patches/WALLS/MWALL11A",         False),
+            ("di_brick_wall.png",     "patches/WALLS/MWALL12A",         False),
+            ("di_cursed_wall.png",    "patches/CURSED/MBLCUR1.lmp",     False),
+            ("di_cursed_floor.png",   "patches/CURSED/CURFLOR1.png",    False),
+            ("di_door.png",           "TEXTURES/DOOMORG/DOOR2_3",       False),
+            ("di_door_locked.png",    "patches/DOORS/SSDOOR1.lmp",      False),
+            ("di_door_exit.png",      "patches/DOORS/SSDOOR2.lmp",      False),
+            ("di_switch_off.png",     "patches/SWITCHES/SWTCH01OFF.png",False),
+            ("di_switch_on.png",      "patches/SWITCHES/SWTCH01ON.png", False),
+            ("di_exit_switch_off.png","patches/SWITCHES/SWTCH03OFF.png",False),
+            ("di_exit_switch_on.png", "patches/SWITCHES/SWTCH03ON.png", False),
+            ("di_flat_marble.png",    "flats/MARBLEF1",                 True),
+            ("di_flat_metal.png",     "flats/METALFL2",                 True),
+            ("di_flat_stone.png",     "flats/CGFLAT11",                 True),
+            ("di_flat_ceil.png",      "flats/CGFLAT31",                 True),
+            ("di_flat_tech.png",      "flats/COMPFL1",                  True),
+        ]
+        di_names = set(zdi.namelist())
+        for out_fn, lump_path, is_flat in DI_TEX_JOBS:
+            if lump_path in di_names:
+                im = decode_di_img(lump_path, is_flat=is_flat)
+                save_compact_tex(im, os.path.join(TEX_DIR, out_fn), size=128)
+                di_tex_ok += 1
+
+        # Real DOOM Infinite Sprites (Floor Traps, Explosions, Blitz FX, Master Skull Key, Projectiles!)
+        DI_SPR_JOBS = [
+            ("di_trap_expl",      "sprites/TRAPS/TRAPA0.lmp",                 False, 64),
+            ("di_trap_poison",    "sprites/TRAPS/TRAPB0.lmp",                 False, 64),
+            ("di_trap_slow",      "sprites/TRAPS/TRAPC0.png",                 False, 64),
+            ("di_trap_spikes",    "sprites/TRAPS/TRAPD0.png",                 False, 64),
+            ("di_expl_burst",     "sprites/FX/MISLE0.lmp",                    True,  96),
+            ("di_blitz_fx",       "sprites/FX/FX01B0.png",                    True,  84),
+            ("di_infinity_sigil", "sprites/FX/FX01D0.png",                    True,  96),
+            ("di_cluster_bomb",   "sprites/PROJECTILES/BOMBA0",               False, 56),
+            ("di_nightmare_orb",  "sprites/PROJECTILES/BLOODHEXER/BHPRA0.lmp",True,  64),
+            ("di_imp_fireball",   "sprites/PROJECTILES/BALBA1A5",             True,  64),
+            ("di_key_skull",      "sprites/PICKUPS/MSKUA0.lmp",               False, 56),
+            ("di_soul_token",     "sprites/PICKUPS/TOKEN/INTKA0.png",         False, 56),
+            ("di_quad_relic",     "sprites/PICKUPS/QUADA0.png",               False, 56),
+        ]
+        for out_key, lump_path, soft_fx, max_d in DI_SPR_JOBS:
+            if lump_path in di_names:
+                im = decode_di_img(lump_path, is_flat=False)
+                if soft_fx:
+                    im = key_black_fx_alpha(im, black_thresh=22)
+                    save_soft_alpha_rgba(im, os.path.join(SPR_DIR, out_key + ".png"), max_dim=max_d)
+                else:
+                    im = strip_border_black_bg(im, thresh=16)
+                    save_compact_rgba(im, os.path.join(SPR_DIR, out_key + ".png"), max_dim=max_d)
+                spr_manifest["sprites"][out_key] = {"w": im.width, "h": im.height, "src": "DOOM_INFINITE_0978_6", "orig": lump_path}
+                di_spr_ok += 1
+
+        # Real DOOM Infinite Audio (Traps, Monster Blitz, Imp Charge, Powerup!)
+        DI_SFX_JOBS = [
+            ("sounds/TRAPS/TRAPSN4.wav",          "di_trap_start",  2.0),
+            ("sounds/TRAPS/TRAPSN5.wav",          "di_trap_blast",  2.0),
+            ("sounds/TRAPS/TRAPSN6.wav",          "di_trap_slow",   2.0),
+            ("sounds/MONSTERS/BLITZ/BLITZ1.lmp",  "di_blitz",       1.8),
+            ("sounds/IMPCHR",                     "di_imp_charge",  1.8),
+            ("sounds/POWERUPS/PPWFX01.wav",       "di_powerup",     2.2),
+        ]
+        for lump_path, out_key, max_s in DI_SFX_JOBS:
+            if lump_path in di_names:
+                if convert_audio_to_ogg(zdi.read(lump_path), os.path.join(SFX_DIR, out_key + ".ogg"), max_sec=max_s):
+                    di_sfx_ok += 1
+
+    print(f"[3C/4] Extracted REAL DOOM Infinite v0.978.6 assets: {di_tex_ok} textures/flats, {di_spr_ok} sprites, {di_sfx_ok} SFX!")
 
 # Keep clean compatibility aliases for any existing renderer keys
 with open(os.path.join(SPR_DIR, "spr_manifest.json"), "w") as f:

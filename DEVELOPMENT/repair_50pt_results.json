@@ -13,7 +13,7 @@
       "id": "T02_zero_console_and_asset_errors",
       "status": "PASS",
       "passed": true,
-      "detail": "consoleErr=0 pageErr=0 missing=[] failed=[] loadedTex=251"
+      "detail": "consoleErr=0 pageErr=0 missing=[] failed=[] loadedTex=283"
     },
     {
       "id": "T03_zero_blue_glitch_boxes",
@@ -25,19 +25,19 @@
       "id": "T04_buildings_persist_on_approach",
       "status": "PASS",
       "passed": true,
-      "detail": "drawCalls@approach=[147, 144, 143, 171]"
+      "detail": "drawCalls@approach=[166, 144, 144, 172]"
     },
     {
       "id": "T05_corral_fence_posts_and_colliders",
       "status": "PASS",
       "passed": true,
-      "detail": "nearbyColliders=22 corralHorses=11"
+      "detail": "nearbyColliders=27 corralHorses=11"
     },
     {
       "id": "T06_cow_skull_grounded_and_scaled",
       "status": "PASS",
       "passed": true,
-      "detail": "occult_skull scaled to 0.68x0.54 and bottom-trimmed"
+      "detail": "occult_skull scaled to 0.72x0.40 matching PNG aspect"
     },
     {
       "id": "T07_species_matched_tree_stumps",
@@ -79,19 +79,19 @@
       "id": "T13_living_horses_multi_state",
       "status": "PASS",
       "passed": true,
-      "detail": "states=['flee', 'gallop', 'graze', 'idle', 'stop', 'trot', 'walk']"
+      "detail": "states=['flee', 'gallop', 'graze', 'idle', 'stop', 'trot']"
     },
     {
       "id": "T14_living_town_dog_realistic_scale",
       "status": "PASS",
       "passed": true,
-      "detail": "dogs=[{'id': 'poi_dog_poi_1879_bandit_camp_1', 'w': 0.78, 'h': 0.68, 'state': 'walk', 'seen': ['patrol', 'sniff', 'walk']}, {'id': 'dustwater_dog', 'w': 0.78, 'h': 0.68, 'state': 'idle', 'seen': ['idle', 'sniff', 'walk', 'follow']}, {'id': 'fort_rio_lobo_dog', 'w': 0.78, 'h': 0.68, 'state': 'sniff', 'seen': ['idle', 'walk', 'bark', 'sniff']}]"
+      "detail": "dogs=[{'id': 'poi_dog_poi_1879_bandit_camp_1', 'w': 0.52, 'h': 0.78, 'state': 'walk', 'seen': ['patrol', 'walk', 'sniff']}, {'id': 'dustwater_dog', 'w': 0.68, 'h': 0.76, 'state': 'follow', 'seen': ['idle', 'sniff', 'walk', 'follow']}, {'id': 'fort_rio_lobo_dog', 'w': 0.68, 'h': 0.76, 'state': 'sniff', 'seen': ['idle', 'walk', 'sniff', 'bark']}]"
     },
     {
       "id": "T15_living_birds_staggered_takeoff_and_flight",
       "status": "PASS",
       "passed": true,
-      "detail": "takeoffs=6 birds=71"
+      "detail": "takeoffs=5 birds=57"
     },
     {
       "id": "T16_directional_damage_arc_front_back_left_right",
@@ -109,25 +109,25 @@
       "id": "T18_enemies_cannot_walk_through_walls",
       "status": "PASS",
       "passed": true,
-      "detail": "{'los': False, 'ok': True, 'direct': False, 'pathLen': 15, 'collidersChecked': 26}"
+      "detail": "{'los': False, 'ok': True, 'direct': False, 'pathLen': 15, 'collidersChecked': 29}"
     },
     {
       "id": "T19_enemies_cannot_shoot_through_walls",
       "status": "PASS",
       "passed": true,
-      "detail": "losAcrossSaloon=False navDebug={'wallBlocks': 0, 'losBlocks': 60, 'projWallHits': 0, 'activePaths': 2}"
+      "detail": "losAcrossSaloon=False navDebug={'wallBlocks': 0, 'losBlocks': 57, 'projWallHits': 0, 'activePaths': 3}"
     },
     {
       "id": "T20_astar_pathfinding_around_obstacles",
       "status": "PASS",
       "passed": true,
-      "detail": "{'los': False, 'ok': True, 'direct': False, 'pathLen': 15, 'collidersChecked': 26}"
+      "detail": "{'los': False, 'ok': True, 'direct': False, 'pathLen': 15, 'collidersChecked': 29}"
     },
     {
       "id": "T21_nav_debug_overlay_f3",
       "status": "PASS",
       "passed": true,
-      "detail": "navDebug={'wallBlocks': 0, 'losBlocks': 60, 'projWallHits': 0, 'activePaths': 2}"
+      "detail": "navDebug={'wallBlocks': 0, 'losBlocks': 57, 'projWallHits': 0, 'activePaths': 3}"
     },
     {
       "id": "T22_rat_bite_plays_melee_never_gunshot",
@@ -139,13 +139,13 @@
       "id": "T23_all_12_combat_archetypes_registered_and_distinct",
       "status": "PASS",
       "passed": true,
-      "detail": "archetypes=12 attacks=14"
+      "detail": "archetypes=12 attacks=18"
     },
     {
       "id": "T24_exploder_fuse_telegraph_and_blast",
       "status": "PASS",
       "passed": true,
-      "detail": "executed=['revolver_shot', 'rat_bite', 'lay_hex_trap', 'void_blink_strike', 'aerial_swoop', 'hex_bolt', 'summon_vermin', 'tnt_fuse_blast']"
+      "detail": "executed=['revolver_shot', 'rat_bite', 'lay_hex_trap', 'void_blink_strike', 'aerial_swoop', 'di_hellfire_spread', 'summon_vermin', 'tnt_fuse_blast', 'di_nightmare_salvo']"
     },
     {
       "id": "T25_teleporter_void_blink",
@@ -163,19 +163,19 @@
       "id": "T27_summoner_and_support_behaviors",
       "status": "PASS",
       "passed": true,
-      "detail": "summon=1 hex=5"
+      "detail": "summon=1 hex=0"
     },
     {
       "id": "T28_defender_frontal_shield_and_aerial_wraith",
       "status": "PASS",
       "passed": true,
-      "detail": "shield=True wraithFlyAlt=5.8"
+      "detail": "shield=True wraithFlyAlt=1.35"
     },
     {
       "id": "T29_doom_infinite_weighted_traits_and_rarity",
       "status": "PASS",
       "passed": true,
-      "detail": "eliteTrait=vampiric"
+      "detail": "eliteTrait=super"
     },
     {
       "id": "T30_hnd_full_arsenal_12_slots",
@@ -241,7 +241,7 @@
       "id": "T40_connected_room_graph_dungeons_and_bfs_reachability",
       "status": "PASS",
       "passed": true,
-      "detail": "[{'locId': 'black_hollow_mine', 'type': 'mine_tunnel', 'size': 'small', 'reachable': True, 'cats': ['entrance_shaft', 'mine_cart_tunnel', 'ore_chamber', 'underground_shrine', 'secret_cache', 'boss_chamber']}, {'locId': 'tempio_diablo', 'type': 'occult_crypt', 'size': 'large', 'reachable': True, 'cats': ['entrance_shaft', 'crypt_chamber', 'storage_room', 'trap_hall', 'secret_cache', 'intersection_hub', 'underground_shrine', 'collapsed_passage', 'antechamber', 'guard_room', 'boss_chamber']}, {'locId': 'chaco_canyon', 'type': 'natural_cave', 'size': 'medium', 'reachable': True, 'cats': ['entrance_shaft', 'wide_gallery', 'storage_room', 'elevation_shaft', 'narrow_corridor', 'intersection_hub', 'underground_shrine', 'boss_chamber']}]"
+      "detail": "[{'locId': 'black_hollow_mine', 'type': 'mine_tunnel', 'size': 'medium', 'reachable': True, 'cats': ['entrance_shaft', 'wide_gallery', 'mine_cart_tunnel', 'underground_shrine', 'trap_hall', 'secret_cache', 'key_vault', 'boss_chamber', 'guard_room', 'ore_chamber']}, {'locId': 'tempio_diablo', 'type': 'occult_crypt', 'size': 'large', 'reachable': True, 'cats': ['entrance_shaft', 'wide_gallery', 'crypt_chamber', 'underground_shrine', 'trap_hall', 'arena_plaza', 'boss_chamber', 'antechamber', 'key_vault', 'secret_cache']}, {'locId': 'chaco_canyon', 'type': 'natural_cave', 'size': 'large', 'reachable': True, 'cats': ['entrance_shaft', 'wide_gallery', 'crypt_chamber', 'underground_shrine', 'trap_hall', 'antechamber', 'arena_plaza', 'key_vault', 'secret_cache', 'boss_chamber']}]"
     },
     {
       "id": "T41_friendly_town_npcs_animated_patrol",
@@ -271,7 +271,7 @@
       "id": "T45_dynamic_night_encounters_out_of_fov",
       "status": "PASS",
       "passed": true,
-      "detail": "{'enemiesCount': 6, 'nightSpawns': 2, 'corpsesCount': 0, 'corpsesCleaned': 2, 'dangerRating': 0.58}"
+      "detail": "{'enemiesCount': 8, 'nightSpawns': 4, 'corpsesCount': 0, 'corpsesCleaned': 2, 'dangerRating': 0.58}"
     },
     {
       "id": "T46_human_music_and_biome_ambience_director",
@@ -295,13 +295,13 @@
       "id": "T49_performance_budget_and_memory",
       "status": "PASS",
       "passed": true,
-      "detail": "drawCalls=160 consoleErrors=0 errs=[]"
+      "detail": "drawCalls=167 consoleErrors=0 errs=[]"
     },
     {
       "id": "T50_repo_size_and_clean_provenance",
       "status": "PASS",
       "passed": true,
-      "detail": "repoSizeMB=118"
+      "detail": "repoSizeMB=123"
     }
   ]
 }

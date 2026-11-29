@@ -79,6 +79,31 @@ export const ATTACK_DEFS = Object.freeze({
     damage: 18, range: 9.5, windup: 0.48, cooldown: 2.6, recovery: 0.55,
     sfx: 'melee_slam', windupSfx: 'dog_bark', counterplay: 'Crouch quietly [C] to hide footsteps or sidestep rush',
   },
+  // === AUTHENTIC DOOM INFINITE InfiniteMonster.OnAttack / AttackDesperation ATTACKS ===
+  di_hellfire_spread: {
+    id: 'di_hellfire_spread', kind: 'volley', anim: 'atk', damageKind: 'occult',
+    damage: 11, range: 30, projSpeed: 22, projCount: 3, spread: 0.22, projTex: 'di_imp_fireball',
+    windup: 0.46, cooldown: 2.35, recovery: 0.36,
+    sfx: 'di_imp_charge', windupSfx: 'di_imp_charge', counterplay: 'Strafe between the 3-orb hellfire spread or bullwhip parry!',
+  },
+  di_nightmare_salvo: {
+    id: 'di_nightmare_salvo', kind: 'homing', anim: 'atk', damageKind: 'occult',
+    damage: 13, range: 32, projSpeed: 19, projTex: 'di_nightmare_orb',
+    windup: 0.48, cooldown: 2.55, recovery: 0.38,
+    sfx: 'di_imp_charge', counterplay: 'Break line of sight behind pillars or parry the Nightmare Orb!',
+  },
+  di_cluster_barrage: {
+    id: 'di_cluster_barrage', kind: 'cluster_bomb', anim: 'atk', damageKind: 'explosion',
+    damage: 18, range: 26, aoeRadius: 4.8, projSpeed: 17, projTex: 'di_cluster_bomb',
+    windup: 0.58, cooldown: 3.4, recovery: 0.48,
+    sfx: 'di_trap_blast', windupSfx: 'di_trap_start', counterplay: 'Slide out before the DOOM Infinite cluster bomb detonates!',
+  },
+  di_blitz_desperation: {
+    id: 'di_blitz_desperation', kind: 'blitz_nova', anim: 'atk', damageKind: 'occult',
+    damage: 12, range: 28, projSpeed: 21, projCount: 5, spread: 0.34, projTex: 'di_imp_fireball',
+    windup: 0.38, cooldown: 99, recovery: 0.45,
+    sfx: 'di_blitz', windupSfx: 'di_blitz', counterplay: 'Enemy entered DOOM Infinite Desperation Blitz at <=25% HP — finish them!',
+  },
 });
 
 // 12 Reusable Combat Archetypes (Minecraft Mob Behaviors + Weird West Identities)
@@ -121,7 +146,7 @@ export const ARCHETYPE_DEFS = Object.freeze({
   },
   aerial_attacker: {
     id: 'aerial_attacker', label: 'Aerial Swooper', clearance: 0.50,
-    preferredRange: 12.0, flyAltitude: 5.8, attacks: ['aerial_swoop'], strafe: 0.9,
+    preferredRange: 12.0, flyAltitude: 1.35, attacks: ['aerial_swoop'], strafe: 0.9,
   },
   defender: {
     id: 'defender', label: 'Shield Defender', clearance: 0.72,
@@ -142,32 +167,34 @@ export const ENEMY_ARCHETYPE_MAP = Object.freeze({
   dbp_deputy:       { archetype: 'defender',         attacks: ['shield_bash', 'revolver_shot'], clearance: 0.65 },
   dbp_desperado:    { archetype: 'ambusher',         attacks: ['revolver_shot', 'claw_swipe'], clearance: 0.62 },
   dbp_gatling:      { archetype: 'ranged_shooter',   attacks: ['gatling_volley'], clearance: 0.70 },
-  dbp_demon:        { archetype: 'heavy_bruiser',    attacks: ['heavy_stomp', 'claw_swipe'], clearance: 0.85 },
-  dbp_cannonier:    { archetype: 'heavy_bruiser',    attacks: ['heavy_stomp', 'gatling_volley'], clearance: 1.05 },
-  dbp_cursed:       { archetype: 'teleporter',       attacks: ['void_blink_strike', 'hex_bolt'], clearance: 0.62 },
-  dbp_burt:         { archetype: 'heavy_bruiser',    attacks: ['gatling_volley', 'heavy_stomp', 'lay_hex_trap'], clearance: 1.05 },
+  dbp_demon:        { archetype: 'heavy_bruiser',    attacks: ['heavy_stomp', 'di_hellfire_spread', 'claw_swipe'], clearance: 0.85 },
+  dbp_cannonier:    { archetype: 'heavy_bruiser',    attacks: ['di_cluster_barrage', 'heavy_stomp', 'gatling_volley'], clearance: 1.05 },
+  dbp_cursed:       { archetype: 'teleporter',       attacks: ['void_blink_strike', 'di_nightmare_salvo'], clearance: 0.62 },
+  dbp_burt:         { archetype: 'heavy_bruiser',    attacks: ['gatling_volley', 'di_cluster_barrage', 'heavy_stomp', 'lay_hex_trap'], clearance: 1.05 },
   fist_bandito:     { archetype: 'trapper',          attacks: ['lay_hex_trap', 'revolver_shot'], clearance: 0.62 },
   fist_rowdy:       { archetype: 'ambusher',         attacks: ['revolver_shot', 'claw_swipe'], clearance: 0.62 },
   fist_gunslinger:  { archetype: 'ranged_shooter',   attacks: ['revolver_shot', 'gatling_volley'], clearance: 0.62 },
   fist_zeke:        { archetype: 'exploder',         attacks: ['tnt_fuse_blast', 'revolver_shot'], clearance: 0.62 },
-  fist_wraith:      { archetype: 'aerial_attacker',  attacks: ['aerial_swoop', 'hex_bolt'], clearance: 0.55 },
-  fist_maulotaur:   { archetype: 'heavy_bruiser',    attacks: ['heavy_stomp', 'sound_lunge', 'gatling_volley'], clearance: 1.15 },
-  r667_cultist:     { archetype: 'support',          attacks: ['ally_heal_chant', 'hex_bolt'], clearance: 0.62 },
-  r667_shadow:      { archetype: 'teleporter',       attacks: ['void_blink_strike', 'hex_bolt'], clearance: 0.58 },
-  r667_priest:      { archetype: 'summoner',         attacks: ['summon_vermin', 'ally_heal_chant', 'hex_bolt'], clearance: 0.64 },
-  r667_incarnate:   { archetype: 'stalker',          attacks: ['sound_lunge', 'heavy_stomp', 'void_blink_strike'], clearance: 0.95 },
+  fist_wraith:      { archetype: 'aerial_attacker',  attacks: ['aerial_swoop', 'di_nightmare_salvo'], clearance: 0.55 },
+  fist_maulotaur:   { archetype: 'heavy_bruiser',    attacks: ['heavy_stomp', 'di_hellfire_spread', 'di_cluster_barrage', 'sound_lunge'], clearance: 1.15 },
+  r667_cultist:     { archetype: 'support',          attacks: ['ally_heal_chant', 'di_hellfire_spread'], clearance: 0.62 },
+  r667_shadow:      { archetype: 'teleporter',       attacks: ['void_blink_strike', 'di_nightmare_salvo'], clearance: 0.58 },
+  r667_priest:      { archetype: 'summoner',         attacks: ['summon_vermin', 'di_hellfire_spread', 'ally_heal_chant'], clearance: 0.64 },
+  r667_incarnate:   { archetype: 'stalker',          attacks: ['sound_lunge', 'di_cluster_barrage', 'heavy_stomp', 'void_blink_strike'], clearance: 0.95 },
 });
 
-// DOOM Infinite Weighted Enemy Trait Pool (compatibility-checked per archetype!)
+// Authentic DOOM Infinite Monster Traits ported directly from ZSCRIPT/zConstants.zsc (MTRAIT_*)!
 export const DOOM_INFINITE_TRAITS = Object.freeze([
-  { id: 'swift',      tag: '[SWIFT]',      weight: 22, speedMult: 1.24, hpMult: 0.95, dmgMult: 1.0,  cdMult: 0.92, compat: null },
-  { id: 'armored',    tag: '[IRONCLAD]',   weight: 18, speedMult: 0.90, hpMult: 1.38, dmgMult: 1.0,  cdMult: 1.05, compat: null },
-  { id: 'berserk',    tag: '[BERSERK]',    weight: 16, speedMult: 1.18, hpMult: 1.12, dmgMult: 1.25, cdMult: 0.85, compat: ['aggressive_melee','heavy_bruiser','stalker','ambusher'] },
-  { id: 'volley',     tag: '[VOLLEY]',     weight: 14, speedMult: 1.00, hpMult: 1.10, dmgMult: 0.95, cdMult: 0.88, extraProj: 1, compat: ['ranged_shooter','ambusher','support','trapper'] },
-  { id: 'volatile',   tag: '[VOLATILE]',   weight: 12, speedMult: 1.08, hpMult: 1.05, dmgMult: 1.15, cdMult: 1.0,  deathBurst: true, compat: ['exploder','aggressive_melee','heavy_bruiser'] },
-  { id: 'shadowstep', tag: '[PHANTOM]',    weight: 10, speedMult: 1.12, hpMult: 1.08, dmgMult: 1.10, cdMult: 0.95, canBlink: true, compat: ['teleporter','ambusher','stalker'] },
-  { id: 'warden',     tag: '[KEEN-EAR]',   weight: 12, speedMult: 1.10, hpMult: 1.15, dmgMult: 1.12, cdMult: 0.95, soundRadiusMult: 1.65, compat: null },
-  { id: 'vampiric',   tag: '[LEECH]',      weight: 10, speedMult: 1.05, hpMult: 1.20, dmgMult: 1.12, cdMult: 1.0,  lifesteal: 0.30, compat: null },
+  { id: 'fast',      tag: '[FAST]',      weight: 20, speedMult: 1.26, hpMult: 0.96, dmgMult: 1.0,  cdMult: 0.88, compat: null },
+  { id: 'super',     tag: '[SUPER]',     weight: 16, speedMult: 1.08, hpMult: 1.38, dmgMult: 1.18, cdMult: 0.92, extraProj: 1, desperation: true, compat: null },
+  { id: 'nightmare', tag: '[NIGHTMARE]', weight: 14, speedMult: 1.16, hpMult: 1.28, dmgMult: 1.22, cdMult: 0.85, extraProj: 1, desperation: true, compat: null },
+  { id: 'blitz',     tag: '[BLITZ]',     weight: 14, speedMult: 1.32, hpMult: 1.10, dmgMult: 1.18, cdMult: 0.82, desperation: true, compat: ['aggressive_melee','heavy_bruiser','stalker','ambusher'] },
+  { id: 'regen',     tag: '[REGEN]',     weight: 13, speedMult: 1.00, hpMult: 1.22, dmgMult: 1.02, cdMult: 1.00, regenRate: 3.5, compat: null },
+  { id: 'quantum',   tag: '[QUANTUM]',   weight: 11, speedMult: 1.12, hpMult: 1.08, dmgMult: 1.12, cdMult: 0.92, canBlink: true, compat: ['teleporter','ambusher','stalker','ranged_shooter'] },
+  { id: 'vampiric',  tag: '[VAMPIRIC]',  weight: 11, speedMult: 1.05, hpMult: 1.18, dmgMult: 1.12, cdMult: 0.96, lifesteal: 0.35, compat: null },
+  { id: 'undying',   tag: '[UNDYING]',   weight: 10, speedMult: 1.02, hpMult: 1.15, dmgMult: 1.08, cdMult: 0.98, undyingRevive: true, compat: null },
+  { id: 'titan',     tag: '[TITAN]',     weight: 9,  speedMult: 0.88, hpMult: 1.48, dmgMult: 1.28, cdMult: 1.05, sizeMult: 1.22, compat: ['heavy_bruiser','stalker','defender'] },
+  { id: 'volatile',  tag: '[VOLATILE]',  weight: 10, speedMult: 1.08, hpMult: 1.05, dmgMult: 1.15, cdMult: 1.0,  deathBurst: true, compat: ['exploder','aggressive_melee','heavy_bruiser'] },
 ]);
 
 export function rollCompatibleTrait(archetypeId, curseRank = 0) {
@@ -215,12 +242,12 @@ export function chooseEnemyAttack(enemy, dist, hasLos, alliesNeedingHeal, active
       return def;
     }
   }
-  // Priority 6: Ranged / Volley / Homing when line of sight is clear!
+  // Priority 6: Ranged / Volley / Homing / Cluster Bomb when line of sight is clear!
   if (hasLos) {
     for (const id of list) {
       const def = ATTACK_DEFS[id];
       if (!def || (enemy.attackCds?.[id] || 0) > 0) continue;
-      if ((def.kind === 'ranged' || def.kind === 'volley' || def.kind === 'homing') && dist <= def.range) {
+      if ((def.kind === 'ranged' || def.kind === 'volley' || def.kind === 'homing' || def.kind === 'cluster_bomb') && dist <= def.range) {
         return def;
       }
     }

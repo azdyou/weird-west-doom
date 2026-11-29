@@ -203,8 +203,11 @@ export class DoomInfiniteDirector {
       enemy.maxHp = enemy.hp;
       enemy.speed *= (trait.speedMult || 1);
       enemy.dmg = Math.round(enemy.dmg * (trait.dmgMult || 1));
+      if (trait.sizeMult) { enemy.w *= trait.sizeMult; enemy.h *= trait.sizeMult; }
       if (!enemy.name.includes('[')) enemy.name = `${trait.tag} ${enemy.name}`;
     }
+    enemy.desperationUsed = false;
+    enemy.undyingUsed = false;
     enemy.attackCds = {};
     enemy.windup = null; // { def, timer, maxTimer }
     enemy.recoveryTimer = 0;
@@ -353,7 +356,7 @@ export class DoomInfiniteDirector {
       const spec = ENEMY_TYPES[kind] || ENEMY_TYPES.dbp_outlaw;
       const locTier = sp.tier || 'normal';
       const eliteChance = locTier === 'legendary' ? 0.72 : locTier === 'rare' ? 0.42 : (tier.tier >= 2 ? 0.25 : 0.10);
-      const elite = !sp.wildlife && (sp.boss || spec.boss || Math.random() < eliteChance);
+      const elite = !sp.wildlife && (sp.boss || sp.elite || spec.boss || Math.random() < eliteChance);
       const affix = (elite && !spec.boss && !sp.wildlife)
         ? CHAMPION_AFFIXES[Math.floor(Math.random() * CHAMPION_AFFIXES.length)]
         : null;
@@ -591,6 +594,56 @@ export class DoomInfiniteDirector {
       // Creeper-style TNT sapper blast consumes the sapper!
       e.hp = 0;
       e.selfDetonated = true;
+    } else if (def.kind === 'cluster_bomb') {
+      // Authentic DOOM Infinite Cluster Bomb lob -> detonates into radial di_expl_burst!
+      if (!hasLos || inTown) return;
+      const baseAng = Math.atan2(dzP, dxP);
+      const pSpd = def.projSpeed || 17;
+      this.enemyProjectiles.push({
+        wx: e.wx, wy: e.wy + e.h * 0.68, wz: e.wz,
+        vx: Math.cos(baseAng) * pSpd,
+        vy: ((playerPos.y + 0.9 - (e.wy + e.h * 0.68)) / dNorm) * pSpd,
+        vz: Math.sin(baseAng) * pSpd,
+        dmg: dmgVal,
+        occult: true,
+        explosive: true,
+        aoeRadius: def.aoeRadius || 4.8,
+        reflected: false,
+        ownerId: e.id,
+        srcX: e.wx, srcZ: e.wz,
+        damageKind: 'explosion',
+        tex: 'di_cluster_bomb',
+        w: 0.72, h: 0.72,
+        life: 2.6,
+      });
+    } else if (def.kind === 'blitz_nova') {
+      // Authentic DOOM Infinite AttackDesperation() Blitz — glowing burst + 5-orb radial hellfire fan!
+      if (inTown) return;
+      const count = def.projCount || 5;
+      const spread = def.spread || 0.34;
+      const baseAng = Math.atan2(dzP, dxP);
+      const pSpd = def.projSpeed || 21;
+      for (let k = 0; k < count; k++) {
+        const off = (k - (count - 1) * 0.5) * spread;
+        const ang = baseAng + off;
+        this.enemyProjectiles.push({
+          wx: e.wx, wy: e.wy + e.h * 0.60, wz: e.wz,
+          vx: Math.cos(ang) * pSpd,
+          vy: ((playerPos.y + 1.2 - (e.wy + e.h * 0.60)) / dNorm) * pSpd,
+          vz: Math.sin(ang) * pSpd,
+          dmg: dmgVal,
+          occult: true,
+          reflected: false,
+          ownerId: e.id,
+          srcX: e.wx, srcZ: e.wz,
+          damageKind: 'occult',
+          tex: 'di_imp_fireball',
+          w: 0.65, h: 0.65,
+          life: 2.8,
+        });
+      }
+      e.speed *= 1.18; // Enraged blitz speed boost!
+      if (opts?.spawnFx) opts.spawnFx('di_blitz_fx', e.wx, e.wy + 0.4, e.wz, 3.0, 3.0, 0.55);
     } else if (def.kind === 'ranged' || def.kind === 'volley' || def.kind === 'homing') {
       if (!hasLos || inTown) return;
       const count = (def.projCount || 1) + (e.trait?.extraProj || 0);
@@ -752,6 +805,17 @@ export class DoomInfiniteDirector {
       e.hurtFlash = Math.max(0, e.hurtFlash - dt * 4);
       e.atkPoseTimer = Math.max(0, e.atkPoseTimer - simDt);
       e.recoveryTimer = Math.max(0, (e.recoveryTimer || 0) - simDt);
+      // Authentic DOOM Infinite MTRAIT_TREGEN passive regeneration
+      if (e.trait?.regenRate && e.hp > 0 && e.hp < e.maxHp) {
+        e.hp = Math.min(e.maxHp, e.hp + e.trait.regenRate * simDt);
+      }
+      // Authentic DOOM Infinite once-per-life AttackDesperation() when <= 25% HP!
+      if (!e.desperationUsed && !e.wildlife && (e.boss || e.elite || e.trait?.desperation) && e.hp > 0 && e.hp <= e.maxHp * 0.25 && !e.windup) {
+        e.desperationUsed = true;
+        const dDef = ATTACK_DEFS.di_blitz_desperation;
+        e.windup = { def: dDef, timer: dDef.windup, maxTimer: dDef.windup };
+        audio?.playAttackSfx('di_blitz', 0.72);
+      }
       for (const k of Object.keys(e.attackCds || {})) {
         if (e.attackCds[k] > 0) e.attackCds[k] = Math.max(0, e.attackCds[k] - simDt);
       }
@@ -902,7 +966,7 @@ export class DoomInfiniteDirector {
         const chosen = chooseEnemyAttack(e, dist, los, alliesHurt, summonsCount);
         if (chosen) {
           // Ranged/melee checks MUST respect solid walls!
-          const needsLos = chosen.kind === 'ranged' || chosen.kind === 'volley' || chosen.kind === 'homing' || chosen.kind === 'melee' || chosen.kind === 'shield_melee';
+          const needsLos = chosen.kind === 'ranged' || chosen.kind === 'volley' || chosen.kind === 'homing' || chosen.kind === 'cluster_bomb' || chosen.kind === 'melee' || chosen.kind === 'shield_melee';
           if (!needsLos || los) {
             e.windup = { def: chosen, timer: chosen.windup || 0.25, maxTimer: chosen.windup || 0.25 };
             if (chosen.windupSfx) audio?.playAttackSfx(chosen.windupSfx, 0.55);
@@ -929,16 +993,32 @@ export class DoomInfiniteDirector {
       const pCols = getCollidersAt ? getCollidersAt(pr.wx, pr.wz) : [];
       if (segmentHitsSolidWall(pr.wx, pr.wy, pr.wz, nextX, nextY, nextZ, pCols)) {
         this.navDebug.projWallHits++;
+        if (pr.explosive) {
+          audio?.playReal('di_trap_blast', 0.65);
+          if (opts?.spawnFx) opts.spawnFx('di_expl_burst', pr.wx, pr.wy - 0.5, pr.wz, 2.8, 2.8, 0.48);
+          const dp = Math.hypot(pr.wx - playerPos.x, pr.wz - playerPos.z);
+          if (!inTown && dp <= (pr.aoeRadius || 4.8)) {
+            this.applyPlayerDamage(Math.round(pr.dmg * Math.max(0.35, 1 - dp / 5.5)), pr.wx, pr.wz, 'explosion', audio);
+          }
+        }
         this.enemyProjectiles.splice(i, 1);
         continue;
       }
 
       pr.wx = nextX; pr.wy = nextY; pr.wz = nextZ;
-      if (pr.life <= 0) { this.enemyProjectiles.splice(i, 1); continue; }
+      if (pr.life <= 0) {
+        if (pr.explosive && opts?.spawnFx) opts.spawnFx('di_expl_burst', pr.wx, Math.max(0.2, pr.wy - 0.4), pr.wz, 2.6, 2.6, 0.45);
+        this.enemyProjectiles.splice(i, 1);
+        continue;
+      }
 
       if (!pr.reflected) {
         const dp = Math.hypot(pr.wx - playerPos.x, pr.wz - playerPos.z);
         if (dp < 1.25 && Math.abs(pr.wy - (playerPos.y + 1.3)) < 1.6) {
+          if (pr.explosive) {
+            audio?.playReal('di_trap_blast', 0.72);
+            if (opts?.spawnFx) opts.spawnFx('di_expl_burst', pr.wx, pr.wy - 0.4, pr.wz, 2.8, 2.8, 0.48);
+          }
           if (!inTown) {
             this.applyPlayerDamage(pr.dmg, pr.srcX ?? pr.wx, pr.srcZ ?? pr.wz, pr.damageKind || 'gunfire', audio);
           }
@@ -1038,10 +1118,10 @@ export class DoomInfiniteDirector {
       }
     }
 
-    // Independent collectible persistent world loot satchel (remains AFTER body disappears!)
+    // Classic collectible Frontier Money Bag drop (remains AFTER enemy body dissolves!)
     if (spawnDropFn) {
       const lootItem = e.loot || 'ammo_lead';
-      const spr = 'loot_satchel';
+      const spr = 'gold_bag';
       const qty = (lootItem.startsWith('ammo_') ? 6 : 1) + rarity.bonusQty;
       spawnDropFn(e.wx, e.wy, e.wz, lootItem, qty, spr, rarity);
     }

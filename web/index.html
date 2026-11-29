@@ -74,37 +74,57 @@
     }
     #menu-controls-card b { color: var(--gold); }
 
-    /* ===== MINIMAL IN-WORLD WESTERN HUD ===== */
+    /* ===== CLEAN NON-OVERLAPPING IN-WORLD WESTERN HUD ===== */
     #hud-root { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
     #hud-region-banner {
-      position: fixed; top: 40px; left: 50%; transform: translateX(-50%);
+      position: fixed; top: 38px; left: 50%; transform: translateX(-50%);
       font-size: 12px; letter-spacing: 1.4px; text-transform: uppercase;
-      color: var(--gold); background: rgba(16, 10, 5, 0.72);
-      border: 1px solid rgba(158, 110, 53, 0.45); padding: 3px 12px;
-      text-shadow: 0 1px 3px #000;
+      color: var(--gold); background: rgba(16, 10, 5, 0.78);
+      border: 1px solid rgba(158, 110, 53, 0.52); padding: 4px 14px;
+      text-shadow: 0 1px 3px #000; white-space: nowrap;
+    }
+    #hud-dungeon-status {
+      position: fixed; top: 14px; left: 16px; max-width: 320px;
+      background: rgba(18, 10, 8, 0.84); border: 1px solid #c96e35;
+      padding: 8px 12px; font-size: 11.5px; line-height: 1.5;
+      color: var(--cream); text-shadow: 0 1px 2px #000;
+    }
+    #hud-dungeon-status .di-hdr {
+      color: #ff9c4a; font-weight: bold; letter-spacing: 1px; font-size: 12px;
+      text-transform: uppercase; border-bottom: 1px solid rgba(201,110,53,0.4);
+      padding-bottom: 3px; margin-bottom: 4px;
+    }
+    #hud-dungeon-status .di-ok { color: #7ae582; font-weight: bold; }
+    #hud-dungeon-status .di-warn { color: #ffcb57; font-weight: bold; }
+
+    /* Non-overlapping 3-column bottom dock — panels can NEVER collide at any viewport width! */
+    #hud-bottom-dock {
+      position: fixed; left: 14px; right: 14px; bottom: 12px;
+      display: grid; grid-template-columns: 222px minmax(0, 1fr) 276px;
+      align-items: end; gap: 12px; pointer-events: none;
     }
     #hud-vitals {
-      position: fixed; left: 16px; bottom: 16px; width: 224px;
-      background: rgba(18, 11, 6, 0.78); border: 1px solid rgba(158, 110, 53, 0.65);
-      padding: 8px 10px; font-size: 11px;
+      background: rgba(18, 11, 6, 0.84); border: 1px solid rgba(176, 124, 62, 0.68);
+      padding: 9px 11px; font-size: 11.5px; border-radius: 3px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
     }
-    .v-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-    .v-row span { width: 32px; color: var(--muted); font-weight: bold; }
-    .v-bar { flex: 1; height: 7px; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.12); overflow: hidden; }
+    .v-row { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; }
+    .v-row span { width: 34px; color: #d8c09a; font-weight: bold; font-size: 11px; }
+    .v-bar { flex: 1; height: 8px; background: rgba(0,0,0,0.68); border: 1px solid rgba(255,255,255,0.14); overflow: hidden; border-radius: 1px; }
     .v-bar > div { height: 100%; transition: width 0.12s; }
-    .v-row b { min-width: 28px; text-align: right; color: var(--cream); font-size: 10px; }
-    .v-meta { margin-top: 5px; padding-top: 4px; border-top: 1px solid rgba(158,110,53,0.3); color: var(--muted); font-size: 11px; }
+    .v-row b { min-width: 30px; text-align: right; color: var(--cream); font-size: 11px; }
+    .v-meta { margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(158,110,53,0.35); color: #d4bc96; font-size: 11.5px; display: flex; justify-content: space-between; }
     .v-meta b { color: var(--gold); }
 
     #hud-weapon-plate {
-      position: fixed; right: 16px; bottom: 16px; width: 295px;
-      background: rgba(18, 11, 6, 0.80); border: 1px solid rgba(158, 110, 53, 0.65);
-      padding: 8px 12px; text-align: right;
+      background: rgba(18, 11, 6, 0.84); border: 1px solid rgba(176, 124, 62, 0.68);
+      padding: 9px 13px; text-align: right; border-radius: 3px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
     }
-    .wp-title { font-size: 13px; font-weight: bold; color: var(--gold); }
-    .wp-src { font-size: 10px; color: var(--muted); font-weight: normal; }
-    .wp-ammo { font-size: 19px; font-weight: bold; color: var(--cream); margin: 2px 0; }
-    .wp-st { font-size: 10px; color: #e29e4c; letter-spacing: 1px; margin-left: 6px; }
+    .wp-title { font-size: 13.5px; font-weight: bold; color: var(--gold); }
+    .wp-src { font-size: 10.5px; color: #c7ae87; font-weight: normal; margin-left: 4px; }
+    .wp-ammo { font-size: 20px; font-weight: bold; color: var(--cream); margin: 3px 0; }
+    .wp-st { font-size: 10.5px; color: #e8a856; letter-spacing: 1px; margin-left: 6px; }
     .cyl-row { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin: 4px 0; }
     .cyl-dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #5a4224; display: inline-block; }
     .cyl-dot.cur { outline: 2px solid #ffe066; }
@@ -113,22 +133,29 @@
     .c-salt { background: #f3f0e6; }
     .c-spent { background: #5a3f22; }
     .c-empty { background: #1c130b; }
-    .cyl-tag { font-size: 10px; color: var(--cream); margin-left: 4px; }
-    .wp-hints { font-size: 9.5px; color: var(--muted); margin-top: 4px; }
+    .cyl-tag { font-size: 10.5px; color: var(--cream); margin-left: 4px; }
+    .wp-hints { font-size: 11px; color: #cfba96; margin-top: 5px; }
 
     #hud-hotbar {
-      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
-      display: flex; gap: 3px; flex-wrap: nowrap;
-      background: rgba(16, 10, 6, 0.72); border: 1px solid rgba(158,110,53,0.45); padding: 4px 6px;
+      justify-self: center; max-width: 100%;
+      display: grid; grid-template-columns: repeat(6, minmax(0, auto)); gap: 4px;
+      background: rgba(16, 10, 6, 0.80); border: 1px solid rgba(158,110,53,0.52);
+      padding: 5px 7px; border-radius: 3px;
     }
-    .hb-slot { font-size: 9.5px; padding: 2px 5px; color: var(--muted); border: 1px solid transparent; white-space: nowrap; }
-    .hb-slot.active { color: #1b0f05; background: var(--gold); border-color: #fff0c2; font-weight: bold; }
-    .hb-slot b { opacity: 0.85; }
+    .hb-slot {
+      font-size: 11px; line-height: 1.25; padding: 3px 7px;
+      color: #d6c2a0; border: 1px solid rgba(158,110,53,0.22);
+      background: rgba(28, 18, 10, 0.65); white-space: nowrap; text-align: center; border-radius: 2px;
+    }
+    .hb-slot.active { color: #1a0f05; background: var(--gold); border-color: #fff0c2; font-weight: bold; }
+    .hb-slot b { color: var(--gold); margin-right: 2px; }
+    .hb-slot.active b { color: #1a0f05; }
 
     #interact-prompt {
-      position: fixed; bottom: 108px; left: 50%; transform: translateX(-50%);
-      background: rgba(20, 12, 6, 0.88); border: 1px solid var(--gold);
-      color: var(--gold); font-size: 13px; font-weight: bold; padding: 6px 16px;
+      position: fixed; bottom: 122px; left: 50%; transform: translateX(-50%);
+      background: rgba(20, 12, 6, 0.90); border: 1px solid var(--gold);
+      color: var(--gold); font-size: 13.5px; font-weight: bold; padding: 7px 18px;
+      border-radius: 3px; box-shadow: 0 4px 16px rgba(0,0,0,0.5);
     }
 
     /* ===== UNIFIED FRONTIER LEDGER (INVENTORY / CRAFTING / ATLAS / QUESTS / DIALOGUE) ===== */
@@ -242,9 +269,12 @@
   <!-- MINIMAL IN-WORLD WESTERN HUD -->
   <div id="hud-root" class="hidden">
     <div id="hud-region-banner">Dustwater Crossing · 10:15 AM</div>
-    <div id="hud-vitals"></div>
-    <div id="hud-hotbar"></div>
-    <div id="hud-weapon-plate"></div>
+    <div id="hud-dungeon-status" class="hidden"></div>
+    <div id="hud-bottom-dock">
+      <div id="hud-vitals"></div>
+      <div id="hud-hotbar"></div>
+      <div id="hud-weapon-plate"></div>
+    </div>
     <div id="interact-prompt" class="hidden"></div>
   </div>
 

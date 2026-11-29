@@ -55,12 +55,14 @@ export class WildlifeDirector {
     const isBird = kind === 'crow' || kind === 'hawk';
 
     const dims = isHorse
-      ? { w: 2.45, h: 1.95, radius: 0.72 }
-      : isDog
-        ? { w: 0.78, h: 0.68, radius: 0.36 } // Realistic dog scale (NEVER oversized!)
-        : kind === 'hawk'
-          ? { w: 1.15, h: 0.92, radius: 0.3 }
-          : { w: 0.58, h: 0.50, radius: 0.25 };
+      ? { w: 2.35, h: 2.10, radius: 0.72 }       // Matches horse_bay_1 144x130 (aspect 1.11)
+      : kind === 'guard_dog'
+        ? { w: 0.52, h: 0.78, radius: 0.34 }     // Realistic hound silhouette matching dog_w1
+        : isDog
+          ? { w: 0.68, h: 0.76, radius: 0.34 }   // Matches town_dog_1 33x39 (aspect 0.85)
+          : kind === 'hawk'
+            ? { w: 1.95, h: 0.46, radius: 0.3 }  // Matches hawk_fly1 61x13 (wide wingspan!)
+            : { w: 0.64, h: 0.56, radius: 0.25 }; // Matches crow_fly1 32x26
 
     const initState = isBird && sp.circling ? 'glide'
       : isHorse ? (Math.random() < 0.45 ? 'graze' : 'idle')
@@ -73,7 +75,7 @@ export class WildlifeDirector {
       category: isHorse ? 'horse' : isDog ? 'dog' : 'bird',
       friendly: sp.friendly !== false && kind !== 'guard_dog',
       wx: sp.wx,
-      wy: (isBird && sp.circling) ? gy + 8.5 + Math.random() * 4 : gy,
+      wy: (isBird && sp.circling) ? gy + 5.8 + Math.random() * 2.2 : gy,
       wz: sp.wz,
       homeX: sp.homeX ?? sp.wx,
       homeZ: sp.homeZ ?? sp.wz,
@@ -92,7 +94,7 @@ export class WildlifeDirector {
       soundCd: 2 + Math.random() * 4,
       takeoffDelay: 0.08 + Math.random() * 0.42, // Staggered bird takeoffs (NEVER synchronized!)
       pendingTakeoff: false,
-      flightAltitude: isBird && sp.circling ? 9.5 + Math.random() * 4 : 0,
+      flightAltitude: isBird && sp.circling ? 6.0 + Math.random() * 2.2 : 0,
       orbitAngle: Math.random() * Math.PI * 2,
       hurtFlash: 0,
       biteCd: 0,
@@ -423,15 +425,19 @@ export class WildlifeDirector {
       }
       a.animTime += dt * 3;
       a.tex = isCrow ? 'crow_idle' : 'hawk_idle';
+      if (!isCrow) { a.w = 0.86; a.h = 0.56; } // Exact perched hawk_idle 47x30 aspect!
+      else { a.w = 0.56; a.h = 0.56; }
       a.tilt = a.state === 'perched' ? Math.sin(a.animTime) * 0.04 : 0;
     } else if (a.state === 'takeoff' || a.state === 'fly') {
       const spd = isCrow ? 10.5 : 12.2;
       a.wx += Math.cos(a.yaw) * spd * dt;
       a.wz += Math.sin(a.yaw) * spd * dt;
-      const targetY = sampleWorldHeight(a.wx, a.wz) + a.flightAltitude;
+      const targetY = sampleWorldHeight(a.wx, a.wz) + Math.min(8.2, a.flightAltitude);
       a.wy += (targetY - a.wy) * Math.min(1, dt * 2.4);
       a.animTime += dt * 11.5;
       a.tex = isCrow ? `crow_fly${(Math.floor(a.animTime) % 4) + 1}` : `hawk_fly${(Math.floor(a.animTime) % 3) + 1}`;
+      if (!isCrow) { a.w = 1.95; a.h = 0.46; } // Exact wide soaring hawk wingspan (61x13)!
+      else { a.w = 0.68; a.h = 0.56; }
       a.tilt = Math.sin(a.animTime) * 0.08;
       if (a.stateTimer <= 0) {
         a.state = 'glide';
@@ -440,16 +446,18 @@ export class WildlifeDirector {
         a.historyStates.add('glide');
       }
     } else if (a.state === 'glide') {
-      // Wide natural thermal circling high overhead before choosing a safe landing clearing!
+      // Wide natural thermal circling overhead at crisp readable height (NEVER a distant floating speck!)
       a.orbitAngle += dt * (isCrow ? 0.55 : 0.38);
       a.yaw = a.orbitAngle + Math.PI * 0.5;
       const spd = isCrow ? 7.2 : 8.6;
       a.wx += Math.cos(a.yaw) * spd * dt;
       a.wz += Math.sin(a.yaw) * spd * dt;
-      const targetY = sampleWorldHeight(a.wx, a.wz) + Math.max(7.0, a.flightAltitude);
+      const targetY = sampleWorldHeight(a.wx, a.wz) + Math.min(8.2, Math.max(5.5, a.flightAltitude));
       a.wy += (targetY - a.wy) * Math.min(1, dt * 1.5);
       a.animTime += dt * 4.5;
       a.tex = isCrow ? (Math.floor(a.animTime) % 4 === 0 ? 'crow_fly2' : 'crow_glide') : 'hawk_fly2';
+      if (!isCrow) { a.w = 1.95; a.h = 0.46; }
+      else { a.w = 0.68; a.h = 0.56; }
       a.tilt = 0.07;
       if (a.stateTimer <= 0 && distP > 22) {
         a.state = 'land';

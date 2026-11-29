@@ -753,20 +753,20 @@
   "fx_expl_1": {
    "w": 62,
    "h": 63,
-   "src": "HND",
-   "orig": "BXPLA0.png"
+   "src": "HND_FX_ALPHA",
+   "orig": "fx_expl_1.png"
   },
   "fx_expl_2": {
    "w": 96,
    "h": 95,
-   "src": "HND",
-   "orig": "BXPLE0.png"
+   "src": "HND_FX_ALPHA",
+   "orig": "fx_expl_2.png"
   },
   "fx_flame": {
    "w": 40,
    "h": 47,
-   "src": "HND",
-   "orig": "FLFRA0.png"
+   "src": "HND_FX_ALPHA",
+   "orig": "fx_flame.png"
   },
   "tree_pine": {
    "w": 98,
@@ -1229,6 +1229,84 @@
    "h": 48,
    "src": "WEIRD_WEST_VFX",
    "orig": "smoke_puff.png"
+  },
+  "di_trap_expl": {
+   "w": 48,
+   "h": 48,
+   "src": "DOOM_INFINITE_0978_6",
+   "orig": "sprites/TRAPS/TRAPA0.lmp"
+  },
+  "di_trap_poison": {
+   "w": 48,
+   "h": 48,
+   "src": "DOOM_INFINITE_0978_6",
+   "orig": "sprites/TRAPS/TRAPB0.lmp"
+  },
+  "di_trap_slow": {
+   "w": 64,
+   "h": 64,
+   "src": "DOOM_INFINITE_0978_6",
+   "orig": "sprites/TRAPS/TRAPC0.png"
+  },
+  "di_trap_spikes": {
+   "w": 48,
+   "h": 48,
+   "src": "DOOM_INFINITE_0978_6",
+   "orig": "sprites/TRAPS/TRAPD0.png"
+  },
+  "di_expl_burst": {
+   "w": 8,
+   "h": 17,
+   "src": "DOOM_INFINITE_0978_6",
+   "orig": "sprites/FX/MISLE0.lmp"
+  },
+  "di_blitz_fx": {
+   "w": 185,
+   "h": 202,
+   "src": "DOOM_INFINITE_0978_6",
+   "orig": "sprites/FX/FX01B0.png"
+  },
+  "di_infinity_sigil": {
+   "w": 160,
+   "h": 182,
+   "src": "DOOM_INFINITE_0978_6",
+   "orig": "sprites/FX/FX01D0.png"
+  },
+  "di_cluster_bomb": {
+   "w": 15,
+   "h": 14,
+   "src": "DOOM_INFINITE_0978_6",
+   "orig": "sprites/PROJECTILES/BOMBA0"
+  },
+  "di_nightmare_orb": {
+   "w": 42,
+   "h": 42,
+   "src": "DOOM_INFINITE_0978_6",
+   "orig": "sprites/PROJECTILES/BLOODHEXER/BHPRA0.lmp"
+  },
+  "di_imp_fireball": {
+   "w": 19,
+   "h": 16,
+   "src": "DOOM_INFINITE_0978_6",
+   "orig": "sprites/PROJECTILES/BALBA1A5"
+  },
+  "di_key_skull": {
+   "w": 13,
+   "h": 16,
+   "src": "DOOM_INFINITE_0978_6",
+   "orig": "sprites/PICKUPS/MSKUA0.lmp"
+  },
+  "di_soul_token": {
+   "w": 22,
+   "h": 22,
+   "src": "DOOM_INFINITE_0978_6",
+   "orig": "sprites/PICKUPS/TOKEN/INTKA0.png"
+  },
+  "di_quad_relic": {
+   "w": 25,
+   "h": 25,
+   "src": "DOOM_INFINITE_0978_6",
+   "orig": "sprites/PICKUPS/QUADA0.png"
   }
  },
  "actors": {

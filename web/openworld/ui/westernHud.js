@@ -74,9 +74,15 @@ export class WesternHud {
     this.ledgerBodyEl = document.getElementById('ledger-body');
     this.promptEl = document.getElementById('interact-prompt');
     this.hudTopEl = document.getElementById('hud-region-banner');
+    this.hudDungeonEl = document.getElementById('hud-dungeon-status');
     this.hudVitalsEl = document.getElementById('hud-vitals');
     this.hudWeaponEl = document.getElementById('hud-weapon-plate');
     this.hudHotbarEl = document.getElementById('hud-hotbar');
+    // Reusable offscreen buffer for world-lit first-person weapon compositing (zero per-frame GC!)
+    this._wepBuf = document.createElement('canvas');
+    this._wepBuf.width = 512;
+    this._wepBuf.height = 512;
+    this._wepCtx = this._wepBuf.getContext('2d');
 
     document.querySelectorAll('[data-ledger-tab]').forEach((btn) => {
       btn.addEventListener('click', () => this.openTab(btn.dataset.ledgerTab));
@@ -664,6 +670,46 @@ export class WesternHud {
     if (closeDlgBtn) closeDlgBtn.onclick = () => this.closeLedger();
   }
 
+  // World-lit, softly anti-aliased weapon frame compositing so weapons feel grounded in the 3D scene!
+  _drawLitWeaponSprite(ctx, img, dx, dy, dw, dh, lightRgb, muzzleBoost = 0, mirror = false) {
+    const bw = Math.min(512, Math.max(16, Math.ceil(dw)));
+    const bh = Math.min(512, Math.max(16, Math.ceil(dh)));
+    const wc = this._wepCtx;
+    if (this._wepBuf.width < bw || this._wepBuf.height < bh) {
+      this._wepBuf.width = Math.max(512, bw);
+      this._wepBuf.height = Math.max(512, bh);
+    }
+    wc.clearRect(0, 0, bw, bh);
+    wc.save();
+    wc.imageSmoothingEnabled = true;
+    wc.imageSmoothingQuality = 'medium';
+    if (mirror) {
+      wc.translate(bw, 0);
+      wc.scale(-1, 1);
+    }
+    wc.drawImage(img, 0, 0, bw, bh);
+    // Multiply by live outdoor/dusk/night/dungeon ambient+sun lighting (+ warm muzzle flash bounce)
+    const lr = Math.min(255, Math.round(Math.min(1.22, (lightRgb?.[0] ?? 0.96) + muzzleBoost * 0.45) * 255));
+    const lg = Math.min(255, Math.round(Math.min(1.16, (lightRgb?.[1] ?? 0.92) + muzzleBoost * 0.36) * 255));
+    const lb = Math.min(255, Math.round(Math.min(1.10, (lightRgb?.[2] ?? 0.86) + muzzleBoost * 0.20) * 255));
+    wc.globalCompositeOperation = 'multiply';
+    wc.fillStyle = `rgb(${lr},${lg},${lb})`;
+    wc.fillRect(0, 0, bw, bh);
+    // Clip multiply tint strictly back to original sprite alpha silhouette!
+    wc.globalCompositeOperation = 'destination-in';
+    wc.drawImage(img, 0, 0, bw, bh);
+    wc.restore();
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'medium';
+    ctx.shadowColor = 'rgba(8, 4, 2, 0.48)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 5;
+    ctx.drawImage(this._wepBuf, 0, 0, bw, bh, dx, dy, dw, dh);
+    ctx.restore();
+  }
+
   // ============================================================================
   // LIVE FRAME HUD + REAL HIGH NOON DRIFTER MULTI-FRAME WEAPON RENDERER
   // ============================================================================
@@ -672,7 +718,7 @@ export class WesternHud {
     const W = this.canvas.width, H = this.canvas.height;
     ctx.clearRect(0, 0, W, H);
 
-    const { director, weapons, playerPos, yaw, timeStr, regionName, interactPrompt, harvestTarget, inDungeon, moveBob, buildMode } = state;
+    const { director, weapons, playerPos, yaw, timeStr, regionName, interactPrompt, harvestTarget, inDungeon, moveBob, buildMode, weaponLight, dungeonInfo } = state;
 
     // 1. Quickdraw Vignette, Basilissa Aura, Damage Flash & ULTRAKILL Parry Impact Flash!
     if (weapons.quickdrawActive) {
@@ -696,86 +742,91 @@ export class WesternHud {
       ctx.strokeRect(5, 5, W - 10, H - 10);
     }
     // 1B. SUBTLE DIRECTIONAL DAMAGE INDICATOR (Section 5 — Replaces generic red screen flash!)
-    // Curved edge arc positioned accurately relative to player facing & attacker world coords!
     if (director.damageIndicators && director.damageIndicators.length > 0) {
       this._drawDirectionalDamage(ctx, W, H, yaw, playerPos, director.damageIndicators);
     }
 
-    // 2. REAL HIGH NOON DRIFTER + SURVIVALISM MULTI-FRAME FIRST-PERSON WEAPON
-    //    Slightly smaller (0.78x) & lowered (+26px) preserving crisp original aspect proportions,
-    //    PLUS Independent Left/Right ZScript-Style PSprite Overlays for Dual Bandito SMGs!
+    // 2. REFINED WORLD-LIT FIRST-PERSON WEAPON RENDERING
+    //    Compact grounded scale (0.62x standard / 0.38*H hi-res), flush bottom-edge anchoring,
+    //    smooth anti-pixelation, and live environmental sunlight/dusk/night/dungeon tinting!
     const dualDraw = weapons.getDualDrawInfo ? weapons.getDualDrawInfo() : null;
     const draw = dualDraw ? null : weapons.getDrawInfo();
 
-    const slideRoll = weapons.slideTimer > 0 ? -0.15 : 0;
-    const bobX = Math.sin(moveBob * 0.5) * 7;
-    const bobY = Math.abs(Math.cos(moveBob * 0.5)) * 6 + (weapons.drawProgress < 1 ? (1 - weapons.drawProgress) * 150 : 0);
+    const slideRoll = weapons.slideTimer > 0 ? -0.14 : 0;
+    const bobX = Math.sin(moveBob * 0.5) * 5.5;
+    const bobY = Math.abs(Math.cos(moveBob * 0.5)) * 5.0 + (weapons.drawProgress < 1 ? (1 - weapons.drawProgress) * 140 : 0);
+    const wLight = weaponLight || [0.96, 0.92, 0.85];
 
     if (dualDraw) {
-      // INDEPENDENT LEFT & RIGHT DUAL-WIELD PSPRITE OVERLAY LAYERS (Grasa M-12!)
       ctx.save();
-      ctx.imageSmoothingEnabled = false;
       if (slideRoll !== 0) {
-        ctx.translate(W * 0.5, H * 0.68); ctx.rotate(slideRoll); ctx.translate(-W * 0.5, -H * 0.68);
+        ctx.translate(W * 0.5, H * 0.72); ctx.rotate(slideRoll); ctx.translate(-W * 0.5, -H * 0.72);
       }
-      const smgScale = (H / 200) * 0.77;
+      const smgScale = (H / 200) * 0.62;
       const drawHand = (hand, cxFrac, mirror) => {
         const w = hand.w * smgScale;
         const h = hand.h * smgScale;
         const hx = W * cxFrac + bobX * (mirror ? 0.8 : 1.0);
-        const hy = H - h + 28 + bobY + hand.recoil * 24;
+        const hy = H - h + 18 + bobY + hand.recoil * 18;
         if (hand.muzzleFlash > 0.15) {
-          const mg = ctx.createRadialGradient(hx, hy + h * 0.16, 4, hx, hy + h * 0.16, 65 * hand.muzzleFlash);
-          mg.addColorStop(0, `rgba(255, 245, 190, ${0.72 * hand.muzzleFlash})`);
+          const mg = ctx.createRadialGradient(hx, hy + h * 0.16, 4, hx, hy + h * 0.16, 54 * hand.muzzleFlash);
+          mg.addColorStop(0, `rgba(255, 245, 190, ${0.70 * hand.muzzleFlash})`);
           mg.addColorStop(1, 'rgba(255, 140, 20, 0)');
           ctx.fillStyle = mg;
-          ctx.beginPath(); ctx.arc(hx, hy + h * 0.16, 68 * hand.muzzleFlash, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(hx, hy + h * 0.16, 58 * hand.muzzleFlash, 0, Math.PI * 2); ctx.fill();
         }
-        ctx.save();
-        ctx.translate(hx, hy);
-        if (mirror) ctx.scale(-1, 1);
-        ctx.drawImage(hand.img, -w * 0.5, 0, w, h);
-        ctx.restore();
+        this._drawLitWeaponSprite(ctx, hand.img, hx - w * 0.5, hy, w, h, wLight, hand.muzzleFlash || 0, mirror);
       };
-      drawHand(dualDraw.left, 0.31, true);
-      drawHand(dualDraw.right, 0.69, false);
+      drawHand(dualDraw.left, 0.34, true);
+      drawHand(dualDraw.right, 0.66, false);
       ctx.restore();
     } else if (draw && draw.img) {
       ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      const scale = (H / 200) * 0.78; // Slightly lower & smaller while keeping 100% original proportions!
+      const scale = (H / 200) * 0.62; // Refined proportions — never dominates or blocks the frontier vista!
 
       if (slideRoll !== 0) {
-        ctx.translate(W * 0.5, H * 0.68);
+        ctx.translate(W * 0.5, H * 0.72);
         ctx.rotate(slideRoll);
-        ctx.translate(-W * 0.5, -H * 0.68);
+        ctx.translate(-W * 0.5, -H * 0.72);
       }
 
       if (draw.isStandard) {
         const doomLeft = (W - 320 * scale) * 0.5;
         const dx = doomLeft + (-draw.xoff) * scale + bobX;
-        const rawDy = (-draw.yoff) * scale;
-        const bottomGap = H - (rawDy + draw.h * scale);
-        const statusbarShift = bottomGap > 0 ? Math.min(bottomGap + 30, 52 * scale) : 26;
-        const dy = rawDy + statusbarShift + bobY + (weapons.recoilKick * 16);
+        const dw = draw.w * scale;
+        const dh = draw.h * scale;
+        // Rest weapon wrist cleanly onto the top border of the bottom HUD dock (classic DOOM framing!)
+        const dockTop = H - 56;
+        const dy = (dockTop - dh + 14) + bobY + (weapons.recoilKick * 14);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, W, dockTop + 4);
+        ctx.clip();
         if (weapons.muzzleFlash > 0.25 && weapons.getWeaponDef().kind === 'gun') {
-          const mx = dx + draw.w * scale * 0.48;
-          const my = dy + draw.h * scale * 0.18;
-          const mg = ctx.createRadialGradient(mx, my, 4, mx, my, 78 * weapons.muzzleFlash);
+          const mx = dx + dw * 0.48;
+          const my = dy + dh * 0.18;
+          const mg = ctx.createRadialGradient(mx, my, 4, mx, my, 66 * weapons.muzzleFlash);
           mg.addColorStop(0, `rgba(255, 242, 185, ${0.65 * weapons.muzzleFlash})`);
           mg.addColorStop(1, 'rgba(255, 130, 25, 0)');
           ctx.fillStyle = mg;
-          ctx.beginPath(); ctx.arc(mx, my, 78 * weapons.muzzleFlash, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(mx, my, 66 * weapons.muzzleFlash, 0, Math.PI * 2); ctx.fill();
         }
-        ctx.drawImage(draw.img, dx, dy, draw.w * scale, draw.h * scale);
+        this._drawLitWeaponSprite(ctx, draw.img, dx, dy, dw, dh, wLight, weapons.muzzleFlash || 0, false);
+        ctx.restore();
       } else {
         // Hi-res / wide frames (Bow, Mask of Basilissa, Dark Staff, Axe, Pickaxe, 2x Reloads)
-        const targetH = Math.min(H * 0.48, draw.h * (H / 415));
+        const targetH = Math.min(H * 0.39, draw.h * (H / 490));
         const aspect = draw.w / Math.max(1, draw.h);
         const targetW = targetH * aspect;
         const dx = (W - targetW) * 0.5 + bobX;
-        const dy = H - targetH + 30 + bobY + (weapons.recoilKick * 18);
-        ctx.drawImage(draw.img, dx, dy, targetW, targetH);
+        const dockTop = H - 56;
+        const dy = (dockTop - targetH + 16) + bobY + (weapons.recoilKick * 15);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, W, dockTop + 4);
+        ctx.clip();
+        this._drawLitWeaponSprite(ctx, draw.img, dx, dy, targetW, targetH, wLight, weapons.muzzleFlash || 0, false);
+        ctx.restore();
       }
       ctx.restore();
     }
@@ -872,11 +923,32 @@ export class WesternHud {
       ctx.restore();
     }
 
-    // 8. Update DOM Minimal Western HUD Plates (fast text sync)
+    // 8. Update DOM Clean Non-Overlapping Western HUD Plates
     if (this.hudTopEl) {
       const qdTxt = weapons.quickdrawActive ? ' · QUICKDRAW DEADEYE' : '';
       const maskTxt = weapons.basilissaTimer > 0 ? ` · BASILISSA ${weapons.basilissaTimer.toFixed(0)}s` : '';
-      this.hudTopEl.textContent = `${regionName} · ${timeStr}${inDungeon ? ' [SUBTERRANEAN]' : ''}${qdTxt}${maskTxt}`;
+      this.hudTopEl.textContent = `${regionName} · ${timeStr}${inDungeon ? ' · DOOM INFINITE DEPTHS' : ''}${qdTxt}${maskTxt}`;
+    }
+
+    if (this.hudDungeonEl) {
+      if (inDungeon && dungeonInfo) {
+        this.hudDungeonEl.classList.remove('hidden');
+        const keyTxt = dungeonInfo.hasSkullKey
+          ? '<span class="di-ok">✓ SKULL KEY ACQUIRED</span>'
+          : '<span class="di-warn">☐ FIND SKULL KEY</span>';
+        const exitTxt = dungeonInfo.bossDefeated
+          ? '<span class="di-ok">✓ EXIT UNLOCKED</span>'
+          : (dungeonInfo.doorUnlocked ? '<span class="di-warn">☐ DEFEAT GUARDIAN</span>' : 'Locked');
+        this.hudDungeonEl.innerHTML = `
+          <div class="di-hdr">${dungeonInfo.title} · Floor ${dungeonInfo.floor}</div>
+          <div>Curse: <b style="color:#ff9e75">${dungeonInfo.curseLabel}</b></div>
+          <div>Rooms: <b>${dungeonInfo.roomsDiscovered}/${dungeonInfo.totalRooms}</b> · Hostiles: <b>${dungeonInfo.enemiesAlive}</b></div>
+          <div>${keyTxt} · Switches: <b>${dungeonInfo.switchesPulled}/${dungeonInfo.totalSwitches}</b></div>
+          <div>Exit Gate: ${exitTxt} · Secret: <b>${dungeonInfo.secretFound ? 'Found' : 'Hidden'}</b></div>
+        `;
+      } else {
+        this.hudDungeonEl.classList.add('hidden');
+      }
     }
 
     if (this.hudVitalsEl) {
@@ -886,7 +958,7 @@ export class WesternHud {
         <div class="v-row"><span>STM</span><div class="v-bar"><div style="width:${director.stamina}%;background:#d8a33a"></div></div><b>${Math.round(director.stamina)}</b></div>
         <div class="v-row"><span>HGR</span><div class="v-bar"><div style="width:${director.hunger}%;background:#7aa84d"></div></div><b>${Math.round(director.hunger)}</b></div>
         <div class="v-row"><span>OMN</span><div class="v-bar"><div style="width:${director.pressure}%;background:#9b45b8"></div></div><b>${pt.name}</b></div>
-        <div class="v-meta">Gold <b>$${director.gold}</b> · Lv <b>${director.level}</b> · ${weapons.hatActive ? 'Hat Deployed!' : '[G] Hat'}</div>
+        <div class="v-meta"><span>Gold <b>$${director.gold}</b></span><span>Lv <b>${director.level}</b></span><span>${weapons.hatActive ? 'Hat Out' : '[G] Hat'}</span></div>
       `;
     }
 
@@ -906,15 +978,16 @@ export class WesternHud {
         <div class="wp-title">${def.name} <span class="wp-src">${def.source}</span></div>
         <div class="wp-ammo">${def.mag > 0 ? `${weapons.magAmmo[def.key] ?? 0} / ${ammoReserve}` : ammoReserve} <span class="wp-st">${weapons.state.toUpperCase()}</span></div>
         ${cylHtml}
-        <div class="wp-hints">[R] Reload · [Q] Quickdraw · [C] Slide · [B] Build · [X] Dismantle · [N] Music · [Tab] Ledger</div>
+        <div class="wp-hints">[R] Reload · [Q] Deadeye · [B] Build · [Tab] Ledger</div>
       `;
     }
 
     if (this.hudHotbarEl) {
+      const shortNames = ['Whip', 'Revolver', 'Winch.', 'Coach', 'SMGs', 'Boom.', 'Bow', 'TNT', 'Staff', 'Mask', 'Axe', 'Pick'];
       this.hudHotbarEl.innerHTML = UNIFIED_WEAPONS.map((w, idx) => {
         const active = idx === weapons.currentSlot;
         const lbl = idx < 9 ? `${idx + 1}` : idx === 9 ? '0' : idx === 10 ? '-' : '=';
-        return `<span class="hb-slot ${active ? 'active' : ''}"><b>${lbl}</b> ${w.name.split(' ')[0]}</span>`;
+        return `<span class="hb-slot ${active ? 'active' : ''}"><b>${lbl}</b> ${shortNames[idx] || w.name.split(' ')[0]}</span>`;
       }).join('');
     }
 

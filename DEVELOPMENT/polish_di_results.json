@@ -1,0 +1,57 @@
+[
+  {
+    "test": "P01_zero_hud_overlap_1280_and_1024",
+    "passed": true,
+    "detail": "overlaps1280=[] overlaps1024=[] minFont=11px"
+  },
+  {
+    "test": "P02_weapon_environmental_lighting_day_dusk_night",
+    "passed": true,
+    "detail": "day=[0.835156852212533, 0.7404234766138394, 0.6333721500526786] dusk=[0.48488849938907624, 0.40938503014015365, 0.3714643196545618] night=[0.48488849938907624, 0.40938503014015365, 0.3714643196545618]"
+  },
+  {
+    "test": "P03_fx_transparency_and_zero_missing_di_assets",
+    "passed": true,
+    "detail": "loadedTextures=283 missing=[]"
+  },
+  {
+    "test": "P04_restored_money_bag_drop_on_enemy_kill",
+    "passed": true,
+    "detail": "drops=[{'tex': 'gold_bag', 'itemId': 'ammo_lead', 'wx': 155, 'wz': -29.5}]"
+  },
+  {
+    "test": "P05_authentic_doom_infinite_desperation_and_attacks",
+    "passed": true,
+    "detail": "desperation=True diAttacks=['di_blitz_desperation', 'di_hellfire_spread']"
+  },
+  {
+    "test": "P06_doom_infinite_randomized_floor1_entered",
+    "passed": true,
+    "detail": "floor=1 rooms=12 summary={'title': 'DOOM Infinite Hell Crypt', 'floor': 1, 'curseLabel': 'Curse of Brimstone Surge', 'roomsDiscovered': 1, 'totalRooms': 12, 'enemiesAlive': 11, 'hasSkullKey': False, 'doorUnlocked': False, 'bossDefeated': False, 'switchesPulled': 0, 'totalSwitches': 1, 'secretFound': False, 'trapsActive': 4}"
+  },
+  {
+    "test": "P07_skull_key_pickup_and_doom_ambush",
+    "passed": true,
+    "detail": "{'floor1Rooms': 12, 'curse1': 'Curse of Brimstone Surge', 'keyPicked': True, 'ambushSpawned': True}"
+  },
+  {
+    "test": "P08_doom_switch_opens_secret_and_disarms_traps",
+    "passed": true,
+    "detail": "{'switchPulled': True, 'secretOpened': True, 'trapsDisarmed': True, 'secretClaimed': True, 'skullGateOpened': True}"
+  },
+  {
+    "test": "P09_secret_relics_and_locked_skull_gate",
+    "passed": true,
+    "detail": "{'switchPulled': True, 'secretOpened': True, 'trapsDisarmed': True, 'secretClaimed': True, 'skullGateOpened': True}"
+  },
+  {
+    "test": "P10_multi_floor_doom_infinite_descent_floor2",
+    "passed": true,
+    "detail": "floor=2 rooms=10 curse=Curse of Brimstone Surge"
+  },
+  {
+    "test": "P11_zero_console_or_page_errors_full_run",
+    "passed": true,
+    "detail": "consoleErr=0 pageErr=0"
+  }
+]

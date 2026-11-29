@@ -186,23 +186,34 @@ export function sampleBiome(wx, wz) {
   return temp > 0.50 ? BIOMES.DESERT : BIOMES.PRAIRIE;
 }
 
-// ---- Pass 1: Eroded Landforms & Valley Carving (Luanti mapgen_valleys inspired!) ----
+// ---- Pass 1: Eroded Landforms, Stratified Desert Mesas, Buttes, Ridges & Arroyo Washes ----
 export function sampleNaturalHeight(wx, wz) {
   const seed = getWorldSeed();
   const macro = fbm2D(wx * 0.0028, wz * 0.0028, 4, seed) * 14.5;
-  // Terraced Redrock Mesas & Erosion Gullies
-  const rawMesa = fbm2D(wx * 0.0068, wz * 0.0068, 3, seed + 409);
-  const mesaSteps = Math.floor(rawMesa * 4.5) / 4.5 + smoothstep(0.0, 0.26, (rawMesa * 4.5) % 1) * (1 / 4.5);
-  const mesaMask = smoothstep(-80, 180, wx) * smoothstep(-160, 160, wz) * 0.72;
-  // Dramatic Eroded Silver Spine Mountain Ridges (North-West & Northern Rim)
+
+  // Dramatic Terraced Redrock Mesas & Flat-Topped Buttes across the desert & badlands!
+  // Smoothly suppress abrupt sharp butte caps near railways/roads so tracks glide naturally around mesas!
+  const rawMesa = fbm2D(wx * 0.0056, wz * 0.0056, 3, seed + 409);
+  const mesaSteps = Math.floor(rawMesa * 4.0) / 4.0 + smoothstep(0.0, 0.22, (rawMesa * 4.0) % 1) * (1 / 4.0);
+  const butteField = fbm2D(wx * 0.0092 + 5.2, wz * 0.0092 - 3.7, 3, seed + 613);
+  const corrDist = Math.min(sampleRailDistance(wx, wz), sampleRoadDistance(wx, wz));
+  const butteClear = smoothstep(7.0, 24.0, corrDist);
+  const butteCap = (smoothstep(0.56, 0.67, butteField) * 13.5 + smoothstep(0.69, 0.77, butteField) * 7.5) * butteClear;
+  const mesaMask = clamp(0.42 + smoothstep(-220, 220, wx) * 0.58, 0.35, 1.0);
+
+  // Rolling Sandstone Dunes / Frontier Ridges & Eroded Silver Spine Mountain Ridges
+  const sandstoneRidge = ridgeNoise2D(wx * 0.0062 + 2.1, wz * 0.0062 - 1.4, 3, seed + 887) * 6.8;
   const ridge = ridgeNoise2D(wx * 0.0044, wz * 0.0044, 4, seed + 733);
   const mountainWeight = smoothstep(-55, -275, wz) * smoothstep(230, -180, wx);
-  // Erosion ravines along canyon flanks
-  const erosion = Math.abs(fbm2D(wx * 0.015, wz * 0.015, 2, seed + 521) - 0.5) * 4.2;
-  const micro = (fbm2D(wx * 0.032, wz * 0.032, 2, seed + 991) - 0.5) * 1.35;
+
+  // Carved Dry Arroyo Washes & Erosion Ravines cutting naturally across the frontier!
+  const arroyoNoise = Math.abs(fbm2D(wx * 0.0105, wz * 0.0105, 2, seed + 521) - 0.5);
+  const arroyoCarve = smoothstep(0.095, 0.012, arroyoNoise) * 3.8;
+  const micro = (fbm2D(wx * 0.032, wz * 0.032, 2, seed + 991) - 0.5) * 1.45;
   const swampDip = smoothstep(-140, -290, wx) * smoothstep(140, 300, wz) * 5.0;
 
-  let h = 4.2 + macro + mesaSteps * 7.2 * mesaMask + ridge * 28.0 * mountainWeight - erosion * 0.45 + micro - swampDip;
+  let h = 3.8 + macro + (mesaSteps * 8.2 + butteCap) * mesaMask + sandstoneRidge * 0.65
+    + ridge * 30.0 * mountainWeight - arroyoCarve + micro - swampDip;
 
   const river = sampleRiverInfo(wx, wz);
   h -= river.carve;
@@ -247,7 +258,7 @@ export function sampleWorldHeight(wx, wz) {
     }
   }
 
-  // Refined Frontier Road & Railroad Elevation Conformity (realistic width, never bloated!)
+  // Refined Frontier Road & Railroad Elevation Conformity (realistic gentle grade, never carves sharp trenches!)
   const roadDist = sampleRoadDistance(wx, wz);
   const railDist = sampleRailDistance(wx, wz);
   if (railDist < 5.2) {
@@ -319,14 +330,23 @@ export function sampleTerrainColor(wx, wz, h, ny) {
   const n = (fbm2D(wx * 0.045, wz * 0.045, 2, seed + 331) - 0.5) * 0.14;
   r += n; g += n * 0.88; b += n * 0.68;
 
-  // Steep canyon / mountain cliffs
+  // Steep canyon / terraced redrock mesa cliffs with geological strata bands!
   const slope = 1.0 - clamp(ny, 0, 1);
-  if (slope > 0.11) {
-    const st = smoothstep(0.11, 0.32, slope);
-    const isRed = biome.id === 'desert_mesa' || biome.id === 'red_canyon';
-    r = lerp(r, isRed ? 0.58 : 0.40, st);
-    g = lerp(g, isRed ? 0.27 : 0.39, st);
-    b = lerp(b, isRed ? 0.18 : 0.38, st);
+  if (slope > 0.09) {
+    const st = smoothstep(0.09, 0.28, slope);
+    const strata = Math.sin(h * 1.65) * 0.075;
+    const isRed = biome.id === 'desert' || biome.id === 'badlands' || biome.id === 'desert_mesa' || biome.id === 'red_canyon' || biome.id === 'prairie';
+    r = lerp(r, (isRed ? 0.62 : 0.42) + strata, st);
+    g = lerp(g, (isRed ? 0.30 : 0.40) + strata * 0.6, st);
+    b = lerp(b, (isRed ? 0.19 : 0.39) + strata * 0.35, st);
+  }
+
+  // Sun-bleached mesa cap sandstone highlight on elevated flat tops!
+  if (h > 14.5 && slope < 0.08 && (biome.id === 'desert' || biome.id === 'badlands' || biome.id === 'prairie')) {
+    const cap = smoothstep(14.5, 19.5, h);
+    r = lerp(r, 0.72, cap * 0.48);
+    g = lerp(g, 0.50, cap * 0.48);
+    b = lerp(b, 0.31, cap * 0.48);
   }
 
   // Snow/granite high mountain ridges

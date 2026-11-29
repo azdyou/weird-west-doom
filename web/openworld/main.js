@@ -719,12 +719,90 @@ class UnifiedWeirdWestGame {
       this._exitDungeon();
       return;
     }
+    if (it.kind === 'di_skull_key' && this.dungeon) {
+      const pk = this.dungeon.pickups.find((p) => p.id === 'di_skull_key');
+      if (pk) pk.collected = true;
+      this.dungeon.hasSkullKey = true;
+      this.dungeon.interactables = this.dungeon.interactables.filter((x) => x.id !== 'di_skull_key');
+      this.audio.playReal('di_powerup', 0.85);
+      // Fire classic DOOM Skull Key Ambush!
+      const amb = this.dungeon.ambushTriggers.find((a) => a.id === 'key_ambush' && !a.fired);
+      if (amb) {
+        amb.fired = true;
+        for (const sp of amb.spawns) {
+          this.dungeon.spawnPoints.push(sp);
+        }
+        this.director.syncSpawnsFromChunks(this.streamer.chunks, this.player.pos, this.stateStore, true, this.dungeon.spawnPoints);
+        this.audio.playReal('di_blitz', 0.75);
+        this.hud.toast('SKULL KEY ACQUIRED — AMBUSH! Demons surged into the chamber!');
+      } else {
+        this.hud.toast('DOOM Infinite Skull Key acquired — unlock the Guardian Sanctum!');
+      }
+      return;
+    }
+    if (it.kind === 'di_locked_door' && this.dungeon) {
+      if (!this.dungeon.hasSkullKey) {
+        this.audio.playReal('di_trap_slow', 0.65);
+        this.hud.toast('Locked Skull Gate! Find the DOOM Infinite Skull Key in the key wing first.');
+        return;
+      }
+      const bd = this.dungeon.dynamicDoors.find((d) => d.kind === 'locked_boss');
+      if (bd) bd.open = true;
+      this.dungeon.bossDoorOpen = true;
+      this.dungeon.interactables = this.dungeon.interactables.filter((x) => x.id !== 'door_boss_locked');
+      this._rebuildDungeonMeshes();
+      this.audio.playReal('di_trap_start', 0.85);
+      this.hud.toast('SKULL GATE OPENED! Face the Floor Guardian ahead!');
+      return;
+    }
+    if (it.kind === 'di_wall_switch' && this.dungeon) {
+      const sw = this.dungeon.switches.find((s) => s.id === it.switchId);
+      if (sw && !sw.pulled) {
+        sw.pulled = true;
+        const sec = this.dungeon.dynamicDoors.find((d) => d.kind === 'secret_wall');
+        if (sec) sec.open = true;
+        this.dungeon.secretDoorOpen = true;
+        for (const tr of this.dungeon.floorTraps) tr.disarmed = true;
+        this.dungeon.interactables = this.dungeon.interactables.filter((x) => x.id !== sw.id);
+        this._rebuildDungeonMeshes();
+        this.audio.playReal('di_trap_start', 0.85);
+        this.hud.toast('DOOM SWITCH ACTIVATED! Secret Relic Chamber opened & floor traps disarmed!');
+      }
+      return;
+    }
+    if (it.kind === 'di_secret_relic' && this.dungeon) {
+      for (const p of this.dungeon.pickups) {
+        if (p.kind === 'quad_relic' || p.kind === 'soul_token') p.collected = true;
+      }
+      this.dungeon.interactables = this.dungeon.interactables.filter((x) => x.id !== 'di_secret_cache');
+      this.director.gold += 140;
+      this.director.soulShards += 6;
+      this.director.hp = this.director.maxHp;
+      this.weapons.basilissaTimer = Math.max(this.weapons.basilissaTimer || 0, 18);
+      this.audio.playReal('di_powerup', 0.9);
+      this.hud.toast('SECRET FOUND! Claimed Quad Relic + Soul Token (+$140 Gold, +6 Soul Shards, Fury!)');
+      return;
+    }
+    if (it.kind === 'di_floor_exit_switch' && this.dungeon) {
+      const bossStillAlive = this.director.enemies.some((e) => e.boss);
+      if (bossStillAlive) {
+        this.audio.playReal('di_trap_slow', 0.65);
+        this.hud.toast('Exit Switch locked — defeat the Floor Guardian first!');
+        return;
+      }
+      const nextFloor = this.dungeon.floor + 1;
+      const loc = this.dungeon.location;
+      this.audio.playReal('di_powerup', 0.9);
+      this._enterDungeon(loc.id, loc, nextFloor);
+      return;
+    }
     if (it.kind === 'occult_shrine' || it.kind === 'shrine') {
       this.director.gold += 65;
-      this.director.hp = Math.min(this.director.maxHp, this.director.hp + 25);
+      this.director.soulShards += 3;
+      this.director.hp = Math.min(this.director.maxHp, this.director.hp + 45);
       this.director.addPressure(15);
-      this.audio.playReal('hnd_pickup', 0.8);
-      this.hud.toast('Communed at Frontier Shrine! +$65 Gold, +25 HP!');
+      this.audio.playReal('di_powerup', 0.8);
+      this.hud.toast('Communed at Infinity Shrine! +$65 Gold, +3 Soul Shards, +45 HP!');
       return;
     }
     if (it.kind === 'chest' || it.kind === 'dungeon_chest') {
@@ -1041,16 +1119,12 @@ class UnifiedWeirdWestGame {
     return this.confirmBuildPlacement();
   }
 
-  _enterDungeon(locId, customLoc = null) {
-    const loc = customLoc || FRONTIER_LOCATIONS.find((l) => l.id === locId);
-    if (!loc) return;
-    this._exitBuildMode();
-    this.savedExterior = {
-      x: this.player.pos.x, y: this.player.pos.y, z: this.player.pos.z,
-      yaw: this.player.yaw, pitch: this.player.pitch,
-    };
-    this.dungeonVisits[loc.id] = (this.dungeonVisits[loc.id] || 0) + 1;
-    this.dungeon = new DungeonExpedition(loc, this.dungeonVisits[loc.id]);
+  _rebuildDungeonMeshes() {
+    if (!this.dungeon) return;
+    if (this.dungeonMeshes) {
+      for (const m of this.dungeonMeshes) this.renderer.disposeMesh(m);
+    }
+    this.dungeon.rebuildGeometry();
     this.dungeonMeshes = [];
     for (const [texKey, batch] of this.dungeon.builder.buckets.entries()) {
       if (batch.indices.length > 0) {
@@ -1059,6 +1133,21 @@ class UnifiedWeirdWestGame {
         );
       }
     }
+  }
+
+  _enterDungeon(locId, customLoc = null, floor = 1) {
+    const loc = customLoc || FRONTIER_LOCATIONS.find((l) => l.id === locId);
+    if (!loc) return;
+    this._exitBuildMode();
+    if (!this.inDungeon) {
+      this.savedExterior = {
+        x: this.player.pos.x, y: this.player.pos.y, z: this.player.pos.z,
+        yaw: this.player.yaw, pitch: this.player.pitch,
+      };
+    }
+    this.dungeonVisits[loc.id] = (this.dungeonVisits[loc.id] || 0) + 1;
+    this.dungeon = new DungeonExpedition(loc, this.dungeonVisits[loc.id], floor);
+    this._rebuildDungeonMeshes();
     this.inDungeon = true;
     this.director.enemies = [];
     this.director.corpses = [];
@@ -1066,7 +1155,8 @@ class UnifiedWeirdWestGame {
     this.director.spawnedIds.clear();
     this.player.pos = { ...this.dungeon.spawnPos };
     this.player.yaw = 0;
-    this.hud.toast(`Entered ${loc.name} — Mutations: ${this.dungeon.mutations.map((m) => m.name).join(' + ')}`);
+    this.director.syncSpawnsFromChunks(this.streamer.chunks, this.player.pos, this.stateStore, true, this.dungeon.spawnPoints);
+    this.hud.toast(`${loc.name} · Floor ${floor} (${this.dungeon.rooms.length} Rooms) — ${this.dungeon.curse.name}!`);
   }
 
   _exitDungeon() {
@@ -1318,10 +1408,13 @@ class UnifiedWeirdWestGame {
       crouching: this.player.crouching,
       hatPos: this.activeHat,
       getCollidersAt: (wx, wz) => this.inDungeon ? (this.dungeon?.colliders || []) : this.streamer.getNearbyColliders(wx, wz, 34),
+      spawnFx: (tex, wx, wy, wz, w, h, dur = 0.48) => {
+        this.fxBursts.push({ tex, wx, wy, wz, size: w, h: h || w, t: 0, dur });
+      },
       onSelfDetonate: (eIdx) => {
         const e = this.director.enemies[eIdx];
         if (!e) return;
-        this.fxBursts.push({ wx: e.wx, wy: e.wy + 1.2, wz: e.wz, size: 5.5, t: 0, dur: 0.45 });
+        this.fxBursts.push({ tex: 'di_expl_burst', wx: e.wx, wy: e.wy + 1.1, wz: e.wz, size: 3.4, t: 0, dur: 0.48 });
         this.director.killEnemy(eIdx, this.stateStore, this.rpg, (wx, wy, wz, itemId, qty, tex, rarity) => {
           this.worldDrops.push({ id: `drop_${Date.now()}_${Math.random()}`, wx, wy, wz, itemId, qty, tex, rarity: rarity?.id || 'common', bob: Math.random() * 6 });
         });
@@ -1385,7 +1478,7 @@ class UnifiedWeirdWestGame {
       pressureTier,
       inDungeon: this.inDungeon,
       dungeonMeshes: this.dungeonMeshes || [],
-      dungeonSprites: this.dungeon?.sprites || null,
+      dungeonSprites: this.dungeon ? this.dungeon.getLiveSprites() : null,
       dungeonLights: this.dungeon?.lights || null,
       dungeonFogTint: this.dungeon?.mutations[0]?.fogTint || null,
       streamer: this.streamer,
@@ -1415,6 +1508,8 @@ class UnifiedWeirdWestGame {
         harvestTarget: this.harvestTarget,
         inDungeon: this.inDungeon,
         moveBob: this.player.moveBob,
+        weaponLight: this.renderer.lastWeaponLight,
+        dungeonInfo: (this.inDungeon && this.dungeon) ? this.dungeon.getHudSummary(this.director.enemies.length) : null,
         buildMode: this.buildMode.active ? { ...this.buildMode, blueprint: bp } : null,
         showNavDebug: this.showNavDebug,
         debugColliders,
@@ -1572,10 +1667,37 @@ class UnifiedWeirdWestGame {
       }
     }
 
-    // 4. Active 3D Explosion FX bursts
+    // 4. Active 3D Explosion & DOOM Infinite FX bursts
     for (let i = this.fxBursts.length - 1; i >= 0; i--) {
       this.fxBursts[i].t += dt;
       if (this.fxBursts[i].t >= this.fxBursts[i].dur) this.fxBursts.splice(i, 1);
+    }
+
+    // 4B. Authentic DOOM Infinite Subterranean Room Tracking, Floor Traps & Boss Exit Activation!
+    if (this.inDungeon && this.dungeon) {
+      this.dungeon.trackPlayerRoom(this.player.pos.x, this.player.pos.z);
+      // Automatically light up DOOM Exit Switch green once Floor Guardian falls!
+      if (!this.dungeon.bossDefeated && this.dungeon.spawnPoints.some((s) => s.boss) && !this.director.enemies.some((e) => e.boss)) {
+        this.dungeon.bossDefeated = true;
+        this._rebuildDungeonMeshes();
+        this.audio.playReal('di_powerup', 0.85);
+        this.hud.toast(`FLOOR ${this.dungeon.floor} GUARDIAN SLAIN! DOOM Exit Switch activated!`);
+      }
+      // Step DOOM Infinite floor traps (explosive / poison / slow / spikes)
+      for (const tr of this.dungeon.floorTraps) {
+        if (tr.disarmed) continue;
+        if (tr.cooldown > 0) { tr.cooldown = Math.max(0, tr.cooldown - dt); continue; }
+        if (Math.hypot(this.player.pos.x - tr.wx, this.player.pos.z - tr.wz) < tr.radius) {
+          tr.cooldown = 3.2;
+          tr.triggeredCount++;
+          this.audio.playReal(tr.sfx || 'di_trap_blast', 0.72);
+          this.director.applyPlayerDamage(tr.dmg || 12, tr.wx, tr.wz, tr.kind === 'explosive' ? 'explosion' : 'occult', this.audio);
+          if (tr.kind === 'explosive') {
+            this.fxBursts.push({ tex: 'di_expl_burst', wx: tr.wx, wy: 0.4, wz: tr.wz, size: 3.1, t: 0, dur: 0.48 });
+          }
+          this.hud.toast(`Triggered ${tr.label}! (-${tr.dmg} HP)`);
+        }
+      }
     }
 
     // 5. Auto-pickup world drops if player walks right over them (<1.5m)
@@ -1605,14 +1727,16 @@ class UnifiedWeirdWestGame {
       list.push({ tex: p.tex, wx: p.wx, wy: p.wy, wz: p.wz, w: p.w, h: p.h, emissive: !!p.emissive });
     }
     for (const ep of this.director.enemyProjectiles) {
-      list.push({ tex: ep.tex, wx: ep.wx, wy: ep.wy, wz: ep.wz, w: 0.75, h: 0.75, emissive: true });
+      list.push({ tex: ep.tex, wx: ep.wx, wy: ep.wy, wz: ep.wz, w: ep.w || 0.72, h: ep.h || 0.72, emissive: true });
     }
     for (const b of this.fxBursts) {
-      const frame = b.t < 0.22 ? 'fx_expl_1' : 'fx_expl_2';
-      list.push({ tex: frame, wx: b.wx, wy: b.wy - 0.8, wz: b.wz, w: b.size, h: b.size, emissive: true });
+      const frame = b.tex || (b.t < 0.22 ? 'fx_expl_1' : 'fx_expl_2');
+      const sz = Math.min(3.8, b.size || 2.8);
+      list.push({ tex: frame, wx: b.wx, wy: Math.max(0.05, b.wy - 0.35), wz: b.wz, w: sz, h: b.h || sz, emissive: true });
     }
     for (const dr of this.worldDrops) {
-      list.push({ tex: dr.tex, wx: dr.wx, wy: dr.wy + Math.sin(dr.bob) * 0.08, wz: dr.wz, w: 0.95, h: 0.8 });
+      const isBag = dr.tex === 'gold_bag';
+      list.push({ tex: dr.tex, wx: dr.wx, wy: dr.wy + Math.sin(dr.bob) * 0.06, wz: dr.wz, w: isBag ? 0.68 : 0.84, h: isBag ? 0.76 : 0.76 });
     }
     return list;
   }
@@ -1699,6 +1823,12 @@ class UnifiedWeirdWestGame {
         trapsCount: (this.director.traps || []).length,
         dungeonReachable: this.dungeon?.reachabilityVerified ?? null,
         dungeonRoomCategories: this.dungeon?.roomCategoriesUsed ?? null,
+        dungeonFloor: this.dungeon?.floor ?? null,
+        dungeonSummary: this.dungeon ? this.dungeon.getHudSummary(this.director.enemies.length) : null,
+        dungeonRoomsCount: this.dungeon?.rooms?.length ?? 0,
+        dungeonInteractables: this.dungeon ? this.dungeon.interactables.map((it) => ({ id: it.id, kind: it.kind, wx: it.wx, wz: it.wz })) : [],
+        worldDrops: this.worldDrops.map((d) => ({ tex: d.tex, itemId: d.itemId, wx: d.wx, wz: d.wz })),
+        weaponLight: this.renderer.lastWeaponLight ? [...this.renderer.lastWeaponLight] : null,
         nightSpawns: this.director.metrics.nightSpawns,
         totalDynamicSpawns: this.director.metrics.totalDynamicSpawns,
         dangerRating: Math.round(this.director.metrics.dangerRating * 100) / 100,
@@ -1858,8 +1988,22 @@ class UnifiedWeirdWestGame {
       openDialogue: (npcId) => this.hud.openDialogue(npcId),
       craftRecipe: (id) => this.craftRecipe(id),
       buildStructure: (id, immediate = true) => this.buildStructure(id, immediate),
-      enterDungeon: (locId) => this._enterDungeon(locId),
+      enterDungeon: (locId, floor = 1) => this._enterDungeon(locId, null, floor),
       exitDungeon: () => this._exitDungeon(),
+      triggerInteract: () => { this._scanNearestInteractable(); this._handleInteract(); },
+      moveInDungeon: (x, z, yaw = 0) => {
+        if (!this.inDungeon) return;
+        this.player.pos.x = x; this.player.pos.y = 0; this.player.pos.z = z;
+        this.player.yaw = yaw; this.player.pitch = -0.04;
+        this._scanNearestInteractable();
+      },
+      spawnFxBurst: (tex = 'fx_expl_1', dist = 5.0) => {
+        const dir = this._getAimDir();
+        const wx = this.player.pos.x + dir.x * dist;
+        const wz = this.player.pos.z + dir.z * dist;
+        const wy = (this.inDungeon ? 0 : sampleWorldHeight(wx, wz)) + 1.0;
+        this.fxBursts.push({ tex, wx, wy, wz, size: 3.0, t: 0, dur: 2.5 });
+      },
       saveGame: () => this.saveGame(true),
       loadGame: () => this.loadGame(),
       findNearestTree: () => {

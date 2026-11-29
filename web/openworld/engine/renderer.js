@@ -69,15 +69,29 @@ float hash2(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
+float ridge1D(float a) {
+  float s = sin(a * 3.0) * 0.45 + sin(a * 7.0 + 1.3) * 0.28 + sin(a * 13.0 + 2.7) * 0.16 + sin(a * 23.0 + 0.6) * 0.11;
+  return clamp(s * 0.5 + 0.5, 0.0, 1.0);
+}
+
+float mesaProfile(float a) {
+  float w1 = sin(a * 4.0 + 0.9) * 0.5 + 0.5;
+  float w2 = sin(a * 9.0 + 2.1) * 0.5 + 0.5;
+  float spire = pow(max(0.0, sin(a * 14.0 + 0.4)), 6.0) * 0.48;
+  // Flat-topped Monument Valley mesa step function!
+  float plateau = smoothstep(0.46, 0.56, w1) * (0.45 + 0.35 * smoothstep(0.35, 0.65, w2));
+  return clamp(max(plateau, spire), 0.0, 1.0);
+}
+
 void main() {
   vec4 farP = uInvVP * vec4(vNdc, 1.0, 1.0);
   vec3 dir = normalize(farP.xyz / farP.w);
-  float h = clamp(dir.y, -0.1, 1.0);
-  float grad = pow(clamp(h, 0.0, 1.0), 0.55);
+  float h = clamp(dir.y, -0.15, 1.0);
+  float grad = pow(clamp(h, 0.0, 1.0), 0.52);
   vec3 col = mix(uHorizon, uZenith, grad);
 
   // Warm Western desert horizon band
-  float band = exp(-abs(h - 0.03) * 14.0);
+  float band = exp(-abs(h - 0.03) * 12.0);
   col += uSunColor * band * (0.28 * (1.0 - uNightFactor));
 
   // Sun disc & glow
@@ -88,23 +102,55 @@ void main() {
   }
 
   // Soft stylized frontier clouds
-  if (dir.y > 0.03) {
+  if (dir.y > 0.04) {
     vec2 uv = dir.xz / (dir.y + 0.16) * 0.42 + vec2(uTime * 0.004, 0.0);
     float c1 = sin(uv.x * 3.1 + sin(uv.y * 2.3)) * 0.5 + 0.5;
     float c2 = sin(uv.y * 4.7 - cos(uv.x * 2.9)) * 0.5 + 0.5;
-    float cloud = smoothstep(0.56, 0.86, c1 * c2) * smoothstep(0.03, 0.24, dir.y);
+    float cloud = smoothstep(0.56, 0.86, c1 * c2) * smoothstep(0.04, 0.24, dir.y);
     vec3 cloudCol = mix(uHorizon * 1.12, uSunColor * 0.95, 0.35 * (1.0 - uNightFactor));
     col = mix(col, cloudCol, cloud * 0.34);
   }
 
   // Starfield at night
-  if (uNightFactor > 0.15 && dir.y > 0.06) {
+  if (uNightFactor > 0.15 && dir.y > 0.08) {
     vec2 sc = floor(dir.xz / (dir.y + 0.25) * 140.0);
     float st = hash2(sc);
     if (st > 0.994) {
-      col += vec3(0.88, 0.92, 1.0) * uNightFactor * smoothstep(0.06, 0.3, dir.y) * 0.85;
+      col += vec3(0.88, 0.92, 1.0) * uNightFactor * smoothstep(0.08, 0.3, dir.y) * 0.85;
     }
   }
+
+  // ---- 3-LAYER LAYERED WESTERN HORIZON SILHOUETTES (Sierra Peaks + Redrock Mesas + Foothills!) ----
+  float az = atan(dir.z, dir.x);
+  float sunRim = pow(max(dot(normalize(vec3(dir.x, 0.0, dir.z)), normalize(vec3(uSunDir.x, 0.0, uSunDir.z))), 0.0), 3.0) * (1.0 - uNightFactor);
+
+  // Layer 1 (Far): High Sierra mountain range silhouette (hazy blue-violet distance)
+  float farH = 0.015 + ridge1D(az * 1.0 + 0.5) * 0.095 + pow(ridge1D(az * 2.0 + 1.8), 2.0) * 0.045;
+  if (dir.y < farH) {
+    vec3 farCol = mix(vec3(0.46, 0.42, 0.48), uHorizon, 0.52) * mix(1.0, 0.32, uNightFactor);
+    farCol += uSunColor * sunRim * 0.14;
+    float edge = smoothstep(farH, farH - 0.005, dir.y);
+    col = mix(col, farCol, edge);
+  }
+
+  // Layer 2 (Mid): Iconic Monument Valley Flat-Topped Redrock Mesas & Buttes!
+  float mesaH = 0.004 + mesaProfile(az + 0.35) * 0.072;
+  if (dir.y < mesaH) {
+    float strata = sin(dir.y * 260.0) * 0.03;
+    vec3 midCol = mix(vec3(0.50, 0.31, 0.22) + strata, uHorizon, 0.36) * mix(1.0, 0.26, uNightFactor);
+    midCol += uSunColor * sunRim * 0.12;
+    float edge = smoothstep(mesaH, mesaH - 0.004, dir.y);
+    col = mix(col, midCol, edge);
+  }
+
+  // Layer 3 (Near): Rolling Frontier Foothill Ridges grounding distant terrain haze
+  float nearH = -0.005 + ridge1D(az * 1.7 + 3.1) * 0.036;
+  if (dir.y < nearH) {
+    vec3 nearCol = mix(vec3(0.42, 0.28, 0.18), uHorizon, 0.42) * mix(1.0, 0.24, uNightFactor);
+    float edge = smoothstep(nearH, nearH - 0.004, dir.y);
+    col = mix(col, nearCol, edge);
+  }
+
   fragColor = vec4(col, 1.0);
 }`;
 
@@ -337,14 +383,37 @@ in float vDist;
 uniform sampler2D uTex;
 uniform vec3 uFogColor;
 uniform float uFogDensity;
+uniform int uAlphaMode; // 0 = crisp cutout, 1 = soft alpha blend, 2 = additive FX glow
 out vec4 fragColor;
 void main() {
   vec4 t = texture(uTex, vUV);
-  if (t.a < 0.35) discard;
-  vec3 col = t.rgb * vTint;
-  float fog = 1.0 - exp(-pow(vDist * uFogDensity, 1.55));
-  fragColor = vec4(mix(col, uFogColor, clamp(fog, 0.0, 1.0)), 1.0);
+  if (uAlphaMode == 0) {
+    if (t.a < 0.35) discard;
+    vec3 col = t.rgb * vTint;
+    float fog = 1.0 - exp(-pow(vDist * uFogDensity, 1.55));
+    fragColor = vec4(mix(col, uFogColor, clamp(fog, 0.0, 1.0)), 1.0);
+  } else if (uAlphaMode == 1) {
+    if (t.a < 0.02) discard;
+    vec3 col = t.rgb * vTint;
+    float fog = 1.0 - exp(-pow(vDist * uFogDensity, 1.55));
+    fragColor = vec4(mix(col, uFogColor, clamp(fog, 0.0, 1.0)), t.a);
+  } else {
+    // Additive fiery explosion / plasma / blitz glow — zero dark fringes or boxes!
+    float a = t.a * max(t.r, max(t.g, t.b));
+    if (a < 0.03) discard;
+    float fog = 1.0 - exp(-pow(vDist * uFogDensity, 1.55));
+    vec3 col = t.rgb * vTint * (1.0 - clamp(fog * 0.7, 0.0, 0.85));
+    fragColor = vec4(col * t.a, t.a);
+  }
 }`;
+
+const SOFT_FX_KEYS = new Set([
+  'fx_expl_1', 'fx_expl_2', 'fx_flame', 'smoke_puff',
+  'di_expl_burst', 'di_blitz_fx', 'di_nightmare_orb', 'di_imp_fireball', 'di_infinity_sigil',
+]);
+const ADDITIVE_FX_KEYS = new Set([
+  'fx_expl_1', 'fx_expl_2', 'fx_flame', 'di_expl_burst', 'di_blitz_fx', 'di_nightmare_orb', 'di_imp_fireball',
+]);
 
 export class FrontierRenderer {
   constructor(canvas) {
@@ -415,6 +484,7 @@ export class FrontierRenderer {
     this.pointColBuf = new Float32Array(12 * 3);
 
     // Telemetry counters
+    this.lastWeaponLight = [1.0, 0.96, 0.90];
     this.stats = {
       activeGpuMeshes: 0,
       createdMeshes: 0,
@@ -481,6 +551,10 @@ export class FrontierRenderer {
       'dbp_hotel', 'dbp_jail', 'dbp_corral',
       'surv_craft', 'surv_furnace', 'surv_woodbox', 'surv_stonebox', 'surv_bed',
       'bark_pine', 'bark_oak', 'bark_dead', 'stump_top',
+      'di_hell_wall', 'di_hell_trim', 'di_tech_wall', 'di_stone_wall', 'di_brick_wall',
+      'di_cursed_wall', 'di_cursed_floor', 'di_door', 'di_door_locked', 'di_door_exit',
+      'di_switch_off', 'di_switch_on', 'di_exit_switch_off', 'di_exit_switch_on',
+      'di_flat_marble', 'di_flat_metal', 'di_flat_stone', 'di_flat_ceil', 'di_flat_tech',
     ];
     let sprKeys = [
       'tree_pine', 'tree_dead', 'tree_gnarled', 'tree_swamp', 'tree_scrub', 'tree_young', 'bush',
@@ -692,6 +766,13 @@ export class FrontierRenderer {
         lerp(0.22, 0.14, nightFactor),
       ];
     }
+
+    // Compute live environmental light tint for first-person weapon viewmodel grounding!
+    this.lastWeaponLight = [
+      clamp(ambSky[0] * 0.72 + day.sunColor[0] * sunScale * 0.65, 0.36, 1.12),
+      clamp(ambSky[1] * 0.72 + day.sunColor[1] * sunScale * 0.62, 0.32, 1.06),
+      clamp(ambSky[2] * 0.72 + day.sunColor[2] * sunScale * 0.58, 0.30, 1.02),
+    ];
 
     gl.clearColor(fogColor[0], fogColor[1], fogColor[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -907,7 +988,8 @@ export class FrontierRenderer {
       if (inDungeon) continue;
       const p = worldToScene(a.wx, a.wz);
       const d2 = (p.x - camPos[0]) ** 2 + (p.z - camPos[2]) ** 2;
-      if (d2 > 180 * 180) continue;
+      const maxD = a.category === 'bird' ? 68 : 165;
+      if (d2 > maxD * maxD) continue;
       const tint = a.hurtFlash > 0 ? [1.85, 0.52, 0.42] : [foeLight, foeLight, foeLight];
       pushSprite(a.tex, p.x, a.wy, p.z, a.w, a.h, tint, a.tilt || 0);
     }
@@ -933,7 +1015,7 @@ export class FrontierRenderer {
       pushSprite(ds.tex, p.x, ds.wy, p.z, ds.w, ds.h, tint, ds.tilt || 0);
     }
 
-    // 4. Batched Retro Billboard Sprite Pass (1 draw call per unique texture!)
+    // 4. Batched Retro Billboard Sprite Pass (Opaque Cutout FIRST, then Blended/Additive FX!)
     const spProg = this.progSprite;
     gl.useProgram(spProg);
     gl.disable(gl.CULL_FACE);
@@ -942,11 +1024,12 @@ export class FrontierRenderer {
     gl.uniform3fv(gl.getUniformLocation(spProg, 'uFogColor'), fogColor);
     gl.uniform1f(gl.getUniformLocation(spProg, 'uFogDensity'), fogDensity);
     gl.uniform1i(gl.getUniformLocation(spProg, 'uTex'), 0);
+    const uAlphaMode = gl.getUniformLocation(spProg, 'uAlphaMode');
     gl.bindVertexArray(this.spriteVao);
 
     const corners = [[-0.5, 0, 0, 0], [0.5, 0, 1, 0], [0.5, 1, 1, 1], [-0.5, 1, 0, 1]];
-    for (const [texKey, list] of spriteBuckets.entries()) {
-      if (list.length === 0) continue;
+    const drawBucket = (texKey, list) => {
+      if (!list || list.length === 0) return;
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this._resolveTex(texKey));
       let start = 0;
@@ -988,6 +1071,32 @@ export class FrontierRenderer {
         this.stats.drawnSprites += batch;
         start += batch;
       }
+    };
+
+    // Pass 4A: Opaque alpha-cutout sprites (trees, cacti, enemies, money bags, props)
+    gl.uniform1i(uAlphaMode, 0);
+    const fxKeys = [];
+    for (const [texKey, list] of spriteBuckets.entries()) {
+      if (SOFT_FX_KEYS.has(texKey)) { fxKeys.push([texKey, list]); continue; }
+      drawBucket(texKey, list);
+    }
+
+    // Pass 4B: Smooth alpha & additive glowing FX pass (Explosions, Fireballs, Blitz, Smoke -> ZERO black boxes!)
+    if (fxKeys.length > 0) {
+      gl.enable(gl.BLEND);
+      gl.depthMask(false);
+      for (const [texKey, list] of fxKeys) {
+        if (ADDITIVE_FX_KEYS.has(texKey)) {
+          gl.uniform1i(uAlphaMode, 2);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        } else {
+          gl.uniform1i(uAlphaMode, 1);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        }
+        drawBucket(texKey, list);
+      }
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
     }
     gl.enable(gl.CULL_FACE);
     gl.bindVertexArray(null);

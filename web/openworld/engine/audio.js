@@ -25,6 +25,7 @@ const REAL_SFX_LIST = [
   'rat_bite', 'dog_bark', 'dog_bite', 'dog_die', 'dog_idle',
   'crow_caw', 'crow_flap', 'hawk_screech', 'bird_die',
   'amb_horse', 'amb_bird', 'amb_drip',
+  'di_trap_start', 'di_trap_blast', 'di_trap_slow', 'di_blitz', 'di_imp_charge', 'di_powerup',
 ];
 
 export class FrontierAudio {
