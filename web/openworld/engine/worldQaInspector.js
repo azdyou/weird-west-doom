@@ -297,11 +297,12 @@ export class WorldQaInspector {
         }
       }
 
-      // 3. Ground-contact audit for active enemies, friendly NPCs, and retained corpses
+      // 3. Ground-contact audit for active enemies (accounting for deliberate aerial flyAltitude!), NPCs & retained corpses
       for (const e of g.director.enemies) {
         checked++;
         const ty = sampleWorldHeight(e.wx, e.wz);
-        const delta = e.wy - ty;
+        const expectedY = ty + (e.flyAltitude || 0);
+        const delta = e.wy - expectedY;
         if (Math.abs(delta) > 0.55) {
           issues.push({ severity: 'FAIL', code: 'FLOATING_OR_SUNKEN_ENEMY', id: e.id, delta: +delta.toFixed(3), wx: e.wx, wy: e.wy, wz: e.wz });
         }

@@ -17,6 +17,7 @@ import {
   BIOMES, FRONTIER_LOCATIONS, ROAD_PATHS, RAILROAD_PATH, RIVER_PATH, LAKE_BASINS,
 } from './worldConfig.js';
 import { getWorldPrefabInstances } from './locationPrefabs.js';
+import { getRegionalPoisNear } from './regionalPopulator.js';
 
 export class StreamingWorldState {
   constructor(viewRadius = VIEW_RADIUS) {
@@ -180,13 +181,20 @@ export function sampleBiomeWeights(wx, wz) {
 
   // Wide ~100m smooth prairie-to-desert transition (ELIMINATES razor-sharp diagonal seam!)
   const aridity = clamp(smoothstep(0.36, 0.68, temp) * 0.62 + smoothstep(0.62, 0.34, moist) * 0.58, 0, 1);
-  const specialSum = clamp(mountainW + highlandW + alkaliW + ashW + swampW + badlandsW, 0, 1);
-  const baseRem = 1.0 - specialSum;
+  const specialSumRaw = mountainW + highlandW + alkaliW + ashW + swampW + badlandsW;
+  let mW = mountainW, hW = highlandW, alW = alkaliW, asW = ashW, swW = swampW, bdW = badlandsW;
+  if (specialSumRaw > 1.0) {
+    const inv = 1.0 / specialSumRaw;
+    mW *= inv; hW *= inv; alW *= inv; asW *= inv; swW *= inv; bdW *= inv;
+  }
+  const baseRem = Math.max(0, 1.0 - Math.min(1.0, specialSumRaw));
   const desertW = baseRem * aridity;
   const prairieW = baseRem * (1.0 - aridity);
 
   return {
-    temp, moist, riverW, mountainW, highlandW, alkaliW, ashW, swampW, badlandsW, desertW, prairieW,
+    temp, moist, riverW,
+    mountainW: mW, highlandW: hW, alkaliW: alW, ashW: asW, swampW: swW, badlandsW: bdW,
+    desertW, prairieW,
     wxWarp, wzWarp,
   };
 }
@@ -273,6 +281,20 @@ export function sampleWorldHeight(wx, wz) {
     if (d < br) {
       const t = smoothstep(br, p.flatRadius * 0.78, d);
       h = lerp(h, p.heightHint, t);
+    }
+  }
+
+  // Smooth Hermite terrain pads under ALL deterministic RegionalPopulator POIs!
+  const regPois = getRegionalPoisNear(wx, wz);
+  for (let i = 0; i < regPois.length; i++) {
+    const rp = regPois[i];
+    const dx = wx - rp.wx;
+    const dz = wz - rp.wz;
+    const br = rp.blendRadius;
+    const d = Math.hypot(dx, dz);
+    if (d < br) {
+      const t = smoothstep(br, rp.flatRadius * 0.82, d);
+      h = lerp(h, rp.heightHint, t);
     }
   }
 

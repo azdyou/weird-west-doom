@@ -11,8 +11,11 @@
 // rather than cluttered marker spam!
 // ============================================================================
 
-import { sampleWorldHeight, sampleBiome, sampleTerrainSlope, sampleRoadDistance } from './worldGen.js';
-import { FRONTIER_LOCATIONS, WATER_LEVEL } from './worldConfig.js';
+import {
+  sampleNaturalHeight, sampleBiome, sampleRoadDistance, sampleRailDistance, sampleRiverInfo,
+} from './worldGen.js';
+import { FRONTIER_LOCATIONS, WATER_LEVEL, WORLD_HALF } from './worldConfig.js';
+import { getWorldPrefabInstances } from './locationPrefabs.js';
 
 export const WORLD_MASTER_SEED = 0x57455354; // 'WEST'
 export const REGION_SIZE = 192;              // 192m x 192m macro frontier region cell
@@ -84,26 +87,33 @@ export function getRegionPopulation(rx, rz, worldSeed = WORLD_MASTER_SEED) {
   const cz0 = rz * REGION_SIZE;
 
   const pois = [];
+  const prefabs = getWorldPrefabInstances();
   const tryPlace = (tier, minSpacing, index) => {
     const poolBase = PROCEDURAL_POI_TEMPLATES[tier];
-    for (let attempt = 0; attempt < 18; attempt++) {
+    for (let attempt = 0; attempt < 56; attempt++) {
       const px = cx0 + 22 + rng() * (REGION_SIZE - 44);
       const pz = cz0 + 22 + rng() * (REGION_SIZE - 44);
-      const py = sampleWorldHeight(px, pz);
-      if (py <= WATER_LEVEL + 1.2) continue;
-      if (sampleTerrainSlope(px, pz) > 0.22) continue;
-      if (sampleRoadDistance(px, pz) < 10.5) continue;
+      // Stay strictly inside playable frontier world bounds (with margin for terrain pad blending)
+      if (Math.abs(px) > WORLD_HALF - 34 || Math.abs(pz) > WORLD_HALF - 34) continue;
 
-      // Keep clear of all hand-placed settlements/dungeons (preserve breathing room!)
-      let tooClose = false;
-      for (const loc of FRONTIER_LOCATIONS) {
-        if (Math.hypot(px - loc.x, pz - loc.z) < (loc.radius + 54)) { tooClose = true; break; }
-      }
-      if (tooClose) continue;
-      for (const existing of pois) {
-        if (Math.hypot(px - existing.wx, pz - existing.wz) < minSpacing) { tooClose = true; break; }
-      }
-      if (tooClose) continue;
+      const py = sampleNaturalHeight(px, pz);
+      if (py <= WATER_LEVEL + 1.25) continue;
+
+      const river = sampleRiverInfo(px, pz);
+      if (river.isWater || river.rDist < 22) continue;
+
+      // Multi-point footprint elevation & slope check (prevents placing POIs on cliffs/drop-offs!)
+      const checkR = tier === 'major' ? 8.5 : tier === 'secondary' ? 7.0 : 5.5;
+      const hL = sampleNaturalHeight(px - checkR, pz);
+      const hR = sampleNaturalHeight(px + checkR, pz);
+      const hD = sampleNaturalHeight(px, pz - checkR);
+      const hU = sampleNaturalHeight(px, pz + checkR);
+      const minH = Math.min(py, hL, hR, hD, hU);
+      const maxH = Math.max(py, hL, hR, hD, hU);
+      if (minH <= WATER_LEVEL + 1.0) continue;
+      if (maxH - minH > 3.2) continue;
+      const slope = Math.max(Math.abs(hR - hL), Math.abs(hU - hD)) / (2 * checkR);
+      if (slope > 0.22) continue;
 
       const biome = sampleBiome(px, pz);
       const biomeSeed = deriveSeed(regionSeed, `biome:${biome.id}:${tier}:${index}`);
@@ -111,10 +121,32 @@ export function getRegionPopulation(rx, rz, worldSeed = WORLD_MASTER_SEED) {
       const list = matching.length ? matching : poolBase;
       const tpl = list[biomeSeed % list.length];
 
+      // Enforce road, railroad & river margin scaled to actual POI footprint radius
+      if (river.rDist < tpl.radius + 10) continue;
+      if (sampleRoadDistance(px, pz) < Math.max(12.0, tpl.radius + 5.5)) continue;
+      if (sampleRailDistance(px, pz) < Math.max(12.5, tpl.radius + 6.5)) continue;
+
+      // Keep clear of all hand-placed settlements/dungeons & Daggerfall LocationPrefabs!
+      let tooClose = false;
+      for (const loc of FRONTIER_LOCATIONS) {
+        if (Math.hypot(px - loc.x, pz - loc.z) < (loc.radius + tpl.radius + 36)) { tooClose = true; break; }
+      }
+      if (tooClose) continue;
+      for (const pf of prefabs) {
+        if (Math.hypot(px - pf.x, pz - pf.z) < (pf.radius + tpl.radius + 10)) { tooClose = true; break; }
+      }
+      if (tooClose) continue;
+      for (const existing of pois) {
+        if (Math.hypot(px - existing.wx, pz - existing.wz) < minSpacing) { tooClose = true; break; }
+      }
+      if (tooClose) continue;
+
       const poiSeed = deriveSeed(biomeSeed, `poi:${tpl.id}:${Math.round(px)}:${Math.round(pz)}`);
       const dungeonSeed = deriveSeed(poiSeed, 'dungeon');
       const encounterSeed = deriveSeed(poiSeed, 'encounter');
       const lootSeed = deriveSeed(poiSeed, 'loot');
+      const flatRadius = +(Math.max(10.5, tpl.radius * 0.85)).toFixed(1);
+      const blendRadius = +(flatRadius + 14.0).toFixed(1);
 
       pois.push({
         id: `proc_${tier}_${rx}_${rz}_${index}`,
@@ -128,7 +160,10 @@ export function getRegionPopulation(rx, rz, worldSeed = WORLD_MASTER_SEED) {
         wx: +px.toFixed(1),
         wy: +py.toFixed(2),
         wz: +pz.toFixed(1),
+        heightHint: +py.toFixed(2),
         radius: tpl.radius,
+        flatRadius,
+        blendRadius,
         rotY: +(rng() * Math.PI * 2).toFixed(2),
         seeds: { worldSeed, regionSeed, biomeSeed, poiSeed, dungeonSeed, encounterSeed, lootSeed },
       });
@@ -159,6 +194,29 @@ export function getRegionPopulation(rx, rz, worldSeed = WORLD_MASTER_SEED) {
   };
   regionCache.set(key, result);
   return result;
+}
+
+// Fast O(1) lookup of regional POIs whose terrain-blending pad can overlap (wx, wz)
+export function getRegionalPoisNear(wx, wz) {
+  const pad = 34;
+  const rxMin = Math.floor((wx - pad) / REGION_SIZE);
+  const rxMax = Math.floor((wx + pad) / REGION_SIZE);
+  const rzMin = Math.floor((wz - pad) / REGION_SIZE);
+  const rzMax = Math.floor((wz + pad) / REGION_SIZE);
+  const out = [];
+  for (let rx = rxMin; rx <= rxMax; rx++) {
+    for (let rz = rzMin; rz <= rzMax; rz++) {
+      const reg = getRegionPopulation(rx, rz);
+      for (let i = 0; i < reg.pois.length; i++) {
+        const p = reg.pois[i];
+        const br = p.blendRadius || 24;
+        if (Math.abs(wx - p.wx) <= br && Math.abs(wz - p.wz) <= br) {
+          out.push(p);
+        }
+      }
+    }
+  }
+  return out;
 }
 
 // Query all deterministic procedural POIs intersecting a chunk bounding box

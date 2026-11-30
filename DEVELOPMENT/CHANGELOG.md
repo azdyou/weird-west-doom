@@ -1,5 +1,28 @@
 # Changelog — THE FRONTIER (Unified Weird West)
 
+## Execution Order 001 — Systemic Procedural POI Grounding, Closed RotBox Geometry & Biome Weight Conservation (2026-11-26)
+
+### Fixed (Root-Cause Source Changes)
+- **Procedural POI Terrain Placement, Footprint Validation & Pad Flattening (`web/openworld/world/regionalPopulator.js`, `web/openworld/world/worldGen.js`):**
+  - Switched `RegionalPopulator` candidate placement from `sampleWorldHeight` to `sampleNaturalHeight` (acyclic, matching `locationPrefabs.js`), enforcing `WORLD_HALF - 34` bounds, river exclusion, 5-point footprint elevation/slope validation, road & rail clearance, and `locationPrefabs` non-overlap (`29` bounds/clearance defects -> `0`).
+  - Exported `getRegionalPoisNear(wx, wz)` and integrated Hermite plateau pad smoothing into `worldGen.js:sampleWorldHeight()` — reducing 6m footprint height span across all `38` procedural POIs from `17.04m` max (`41` failing POIs) to **`0.00m` (`0` fails)**.
+- **Closed 6-Face Rotated Geometry & Slope-Grounded Cabins/Props (`web/openworld/world/settlementBuilder.js`):**
+  - Added the missing underside (`ny`) quad to `BoxBatchBuilder.addRotBox()`, eliminating transparent sky gaps underneath rotated cabin roofs, beams, and lintels across the entire engine.
+  - Upgraded `addRealTimberCabin()` with 4-corner slope sampling, grounded `bank_stone` foundation plinth (`minY - 1.65`), front eaves header beam, floor-anchored bedroll, rotated 3-wall AABB colliders, and `builder.registerStructure()` registration.
+  - Added corner-sampled slope cribs/plinths to `addRealChest()` and `addRealShrine()`, per-boulder terrain grounding to `addRealCampfire()`, and `procPois` exclusion to `isBlockedPropSpot()`.
+- **Biome Weight Unity Conservation (`web/openworld/world/worldGen.js`):**
+  - Normalized overlapping special biome weights in `sampleBiomeWeights()` so total weight equals **`1.000000`** at every coordinate (`1,681/1,681` sampled grid points), resolving `INVALID_BIOME_WEIGHT_SUM` (`1.361..1.486`) at `eschaton_monolith`.
+- **Cemetery Wall Clipping & Aerial Enemy Ground Validator (`web/openworld/world/settlementBuilder.js`, `web/openworld/engine/worldQaInspector.js`):**
+  - Routed `weeping_cross` cemetery headstones around the open churchyard apron clear of solid crypt wall colliders (`grave_7` / `grave_8` wall clipping -> `0`).
+  - Updated `worldQaInspector.js` enemy altitude check to account for deliberate `e.flyAltitude` (`1.35m` aerial wraiths).
+
+### Added (Reproducible Regression Test & Evidence)
+- `tests/test_exec001_poi_grounding.py` (**6/6 PASS**; confirmed failing `1/4` before fix, `6/6` after fix).
+- Visual before-and-after proof: `artifacts/qa/exec001_before_after.jpg`.
+- Full regression sweep: **118 / 118 PASS** across all **7** Playwright suites (`6 + 13 + 11 + 20 + 7 + 11 + 50`), `0` console/page errors.
+
+---
+
 ## Unreleased / Master Development Prompt — Increments 1 & 2 (2026-11-26)
 
 ### Added

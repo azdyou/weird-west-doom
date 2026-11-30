@@ -18,4 +18,5 @@ node_modules/
 *.log
 *.tar.gz
 artifacts/qa/shots/
+artifacts/qa/exec001_before_after.jpg
 DEVELOPMENT/POLISH_SHOTS/

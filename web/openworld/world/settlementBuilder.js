@@ -66,7 +66,7 @@ export class BoxBatchBuilder {
 
   addRotBox(tex, cx, y0, cz, hx, y1, hz, rotY = 0, tileScale = 0.35, emit = 0) {
     if (!rotY || Math.abs(rotY) < 0.001) {
-      this.addBox(tex, cx - hx, y0, cz - hz, cx + hx, y1, cz + hz, tileScale, emit);
+      this.addBox(tex, cx - hx, y0, cz - hz, cx + hx, y1, cz + hz, tileScale, emit, { px: 1, nx: 1, py: 1, ny: 1, pz: 1, nz: 1 });
       return;
     }
     const b = this._bucket(tex);
@@ -82,6 +82,8 @@ export class BoxBatchBuilder {
     this._quad(b, p101, p100, p110, p111, [ c, 0, s],  0, 0, uz, uy, emit);
     this._quad(b, p000, p001, p011, p010, [-c, 0, -s], 0, 0, uz, uy, emit);
     this._quad(b, p011, p111, p110, p010, [ 0, 1, 0],  0, 0, ux, uz, emit);
+    // Underside (ny) face so rotated roof decks, lintels & signboards are NEVER transparent sky from below!
+    this._quad(b, p000, p100, p101, p001, [ 0, -1, 0], 0, 0, ux, uz, emit);
   }
 
   addSignQuad(tex, x0, y0, z, x1, y1, faceZ = 1, emit = 0.05) {
@@ -298,29 +300,43 @@ export function addRealFarmPlot(builder, sprites, wx, wz, rotY = 0, growthStage 
 }
 
 export function addRealChest(builder, colliders, wx, wz, rotY = 0) {
-  const gy = sampleWorldHeight(wx, wz);
+  const c = Math.cos(rotY), s = Math.sin(rotY);
+  const pt = (lx, lz) => [wx + lx * c - lz * s, wz + lx * s + lz * c];
+  const samplePts = [[wx, wz], pt(-0.78, -0.48), pt(0.78, -0.48), pt(-0.78, 0.48), pt(0.78, 0.48)];
+  let minY = Infinity, maxY = -Infinity;
+  for (const [sx, sz] of samplePts) {
+    const sy = sampleWorldHeight(sx, sz);
+    if (sy < minY) minY = sy;
+    if (sy > maxY) maxY = sy;
+  }
+  const baseY = maxY - 0.02;
+  // Grounded stone/timber leveling crib if placed on sloped soil (NEVER hangs horizontally off hillsides!)
+  if (maxY - minY > 0.10) {
+    builder.addRotBox('dark_timber', wx, minY - 0.55, wz, 0.84, baseY + 0.04, 0.54, rotY, 0.55);
+  }
   // Real 3D banded Frontier Supply / Stash Chest (Survivalism surv_woodbox + dark_timber lid bevel!)
-  builder.addRotBox('surv_woodbox', wx, gy - 0.08, wz, 0.78, gy + 0.78, 0.48, rotY, 0.65);
-  builder.addRotBox('dark_timber',  wx, gy + 0.78, wz, 0.82, gy + 0.94, 0.52, rotY, 0.55);
-  colliders.push({ minX: wx - 0.82, maxX: wx + 0.82, minY: gy, maxY: gy + 0.95, minZ: wz - 0.6, maxZ: wz + 0.6 });
+  builder.addRotBox('surv_woodbox', wx, baseY - 0.08, wz, 0.78, baseY + 0.78, 0.48, rotY, 0.65);
+  builder.addRotBox('dark_timber',  wx, baseY + 0.78, wz, 0.82, baseY + 0.94, 0.52, rotY, 0.55);
+  colliders.push({ minX: wx - 0.82, maxX: wx + 0.82, minY: minY - 0.2, maxY: baseY + 0.95, minZ: wz - 0.6, maxZ: wz + 0.6 });
 }
 
 export function addRealCampfire(builder, sprites, lights, wx, wz, id) {
   const gy = sampleWorldHeight(wx, wz);
-  // 3D Stone Fire-Ring (6 low river boulders) + Survivalism logs & real HND fire sprite!
+  // 3D Stone Fire-Ring — each boulder hugs its own local terrain height cleanly!
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     const sx = wx + Math.cos(a) * 0.72;
     const sz = wz + Math.sin(a) * 0.72;
-    builder.addBox('cave_rock', sx - 0.22, gy - 0.12, sz - 0.22, sx + 0.22, gy + 0.24, sz + 0.22, 0.6);
+    const sy = sampleWorldHeight(sx, sz);
+    builder.addBox('cave_rock', sx - 0.22, sy - 0.22, sz - 0.22, sx + 0.22, sy + 0.22, sz + 0.22, 0.6);
   }
-  builder.addBox('surv_woodbox', wx - 0.35, gy - 0.05, wz - 0.35, wx + 0.35, gy + 0.18, wz + 0.35, 0.8);
+  builder.addBox('surv_woodbox', wx - 0.35, gy - 0.14, wz - 0.35, wx + 0.35, gy + 0.18, wz + 0.35, 0.8);
   sprites.push({ id, tex: 'campfire', animAlt: 'campfire_f2', wx, wy: gy + 0.04, wz, w: 1.55, h: 1.75, emissive: true });
   lights.push({ wx, wy: gy + 1.35, wz, range: 17, color: [1.0, 0.55, 0.18] });
 }
 
-export function addRealBedroll(builder, wx, wz, rotY = 0) {
-  const gy = sampleWorldHeight(wx, wz);
+export function addRealBedroll(builder, wx, wz, rotY = 0, floorYOverride = null) {
+  const gy = floorYOverride !== null ? floorYOverride : sampleWorldHeight(wx, wz);
   // Real 3D quilted Survivalism CC-BY bedroll + rolled canvas pillow bolster!
   builder.addRotBox('surv_bed', wx, gy - 0.04, wz, 0.55, gy + 0.24, 1.05, rotY, 0.55);
   const c = Math.cos(rotY), s = Math.sin(rotY);
@@ -338,38 +354,105 @@ export function addRealSignpost(builder, wx, wz, rotY = 0) {
 }
 
 export function addRealShrine(builder, sprites, lights, wx, wz, id, glowColor = [0.75, 0.34, 1.0]) {
-  const gy = sampleWorldHeight(wx, wz);
-  // Real carved stone stepped altar plinth + DBP30 Shrine Cross (NO generic glowing purple rock!)
-  builder.addBox('surv_stonebox', wx - 1.35, gy - 0.3, wz - 1.35, wx + 1.35, gy + 0.45, wz + 1.35, 0.4);
-  builder.addBox('bank_stone',    wx - 0.85, gy + 0.45, wz - 0.85, wx + 0.85, gy + 0.92, wz + 0.85, 0.45);
-  sprites.push({ id, tex: 'shrine_altar', wx, wy: gy + 0.90, wz, w: 1.9, h: 2.85, emissive: true, mounted: true });
-  lights.push({ wx, wy: gy + 2.6, wz, range: 18, color: glowColor });
+  const corners = [
+    [wx, wz], [wx - 1.35, wz - 1.35], [wx + 1.35, wz - 1.35],
+    [wx - 1.35, wz + 1.35], [wx + 1.35, wz + 1.35],
+  ];
+  let minY = Infinity, maxY = -Infinity;
+  for (const [sx, sz] of corners) {
+    const sy = sampleWorldHeight(sx, sz);
+    if (sy < minY) minY = sy;
+    if (sy > maxY) maxY = sy;
+  }
+  const baseY = maxY;
+  // Real carved stone stepped altar plinth anchored cleanly below lowest terrain corner!
+  builder.addBox('surv_stonebox', wx - 1.35, minY - 1.2, wz - 1.35, wx + 1.35, baseY + 0.45, wz + 1.35, 0.4);
+  builder.addBox('bank_stone',    wx - 0.85, baseY + 0.45, wz - 0.85, wx + 0.85, baseY + 0.92, wz + 0.85, 0.45);
+  sprites.push({ id, tex: 'shrine_altar', wx, wy: baseY + 0.90, wz, w: 1.9, h: 2.85, emissive: true, mounted: true });
+  lights.push({ wx, wy: baseY + 2.6, wz, range: 18, color: glowColor });
 }
 
 export function addRealTimberCabin(builder, colliders, lights, wx, wz, rotY = 0) {
-  const gy = sampleWorldHeight(wx, wz);
-  // Real walkable Frontier Survivalism Timber Cabin (3.8m x 3.4m shelter with pitched shingle roof & lantern!)
-  builder.addRotBox('planks', wx, gy - 0.3, wz, 2.2, gy + 0.16, 2.0, rotY, 0.35);
   const c = Math.cos(rotY), s = Math.sin(rotY);
   const pt = (lx, lz) => [wx + lx * c - lz * s, wz + lx * s + lz * c];
-  // Back wall + left & right walls (front open doorway!)
+
+  // Multi-corner slope-grounded foundation sampling (ZERO floating overhang, ZERO terrain bleeding into cabin floor!)
+  const footprintCorners = [
+    [wx, wz], pt(-2.25, -2.05), pt(2.25, -2.05), pt(-2.25, 2.05), pt(2.25, 2.05),
+  ];
+  let minY = Infinity, maxY = -Infinity;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const [sx, sz] of footprintCorners) {
+    const sy = sampleWorldHeight(sx, sz);
+    if (sy < minY) minY = sy;
+    if (sy > maxY) maxY = sy;
+    if (sx < minX) minX = sx;
+    if (sx > maxX) maxX = sx;
+    if (sz < minZ) minZ = sz;
+    if (sz > maxZ) maxZ = sz;
+  }
+  const baseY = maxY + 0.04;
+  const foundationMinY = minY - 1.65;
+  const floorTopY = baseY + 0.18;
+  const wallTopY = floorTopY + 2.80;
+  const roofTopY = wallTopY + 0.44;
+
+  // Solid stone foundation skirt + timber floor deck seated squarely above highest corner
+  builder.addRotBox('bank_stone', wx, foundationMinY, wz, 2.24, baseY + 0.02, 2.04, rotY, 0.35);
+  builder.addRotBox('planks', wx, baseY, wz, 2.20, floorTopY, 2.00, rotY, 0.35);
+
+  // Back wall + left & right walls (front doorway cleanly open with lintel & corner posts!)
   const [bx, bz] = pt(0, -1.82);
-  builder.addRotBox('fist_planks', bx, gy + 0.16, bz, 2.1, gy + 2.95, 0.18, rotY, 0.3);
-  const [lx, lz] = pt(-1.92, 0);
-  builder.addRotBox('fist_planks', lx, gy + 0.16, lz, 0.18, gy + 2.95, 1.95, rotY, 0.3);
-  const [rx, rz] = pt(1.92, 0);
-  builder.addRotBox('fist_planks', rx, gy + 0.16, rz, 0.18, gy + 2.95, 1.95, rotY, 0.3);
-  // Roof deck & front beams
-  builder.addRotBox('roof_shingle', wx, gy + 2.95, wz, 2.45, gy + 3.45, 2.25, rotY, 0.35);
-  const [f1x, f1z] = pt(-1.9, 1.8);
-  const [f2x, f2z] = pt(1.9, 1.8);
-  builder.addRotBox('dark_timber', f1x, gy + 0.16, f1z, 0.15, gy + 2.95, 0.15, rotY, 0.5);
-  builder.addRotBox('dark_timber', f2x, gy + 0.16, f2z, 0.15, gy + 2.95, 0.15, rotY, 0.5);
-  // Built-in bedroll inside cabin
+  builder.addRotBox('fist_planks', bx, floorTopY, bz, 2.12, wallTopY, 0.18, rotY, 0.3);
+  const [lx, lz] = pt(-1.94, 0);
+  builder.addRotBox('fist_planks', lx, floorTopY, lz, 0.18, wallTopY, 1.96, rotY, 0.3);
+  const [rx, rz] = pt(1.94, 0);
+  builder.addRotBox('fist_planks', rx, floorTopY, rz, 0.18, wallTopY, 1.96, rotY, 0.3);
+
+  // Front load-bearing timber corner posts + front eaves header beam sealing wall-to-roof seam!
+  const [f1x, f1z] = pt(-1.90, 1.82);
+  const [f2x, f2z] = pt(1.90, 1.82);
+  const [fhx, fhz] = pt(0, 1.82);
+  builder.addRotBox('dark_timber', f1x, floorTopY, f1z, 0.16, wallTopY, 0.16, rotY, 0.5);
+  builder.addRotBox('dark_timber', f2x, floorTopY, f2z, 0.16, wallTopY, 0.16, rotY, 0.5);
+  builder.addRotBox('dark_timber', fhx, wallTopY - 0.24, fhz, 2.10, wallTopY, 0.18, rotY, 0.45);
+
+  // Closed 6-face overhanging timber shingle roof deck + dark timber ridge cap
+  builder.addRotBox('roof_shingle', wx, wallTopY - 0.02, wz, 2.42, roofTopY, 2.24, rotY, 0.35);
+  builder.addRotBox('dark_timber', wx, roofTopY - 0.04, wz, 2.48, roofTopY + 0.12, 0.24, rotY, 0.45);
+
+  // Built-in bedroll resting squarely atop cabin floor (NOT buried in raw terrain!)
   const [bdx, bdz] = pt(-0.85, -0.5);
-  addRealBedroll(builder, bdx, bdz, rotY);
-  lights.push({ wx, wy: gy + 2.5, wz, range: 16, color: [1.0, 0.72, 0.32] });
-  colliders.push({ minX: bx - 1.6, maxX: bx + 1.6, minY: gy, maxY: gy + 3.0, minZ: bz - 0.5, maxZ: bz + 0.5 });
+  addRealBedroll(builder, bdx, bdz, rotY, floorTopY + 0.02);
+  lights.push({ wx, wy: floorTopY + 2.35, wz, range: 16, color: [1.0, 0.72, 0.32] });
+
+  // Solid rotated-endpoint AABB colliders for ALL 3 cabin walls (back, left, right)!
+  const pushWallCol = (ax0, az0, ax1, az1, pad = 0.24) => {
+    const [p0x, p0z] = pt(ax0, az0);
+    const [p1x, p1z] = pt(ax1, az1);
+    colliders.push({
+      minX: Math.min(p0x, p1x) - pad, maxX: Math.max(p0x, p1x) + pad,
+      minY: foundationMinY, maxY: wallTopY,
+      minZ: Math.min(p0z, p1z) - pad, maxZ: Math.max(p0z, p1z) + pad,
+    });
+  };
+  pushWallCol(-2.05, -1.82, 2.05, -1.82, 0.26);
+  pushWallCol(-1.94, -1.90, -1.94, 1.90, 0.26);
+  pushWallCol( 1.94, -1.90,  1.94, 1.90, 0.26);
+
+  // Register cabin in structure telemetry so World QA validators inspect every procedural & built cabin!
+  const [dwx, dwz] = pt(0, 1.82);
+  builder.registerStructure({
+    id: `cabin_${Math.round(wx)}_${Math.round(wz)}`,
+    name: 'Frontier Timber Cabin',
+    kind: 'cabin',
+    x0: minX, y0: baseY, z0: minZ, x1: maxX, y1: roofTopY + 0.12, z1: maxZ,
+    groundY: baseY,
+    foundationMinY,
+    roofY: wallTopY,
+    doorway: { wx: dwx, wy: floorTopY, wz: dwz, width: 3.48, height: 2.56 },
+    texKey: 'fist_planks',
+  });
 }
 
 export function addRealWatchtower(builder, colliders, lights, wx, wz, rotY = 0) {
@@ -1222,9 +1305,13 @@ export function buildChunkContent(cx, cz, delta) {
 
       if (loc.kind === 'cemetery') {
         for (let g = 0; g < 10; g++) {
-          const ang = (g / 10) * Math.PI * 2;
-          const r = 7.5 + (g % 3) * 3.6;
-          const gx = loc.x + Math.cos(ang) * r, gz = loc.z + Math.sin(ang) * r + 5.5;
+          // Fan headstones cleanly around the open front & side churchyard apron (never inside crypt masonry!)
+          const ang = -0.15 * Math.PI + (g / 9) * (1.30 * Math.PI);
+          const r = 8.2 + (g % 3) * 3.4;
+          const gx = loc.x + Math.cos(ang) * r;
+          const gz = loc.z + Math.max(2.2, Math.sin(ang) * r + 6.5);
+          const insideWall = colliders.some((c) => gx > c.minX - 0.5 && gx < c.maxX + 0.5 && gz > c.minZ - 0.5 && gz < c.maxZ + 0.5);
+          if (insideWall) continue;
           sprites.push({ id: `grave_${g}`, tex: g % 2 === 0 ? 'grave_cross' : 'shrine_cross', wx: gx, wy: sampleWorldHeight(gx, gz), wz: gz, w: 1.35, h: 1.9 });
         }
       } else {
@@ -1434,6 +1521,9 @@ export function buildChunkContent(cx, cz, delta) {
     }
     for (const p of prefabs) {
       if (Math.hypot(wx - p.x, wz - p.z) < p.radius + 4.5) return true;
+    }
+    for (const poi of procPois) {
+      if (Math.hypot(wx - poi.wx, wz - poi.wz) < (poi.radius || 10) + 4.0) return true;
     }
     for (const col of colliders) {
       if (wx >= col.minX - 1.2 && wx <= col.maxX + 1.2 && wz >= col.minZ - 1.2 && wz <= col.maxZ + 1.2) return true;
