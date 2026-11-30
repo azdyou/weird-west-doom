@@ -84,6 +84,11 @@ export const ENEMY_TYPES = {
   r667_priest:     { name: 'Undead Preacher (Realm667)',    source: 'Realm667', hp: 120, speed: 4.0, dmg: 15, range: 30,  gold: 24, w: 1.28, h: 2.22, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_silver', rareWeaponDrop: 'wep_staff' },
   r667_incarnate:  { name: 'Death Incarnate (Realm667)',    source: 'Realm667', hp: 165, speed: 4.8, dmg: 18, range: 26,  gold: 36, w: 1.26, h: 2.46, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_silver' },
   r667_hellhound:  { name: 'Brimstone Hound (Realm667)',    source: 'Realm667', hp: 70,  speed: 6.2, dmg: 10, range: 3.0, gold: 12, w: 0.64, h: 1.22, ranged: false, occult: true,  faction: 'cult',      loot: 'pelt' },
+
+  // --- ORIGINAL WEIRD WEST COSMIC HORRORS & ABYSSAL BOSS (Exact PNG Aspect Ratios!) ---
+  eldritch_wendigo:{ name: 'Antlered Wendigo Stalker',      source: 'WeirdWest', hp: 165, speed: 5.9, dmg: 19, range: 7.0,  gold: 42, w: 1.42, h: 2.86, ranged: false, occult: true, faction: 'cult', loot: 'eldritch_antler' },
+  hollow_preacher: { name: 'The Hollow Preacher',           source: 'WeirdWest', hp: 145, speed: 4.3, dmg: 16, range: 30,   gold: 46, w: 1.48, h: 2.46, ranged: true,  occult: true, faction: 'cult', loot: 'ammo_silver' },
+  star_leviathan:  { name: 'Star-Spawned Railroad Leviathan', source: 'WeirdWest', hp: 460, speed: 3.6, dmg: 24, range: 36, gold: 160, w: 2.48, h: 4.40, ranged: true, occult: true, faction: 'cult', loot: 'star_ichor', boss: true, bossRewardWeapon: 'wep_biomech_repeater' },
 };
 
 export const WEAPON_MODS = [
@@ -101,6 +106,65 @@ export const OCCULT_ARTIFACTS = [
   { id: 'brimstone_lantern', name: 'Brimstone Lantern',      rarity: 'Cursed',    buff: 'Reveals hidden shrines & ruins on World Map',  tradeoff: '+20% enemy detection radius',       unlocked: true },
   { id: 'eschaton_shard',    name: 'Eschaton Shard',         rarity: 'Legendary', buff: 'Every 3rd shot erupts with +60% shockwave',    tradeoff: 'Costs 2 HP per shockwave',          unlocked: false },
 ];
+
+export const FRONTIER_BOUNTIES = Object.freeze([
+  {
+    id: 'bounty_wendigo',
+    title: 'Antlered Wendigo of Weeping Cross',
+    targetKind: 'eldritch_wendigo',
+    targetName: 'Antlered Wendigo Stalker',
+    locName: 'Weeping Cross Catacombs',
+    wx: -30, wz: 185,
+    rewardGold: 180,
+    rewardXp: 120,
+    rewardItem: 'ammo_silver',
+    rewardQty: 18,
+    desc: 'A gaunt elk-skulled horror stalking the fog-shrouded graveyard south of Dustwater. Bring down the beast and return to any town Bounty Board.',
+    danger: 'HIGH · OCCULT',
+  },
+  {
+    id: 'bounty_preacher',
+    title: 'The Hollow Preacher of Tempio Diablo',
+    targetKind: 'hollow_preacher',
+    targetName: 'The Hollow Preacher',
+    locName: 'Tempio Diablo Ruins',
+    wx: 245, wz: 195,
+    rewardGold: 240,
+    rewardXp: 165,
+    rewardItem: 'mod_silver',
+    rewardQty: 1,
+    desc: 'An eyeless prophet swinging a smoking brass censer has rallied cultists in the eastern badlands. Silence his sermon.',
+    danger: 'SEVERE · CULT',
+  },
+  {
+    id: 'bounty_leviathan',
+    title: 'Star-Spawned Railroad Leviathan',
+    targetKind: 'star_leviathan',
+    targetName: 'Star-Spawned Railroad Leviathan',
+    locName: 'Eschaton Monolith Ruins',
+    wx: 325, wz: -255,
+    rewardGold: 500,
+    rewardXp: 320,
+    rewardItem: 'wep_biomech_repeater',
+    rewardQty: 1,
+    desc: 'An abyssal titan welded from melted iron spikes and watching eyes erupted beside the Eschaton obelisks. Slay it to claim the Void-Spine Repeater.',
+    danger: 'EXTREME · BOSS',
+  },
+  {
+    id: 'bounty_outlaw_chief',
+    title: 'Sunrise Desperado Ring',
+    targetKind: 'dbp_gatling',
+    targetName: 'Gatling Bandito Chief',
+    locName: 'Canyon Outpost Road',
+    wx: 76, wz: -92,
+    rewardGold: 145,
+    rewardXp: 95,
+    rewardItem: 'ammo_shells',
+    rewardQty: 16,
+    desc: 'An armed syndicate raider ambush along the northeast canyon pass. Clear the road for stagecoaches.',
+    danger: 'MODERATE · OUTLAW',
+  },
+]);
 
 export const PRESSURE_TIERS = [
   { tier: 0, min: 0,  name: 'Calm Frontier',    foeMult: 1.0,  dmgMult: 1.0,  fogBoost: 0.0,  fogTint: [0.00, 0.00, 0.00] },
@@ -153,6 +217,9 @@ export class DoomInfiniteDirector {
     this.damageFlash = 0;
     this.hitMarker = 0;
     this.lastEncounterMsg = '';
+    this.bounties = {}; // { [id]: { status: 'available'|'active'|'completed'|'claimed', kills: 0 } }
+    for (const b of FRONTIER_BOUNTIES) this.bounties[b.id] = { status: 'available', kills: 0 };
+    this.activeBountyId = null;
     this.metrics = {
       aiTicked: 0,
       aiCulled: 0,
@@ -301,13 +368,13 @@ export class DoomInfiniteDirector {
     if (r === 'corbucci_fort') return Math.random() < 0.5 ? 'dbp_gatling' : 'dbp_desperado';
     if (r === 'tacos_canyon') return Math.random() < 0.5 ? 'fist_rowdy' : 'fist_bandito';
     if (r === 'fort_cinder') return Math.random() < 0.5 ? 'fist_zeke' : 'dbp_cannonier';
-    if (r === 'tempio_diablo' || r === 'eschaton_monolith') return Math.random() < 0.5 ? 'dbp_demon' : 'r667_cultist';
-    if (r === 'black_hollow_mine' || r === 'chaco_canyon') return Math.random() < 0.5 ? 'r667_shadow' : 'r667_ghoul';
-    if (r === 'weeping_cross') return Math.random() < 0.5 ? 'r667_priest' : 'fist_wraith';
+    if (r === 'tempio_diablo' || r === 'eschaton_monolith') return Math.random() < 0.45 ? 'hollow_preacher' : (Math.random() < 0.5 ? 'dbp_demon' : 'r667_cultist');
+    if (r === 'black_hollow_mine' || r === 'chaco_canyon') return Math.random() < 0.35 ? 'eldritch_wendigo' : (Math.random() < 0.5 ? 'r667_shadow' : 'r667_ghoul');
+    if (r === 'weeping_cross') return Math.random() < 0.45 ? 'eldritch_wendigo' : (Math.random() < 0.5 ? 'hollow_preacher' : 'fist_wraith');
 
     const b = sp.biome || 'desert_mesa';
     if (b === 'occult_rift') {
-      const pool = ['r667_cultist', 'r667_priest', 'dbp_cursed', 'r667_incarnate', 'fist_wraith'];
+      const pool = ['hollow_preacher', 'eldritch_wendigo', 'r667_cultist', 'r667_priest', 'dbp_cursed', 'r667_incarnate', 'fist_wraith'];
       return pool[Math.floor(Math.random() * pool.length)];
     }
     if (b === 'red_canyon' || b === 'sage_badlands') {
@@ -315,7 +382,7 @@ export class DoomInfiniteDirector {
       return pool[Math.floor(Math.random() * pool.length)];
     }
     if (b === 'pine_timber') {
-      const pool = ['r667_hellhound', 'r667_ghoul', 'dbp_deputy', 'fist_bandito'];
+      const pool = ['eldritch_wendigo', 'r667_hellhound', 'r667_ghoul', 'dbp_deputy', 'fist_bandito'];
       return pool[Math.floor(Math.random() * pool.length)];
     }
     const pool = ['dbp_outlaw', 'fist_bandito', 'dbp_deputy', 'fist_rowdy', 'dbp_desperado', 'r667_ghoul'];
@@ -328,7 +395,7 @@ export class DoomInfiniteDirector {
       for (let i = this.enemies.length - 1; i >= 0; i--) {
         const e = this.enemies[i];
         const d = Math.hypot(e.wx - playerPos.x, e.wz - playerPos.z);
-        if (d > BUDGETS.ENEMY_DESPAWN_RADIUS) {
+        if (d > (e.bountyId ? 520 : BUDGETS.ENEMY_DESPAWN_RADIUS)) {
           this.spawnedIds.delete(e.spawnId);
           this.enemies.splice(i, 1);
         }
@@ -1210,6 +1277,22 @@ export class DoomInfiniteDirector {
       }
     }
 
+    if (e.kind === 'star_leviathan') {
+      if (rpg) rpg.adjustRep('marshals', 35);
+      this.unlockedArtifacts.add('eschaton_shard');
+    }
+
+    // Track Frontier Bounty Board contract completion!
+    for (const b of FRONTIER_BOUNTIES) {
+      const st = this.bounties[b.id];
+      if (!st || st.status === 'claimed') continue;
+      if (e.bountyId === b.id || (st.status === 'active' && e.kind === b.targetKind)) {
+        st.kills = (st.kills || 0) + 1;
+        st.status = 'completed';
+        this.lastEncounterMsg = `BOUNTY SLAIN: ${b.title}! Return to any Frontier Bounty Board to claim $${b.rewardGold}!`;
+      }
+    }
+
     // Classic collectible Frontier Money Bag drop (remains AFTER enemy body dissolves!)
     if (spawnDropFn) {
       const lootItem = e.loot || 'ammo_lead';
@@ -1221,6 +1304,79 @@ export class DoomInfiniteDirector {
     return { name: e.name, gold: reward, boss: e.boss, wildlife: e.wildlife, loot: e.loot, rarity };
   }
 
+  acceptBounty(bountyId, playerPos) {
+    const def = FRONTIER_BOUNTIES.find((b) => b.id === bountyId);
+    if (!def) return { ok: false, msg: 'Unknown bounty.' };
+    const st = this.bounties[bountyId] || { status: 'available', kills: 0 };
+    if (st.status === 'claimed') return { ok: false, msg: 'Bounty already claimed.' };
+    st.status = 'active';
+    this.bounties[bountyId] = st;
+    this.activeBountyId = bountyId;
+    const already = this.enemies.find((e) => e.bountyId === bountyId || (e.kind === def.targetKind && Math.hypot(e.wx - def.wx, e.wz - def.wz) < 35));
+    if (!already) {
+      this.spawnBountyTarget(def, playerPos);
+    }
+    return { ok: true, def, msg: `Accepted Bounty: ${def.title} (${def.locName}) — $${def.rewardGold} reward!` };
+  }
+
+  spawnBountyTarget(def) {
+    const spec = ENEMY_TYPES[def.targetKind] || ENEMY_TYPES.eldritch_wendigo;
+    const tx = def.wx;
+    const tz = def.wz;
+    const ty = sampleWorldHeight(tx, tz);
+    const id = `bounty_${def.id}_${Date.now()}`;
+    const foe = this._enrichEnemyArchetype({
+      id, spawnId: id, chunkKey: 'bounty_contract',
+      kind: def.targetKind,
+      name: `[WANTED] ${def.targetName}`,
+      source: spec.source,
+      tex: `${def.targetKind}_w1`,
+      wx: tx, wy: ty, wz: tz,
+      w: spec.w, h: spec.h,
+      hp: Math.round(spec.hp * 1.15), maxHp: Math.round(spec.hp * 1.15),
+      speed: spec.speed, dmg: spec.dmg, range: spec.range,
+      gold: spec.gold, ranged: spec.ranged, occult: spec.occult,
+      wildlife: false, boss: !!spec.boss, faction: spec.faction,
+      loot: spec.loot, bossRewardWeapon: spec.bossRewardWeapon || null,
+      tier: spec.boss ? 'legendary' : 'rare', elite: true,
+      bountyId: def.id,
+      atkTimer: 0.9, atkPoseTimer: 0, hurtFlash: 0, animTime: 0,
+      alerted: false, alertTimer: 0, lockedTarget: false,
+      homeX: tx, homeZ: tz,
+    }, spec.boss ? 'legendary' : 'rare');
+    if (this.enemies.length >= BUDGETS.MAX_ACTIVE_ENEMIES) {
+      const idx = this.enemies.findIndex((e) => !e.boss && !e.bountyId);
+      if (idx >= 0) this.enemies.splice(idx, 1);
+    }
+    this.enemies.push(foe);
+    return foe;
+  }
+
+  claimBounty(bountyId, inventory, rpg) {
+    const def = FRONTIER_BOUNTIES.find((b) => b.id === bountyId);
+    const st = this.bounties[bountyId];
+    if (!def || !st || st.status !== 'completed') return { ok: false, msg: 'Target not yet defeated.' };
+    st.status = 'claimed';
+    if (this.activeBountyId === bountyId) this.activeBountyId = null;
+    this.gold += def.rewardGold;
+    this.addXp(def.rewardXp);
+    if (inventory && def.rewardItem) {
+      inventory.addItem(def.rewardItem, def.rewardQty || 1, false);
+      if (def.rewardItem === 'wep_biomech_repeater' && !inventory.has('wep_winchester')) {
+        inventory.addItem('wep_winchester', 1, false);
+      }
+    }
+    if (rpg) rpg.adjustRep('marshals', 15);
+    return { ok: true, def, msg: `BOUNTY CLAIMED! +$${def.rewardGold}, +${def.rewardXp} XP!` };
+  }
+
+  getActiveBounty() {
+    if (!this.activeBountyId) return null;
+    const def = FRONTIER_BOUNTIES.find((b) => b.id === this.activeBountyId);
+    const st = this.bounties[this.activeBountyId];
+    return def ? { ...def, ...(st || {}) } : null;
+  }
+
   serialize() {
     return {
       hp: this.hp, maxHp: this.maxHp, stamina: this.stamina, hunger: this.hunger,
@@ -1230,6 +1386,8 @@ export class DoomInfiniteDirector {
       unlockedMods: [...this.unlockedMods],
       equippedArtifacts: [...this.equippedArtifacts],
       unlockedArtifacts: [...this.unlockedArtifacts],
+      bounties: JSON.parse(JSON.stringify(this.bounties || {})),
+      activeBountyId: this.activeBountyId || null,
     };
   }
 
@@ -1244,6 +1402,8 @@ export class DoomInfiniteDirector {
     this.level = d.level ?? 1;
     this.pressure = d.pressure ?? 0;
     this.soulShards = d.soulShards ?? 0;
+    if (d.bounties) this.bounties = { ...this.bounties, ...d.bounties };
+    this.activeBountyId = d.activeBountyId || null;
     this.curseRank = d.curseRank ?? 0;
     this.equippedModId = d.equippedModId || 'silver_barrel';
     if (Array.isArray(d.unlockedMods)) this.unlockedMods = new Set(d.unlockedMods);

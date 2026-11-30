@@ -1,4 +1,22 @@
-# MASTER ASSET REGISTRY — THE WEIRD WEST (UNIFIED OPEN-WORLD RPG)
+# MASTER ASSET REGISTRY — THE WEIRD WEST
+
+## Sprint 1 Production Additions (2026-11-26 — Original Weird West / Cosmic Horror Coherent Family)
+Processed via `tools/process_weird_west_assets.py` (strict `#FF00FF` flood-fill keying, 2-pass edge de-fringing, `0` pink pixels, exact natural aspect ratios, palette-quantized PNGs totaling `123.6 KB`, registered in `web/openworld/assets/spr/spr_manifest.json`, live-verified in WebGL2 & Playwright).
+
+| Asset Key(s) | Category | Dimensions | Size | In-Game Placement & Usage | Licensing / Status |
+|---|---|---|---|---|---|
+| `eldritch_wendigo` (`_w1`, `_w2`, `_atk`, `_dead`) | Cosmic Horror Monster | `83×168` / `115×168` | 25.3 KB | Weeping Cross, Pine Timber, Bounty Contract #1 (`wendigo_rend` lunge + blink) | Original AI-assisted & hand-processed · `Verified complete` |
+| `hollow_preacher` (`_w1`, `_w2`, `_atk`, `_dead`) | Cosmic Horror Cultist | `96×160` | 23.6 KB | Tempio Diablo, Eschaton Monolith, Bounty Contract #2 (`preacher_censer_hex` + heal/summon) | Original AI-assisted & hand-processed · `Verified complete` |
+| `star_leviathan` (`_w1`, `_w2`, `_atk`, `_dead`) | Cosmic Horror Boss | `108×192` | 43.9 KB | Eschaton Monolith Boss, Bounty Contract #3 (`460 HP`, `4.4m`, `leviathan_star_maw` + cluster barrage) | Original AI-assisted & hand-processed · `Verified complete` |
+| `bounty_board` | Town Interactive Prop | `121×160` | 8.6 KB | Mounted outside every Frontier Town Sheriff Jail (`[E]` opens Bounty Board modal) | Original AI-assisted & hand-processed · `Verified complete` |
+| `saloon_chandelier` | Interior Light Prop | `144×127` | 5.9 KB | Ceiling-mounted inside enterable Saloons & Hotels with warm amber point light | Original AI-assisted & hand-processed · `Verified complete` |
+| `saloon_bottles` | Interior Architectural Prop | `168×125` | 8.5 KB | Mounted arched-mirror back-bar whiskey/absinthe shelves behind enterable Saloon bars | Original AI-assisted & hand-processed · `Verified complete` |
+| `saloon_swing_doors` | Interior Doorway Prop | `144×111` | 5.7 KB | Framed walkable batwing saloon doors across enterable Saloon entrances | Original AI-assisted & hand-processed · `Verified complete` |
+| `street_lamp` | Town Street Fixture | `27×160` | 2.1 KB | 4 grounded cast-iron oil streetlamps lining Main Street of every frontier town | Original AI-assisted & hand-processed · `Verified complete` |
+| `biomech_repeater` | Occult Trophy Relic | `160×40` | 3.0 KB | Reward for slaying Star-Spawned Railroad Leviathan (`wep_biomech_repeater`, `+35%` Occult Firepower + Winchester unlock) | Original AI-assisted & hand-processed · `Verified complete` |
+
+---
+ (UNIFIED OPEN-WORLD RPG)
 
 **Canonical Repository:** `/home/user/doom-demo`  
 **Recovery Checkpoint:** Branch `backup/pre-master-brief` @ commit `aee8c9beed41a9374256a3ba2da02164347ad0b6`  

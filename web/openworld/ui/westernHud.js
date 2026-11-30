@@ -6,7 +6,7 @@
 
 import { BIOMES, FRONTIER_LOCATIONS, ROAD_PATHS, RAILROAD_PATH, RIVER_PATH, WORLD_HALF } from '../world/worldConfig.js';
 import { getWorldPrefabInstances } from '../world/locationPrefabs.js';
-import { WEAPON_MODS, OCCULT_ARTIFACTS } from '../gameplay/doomInfiniteDirector.js';
+import { WEAPON_MODS, OCCULT_ARTIFACTS, FRONTIER_BOUNTIES } from '../gameplay/doomInfiniteDirector.js';
 import { UNIFIED_WEAPONS, AMMO_TYPES } from '../gameplay/hndWeapons.js';
 import { ITEM_DEFS } from '../gameplay/unifiedInventory.js';
 import { FACTIONS, CRAFTING_RECIPES, BUILD_STRUCTURES, BARTER_STOCK, NPC_DIALOGUES } from '../gameplay/rpgSystems.js';
@@ -25,6 +25,9 @@ function itemSpriteUrl(id) {
     wep_grenade: '/openworld/assets/hnd/hbmaa0.png',
     wep_staff: '/openworld/assets/hnd/dstfa0.png',
     wep_basilissa: '/openworld/assets/hnd/clwra0.png',
+    wep_biomech_repeater: '/openworld/assets/spr/biomech_repeater.png',
+    eldritch_antler: '/openworld/assets/spr/eldritch_wendigo.png',
+    star_ichor: '/openworld/assets/spr/star_leviathan.png',
     whiskey: '/openworld/assets/spr/whiskey_btl.png',
     snake_oil: '/openworld/assets/spr/snake_oil.png',
     raw_meat: '/openworld/assets/spr/turkey_food.png',
@@ -74,6 +77,7 @@ export class WesternHud {
     this.ledgerBodyEl = document.getElementById('ledger-body');
     this.promptEl = document.getElementById('interact-prompt');
     this.hudTopEl = document.getElementById('hud-region-banner');
+    this.hudBountyEl = document.getElementById('hud-bounty-ribbon');
     this.hudDungeonEl = document.getElementById('hud-dungeon-status');
     this.hudVitalsEl = document.getElementById('hud-vitals');
     this.hudWeaponEl = document.getElementById('hud-weapon-plate');
@@ -148,6 +152,17 @@ export class WesternHud {
     this.refreshLedger();
   }
 
+  openBountyBoard() {
+    this.activeTab = 'bounties';
+    this.activeDialogue = null;
+    this.ledgerEl.classList.remove('hidden');
+    if (document.pointerLockElement) document.exitPointerLock();
+    document.querySelectorAll('[data-ledger-tab]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.ledgerTab === 'bounties');
+    });
+    this.refreshLedger();
+  }
+
   closeLedger() {
     this.activeTab = null;
     this.activeDialogue = null;
@@ -164,6 +179,7 @@ export class WesternHud {
       crafting: 'Camp Workbench, Construction, Modpacks & Occult Relics',
       map: 'Unified Frontier Atlas — 16 Connected Regions (Physical Travel)',
       quests: 'Bounties, Quests & Kenshi Frontier World States',
+      bounties: 'Frontier Wanted & Cosmic Horror Bounty Board',
       dialogue: 'Frontier Parley & Barter Ledger',
     };
     this.ledgerTitleEl.textContent = titles[this.activeTab] || 'Frontier Ledger';
@@ -171,7 +187,65 @@ export class WesternHud {
     else if (this.activeTab === 'crafting') this._renderCrafting(snap);
     else if (this.activeTab === 'map') this._renderWorldMap(snap);
     else if (this.activeTab === 'quests') this._renderQuestsFactions(snap);
+    else if (this.activeTab === 'bounties') this._renderBountyBoard(snap);
     else if (this.activeTab === 'dialogue') this._renderDialogue(snap);
+  }
+
+  _renderBountyBoard(snap) {
+    const dir = snap.director;
+    const activeB = dir.getActiveBounty();
+    const sprFor = (kind) => {
+      if (kind === 'eldritch_wendigo') return '/openworld/assets/spr/eldritch_wendigo.png';
+      if (kind === 'hollow_preacher') return '/openworld/assets/spr/hollow_preacher.png';
+      if (kind === 'star_leviathan') return '/openworld/assets/spr/star_leviathan.png';
+      return `/openworld/assets/spr/${kind}_w1.png`;
+    };
+    this.ledgerBodyEl.innerHTML = `
+      <div class="ledger-summary-bar">
+        <span>Active Contract: <b>${activeB ? `${activeB.title} (${activeB.status.toUpperCase()})` : 'None — pick a WANTED notice below'}</b></span>
+        <span>Purse: <b>$${dir.gold}</b></span>
+        <span>Void-Spine Relic: <b>${snap.inventory.has('wep_biomech_repeater') ? 'OWNED (+35% Occult Firepower)' : 'Bounty Boss Trophy'}</b></span>
+      </div>
+      <div class="bounty-grid">
+        ${FRONTIER_BOUNTIES.map((b) => {
+          const st = dir.bounties?.[b.id] || { status: 'available', kills: 0 };
+          const dist = Math.round(Math.hypot(b.wx - snap.playerPos.x, b.wz - snap.playerPos.z));
+          const btnHtml = st.status === 'claimed'
+            ? `<button class="ww-btn-sm disabled" disabled>PAID &amp; SEALED</button>`
+            : st.status === 'completed'
+              ? `<button class="ww-btn-sm" style="background:#3e8c36;border-color:#98f28a;color:#fff;font-weight:bold;" data-claim-bounty="${b.id}">CLAIM $${b.rewardGold} REWARD</button>`
+              : st.status === 'active'
+                ? `<button class="ww-btn-sm" style="border-color:#ff7e5f;color:#ffccb8;" data-accept-bounty="${b.id}">ACTIVE · TRACKING (${dist}m)</button>`
+                : `<button class="ww-btn-sm" style="background:#c68834;color:#1a0f06;font-weight:bold;" data-accept-bounty="${b.id}">ACCEPT CONTRACT</button>`;
+          const rewardLabel = b.rewardItem === 'wep_biomech_repeater'
+            ? `$${b.rewardGold} + ${b.rewardXp} XP + Void-Spine Repeater Relic`
+            : `$${b.rewardGold} + ${b.rewardXp} XP + ${b.rewardQty}× ${ITEM_DEFS[b.rewardItem]?.name || b.rewardItem}`;
+          return `
+            <div class="bounty-poster ${st.status}">
+              <img class="bounty-portrait" src="${sprFor(b.targetKind)}" alt="${b.targetName}" />
+              <div style="flex:1;min-width:0;">
+                <div class="bounty-danger">${b.danger} · ${b.locName} (${dist}m)</div>
+                <div class="bounty-title">WANTED: ${b.title}</div>
+                <div class="bounty-desc">${b.desc}</div>
+                <div class="bounty-reward">Reward: ${rewardLabel}</div>
+                <div>${btnHtml}</div>
+              </div>
+            </div>`;
+        }).join('')}
+      </div>
+    `;
+    this.ledgerBodyEl.querySelectorAll('[data-accept-bounty]').forEach((btn) => {
+      btn.onclick = () => {
+        if (this.cb.acceptBounty) this.cb.acceptBounty(btn.dataset.acceptBounty);
+        this.refreshLedger();
+      };
+    });
+    this.ledgerBodyEl.querySelectorAll('[data-claim-bounty]').forEach((btn) => {
+      btn.onclick = () => {
+        if (this.cb.claimBounty) this.cb.claimBounty(btn.dataset.claimBounty);
+        this.refreshLedger();
+      };
+    });
   }
 
   // ---- TAB 1: DEUS EX + NEW VEGAS UNIFIED INVENTORY & BLOOD WEST STASH ----
@@ -957,7 +1031,7 @@ export class WesternHud {
     }
 
     // 6. Top Compass Ribbon (Minimal Red Dead + Skyrim Frontier Compass)
-    this._drawCompass(ctx, W, yaw, playerPos);
+    this._drawCompass(ctx, W, yaw, playerPos, director);
 
     // 6B. Developer Navigation & Collider Debug Overlay ([F3] toggle!)
     if (state.showNavDebug) {
@@ -971,22 +1045,36 @@ export class WesternHud {
       ctx.globalAlpha = Math.min(1, this.toastTimer * 2);
       ctx.font = 'bold 14px Georgia, serif';
       const tw = ctx.measureText(this.toastText).width + 32;
-      ctx.fillStyle = 'rgba(20, 12, 7, 0.84)';
-      ctx.fillRect(cx - tw * 0.5, 64, tw, 30);
+      ctx.fillStyle = 'rgba(20, 12, 7, 0.88)';
+      ctx.fillRect(cx - tw * 0.5, 96, tw, 30);
       ctx.strokeStyle = '#c89242';
       ctx.lineWidth = 1.2;
-      ctx.strokeRect(cx - tw * 0.5, 64, tw, 30);
+      ctx.strokeRect(cx - tw * 0.5, 96, tw, 30);
       ctx.fillStyle = '#f6dfb0';
       ctx.textAlign = 'center';
-      ctx.fillText(this.toastText, cx, 84);
+      ctx.fillText(this.toastText, cx, 116);
       ctx.restore();
     }
 
-    // 8. Update DOM Clean Non-Overlapping Western HUD Plates
+    // 8. Update DOM RDR-Inspired Non-Overlapping Western HUD Plates
     if (this.hudTopEl) {
       const qdTxt = weapons.quickdrawActive ? ' · QUICKDRAW DEADEYE' : '';
       const maskTxt = weapons.basilissaTimer > 0 ? ` · BASILISSA ${weapons.basilissaTimer.toFixed(0)}s` : '';
       this.hudTopEl.textContent = `${regionName} · ${timeStr}${inDungeon ? ' · DOOM INFINITE DEPTHS' : ''}${qdTxt}${maskTxt}`;
+    }
+
+    if (this.hudBountyEl) {
+      const ab = director.getActiveBounty ? director.getActiveBounty() : null;
+      if (ab && ab.status !== 'claimed') {
+        const dist = Math.round(Math.hypot(ab.wx - playerPos.x, ab.wz - playerPos.z));
+        this.hudBountyEl.classList.remove('hidden');
+        this.hudBountyEl.classList.toggle('ready', ab.status === 'completed');
+        this.hudBountyEl.textContent = ab.status === 'completed'
+          ? `★ BOUNTY SLAIN: ${ab.title} — Return to Bounty Board for $${ab.rewardGold}`
+          : `☠ WANTED: ${ab.title} · ${ab.locName} (${dist}m)`;
+      } else {
+        this.hudBountyEl.classList.add('hidden');
+      }
     }
 
     if (this.hudDungeonEl) {
@@ -1013,11 +1101,12 @@ export class WesternHud {
     if (this.hudVitalsEl) {
       const pt = director.getPressureTier();
       this.hudVitalsEl.innerHTML = `
-        <div class="v-row"><span>HP</span><div class="v-bar"><div style="width:${(director.hp/director.maxHp)*100}%;background:#c9382b"></div></div><b>${Math.round(director.hp)}</b></div>
-        <div class="v-row"><span>STM</span><div class="v-bar"><div style="width:${director.stamina}%;background:#d8a33a"></div></div><b>${Math.round(director.stamina)}</b></div>
-        <div class="v-row"><span>HGR</span><div class="v-bar"><div style="width:${director.hunger}%;background:#7aa84d"></div></div><b>${Math.round(director.hunger)}</b></div>
-        <div class="v-row"><span>OMN</span><div class="v-bar"><div style="width:${director.pressure}%;background:#9b45b8"></div></div><b>${pt.name}</b></div>
-        <div class="v-meta"><span>Gold <b>$${director.gold}</b></span><span>Lv <b>${director.level}</b></span><span>${weapons.hatActive ? 'Hat Out' : '[G] Hat'}</span></div>
+        <div class="v-hdr"><span>★ DRIFTER CORES</span><span>Lv.${director.level}</span></div>
+        <div class="v-row"><span class="v-ico" style="color:#e34c3b">♥</span><span class="v-lbl">HP</span><div class="v-bar"><div style="width:${(director.hp/director.maxHp)*100}%;background:linear-gradient(90deg,#992018,#e04838)"></div></div><b>${Math.round(director.hp)}</b></div>
+        <div class="v-row"><span class="v-ico" style="color:#f0be4f">⚡</span><span class="v-lbl">STM</span><div class="v-bar"><div style="width:${director.stamina}%;background:linear-gradient(90deg,#9e701e,#ebb848)"></div></div><b>${Math.round(director.stamina)}</b></div>
+        <div class="v-row"><span class="v-ico" style="color:#8bc75a">✦</span><span class="v-lbl">HGR</span><div class="v-bar"><div style="width:${director.hunger}%;background:linear-gradient(90deg,#4c782b,#8ac457)"></div></div><b>${Math.round(director.hunger)}</b></div>
+        <div class="v-row"><span class="v-ico" style="color:#c26ee6">☾</span><span class="v-lbl">OMN</span><div class="v-bar"><div style="width:${director.pressure}%;background:linear-gradient(90deg,#5e257a,#ba5ce0)"></div></div><b>${pt.name.split(' ')[0]}</b></div>
+        <div class="v-meta"><span>Purse <b>$${director.gold}</b></span><span>Souls <b>${director.soulShards || 0}</b></span><span>${weapons.hatActive ? 'Hat Out' : '[G] Hat'}</span></div>
       `;
     }
 
@@ -1025,19 +1114,37 @@ export class WesternHud {
       const def = weapons.getWeaponDef();
       const ammoReserve = def.ammoItem ? state.inventory.count(def.ammoItem) : '∞';
       let cylHtml = '';
+      let cylSvg = '';
       if (def.key === 'revolver') {
         const dots = weapons.cylinder.map((c, idx) => {
           const cls = c === 'lead' ? 'c-lead' : c === 'silver' ? 'c-silver' : c === 'salt' ? 'c-salt' : c === 'spent' ? 'c-spent' : 'c-empty';
           return `<span class="cyl-dot ${cls} ${idx === weapons.cylIndex ? 'cur' : ''}" title="${c}"></span>`;
         }).join('');
+        // Engraved Brass 8-Chamber Revolver Cylinder Visual Gauge!
+        const chColors = { lead: '#e0a63e', silver: '#a8e3ff', salt: '#f4efe0', spent: '#52391f', empty: '#1a1109' };
+        const chambers = weapons.cylinder.map((c, idx) => {
+          const ang = ((idx - weapons.cylIndex) / weapons.cylinder.length) * Math.PI * 2 - Math.PI * 0.5;
+          const cx0 = (21 + Math.cos(ang) * 12.2).toFixed(1);
+          const cy0 = (21 + Math.sin(ang) * 12.2).toFixed(1);
+          const isCur = idx === weapons.cylIndex;
+          return `<circle cx="${cx0}" cy="${cy0}" r="${isCur ? 3.5 : 3.0}" fill="${chColors[c] || '#1a1109'}" stroke="${isCur ? '#ffe878' : '#735024'}" stroke-width="${isCur ? 1.5 : 0.9}" />`;
+        }).join('');
+        cylSvg = `<svg class="wp-cyl-svg" viewBox="0 0 42 42" aria-label="Revolver Cylinder"><circle cx="21" cy="21" r="19" fill="#291a0e" stroke="#b8843f" stroke-width="2"/><circle cx="21" cy="21" r="4.2" fill="#8f632c" stroke="#f0c36d" stroke-width="0.9"/>${chambers}</svg>`;
         const ammoInfo = AMMO_TYPES[weapons.selectedAmmoType];
-        cylHtml = `<div class="cyl-row">${dots} <span class="cyl-tag">${ammoInfo.label} [X] · ${weapons.revolverCocked ? 'COCKED' : 'HAMMER [F]'}</span></div>`;
+        cylHtml = `<div class="cyl-row">${dots} <span class="cyl-tag">${ammoInfo.label} [T] · ${weapons.revolverCocked ? 'COCKED' : 'HAMMER [V]'}</span></div>`;
       }
+      const relicBadge = state.inventory.has('wep_biomech_repeater') ? '<span style="color:#6ef0a4;font-size:11px;margin-left:5px;">★ VOID-SPINE</span>' : '';
+      const srcTag = relicBadge ? relicBadge : `<span class="wp-src">${(def.source || 'FRONTIER').replace('High Noon Drifter', 'HND')}</span>`;
       this.hudWeaponEl.innerHTML = `
-        <div class="wp-title">${def.name} <span class="wp-src">${def.source}</span></div>
-        <div class="wp-ammo">${def.mag > 0 ? `${weapons.magAmmo[def.key] ?? 0} / ${ammoReserve}` : ammoReserve} <span class="wp-st">${weapons.state.toUpperCase()}</span></div>
+        <div class="wp-top-row">
+          ${cylSvg}
+          <div class="wp-main-col">
+            <div class="wp-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${def.name} ${srcTag}</div>
+            <div class="wp-ammo">${def.mag > 0 ? `${weapons.magAmmo[def.key] ?? 0} / ${ammoReserve}` : ammoReserve} <span class="wp-st">${weapons.state.toUpperCase()}</span></div>
+          </div>
+        </div>
         ${cylHtml}
-        <div class="wp-hints">[F/RMB] Whip Parry · [R] Reload · [Q] Deadeye · [B] Build · [U] Armor</div>
+        <div class="wp-hints">[F/RMB] Whip Parry · [R] Reload · [Q] Deadeye · [B] Build · [I] Satchel</div>
       `;
     }
 
@@ -1067,16 +1174,21 @@ export class WesternHud {
     }
   }
 
-  _drawCompass(ctx, W, yaw, playerPos) {
-    const cx = W * 0.5, y = 22, halfW = 175;
+  _drawCompass(ctx, W, yaw, playerPos, director = null) {
+    const cx = W * 0.5, y = 20, halfW = 186;
     ctx.save();
-    ctx.fillStyle = 'rgba(18, 11, 6, 0.72)';
-    ctx.fillRect(cx - halfW, y - 10, halfW * 2, 22);
-    ctx.strokeStyle = 'rgba(210, 160, 82, 0.55)';
-    ctx.strokeRect(cx - halfW, y - 10, halfW * 2, 22);
+    ctx.fillStyle = 'rgba(20, 12, 7, 0.84)';
+    ctx.fillRect(cx - halfW, y - 11, halfW * 2, 23);
+    ctx.strokeStyle = 'rgba(204, 152, 74, 0.72)';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(cx - halfW, y - 11, halfW * 2, 23);
+    // Brass endcap rivets on the compass bar
+    ctx.fillStyle = '#d9a44a';
+    ctx.fillRect(cx - halfW - 2, y - 4, 4, 9);
+    ctx.fillRect(cx + halfW - 2, y - 4, 4, 9);
 
     ctx.beginPath();
-    ctx.rect(cx - halfW + 4, y - 10, halfW * 2 - 8, 22);
+    ctx.rect(cx - halfW + 5, y - 11, halfW * 2 - 10, 23);
     ctx.clip();
 
     const dirs = [['N', -Math.PI * 0.5], ['NE', -Math.PI * 0.25], ['E', 0], ['SE', Math.PI * 0.25], ['S', Math.PI * 0.5], ['SW', Math.PI * 0.75], ['W', Math.PI], ['NW', -Math.PI * 0.75]];
@@ -1094,7 +1206,7 @@ export class WesternHud {
       }
     }
 
-    // Active Compass Trail Waypoint Diamond!
+    // Active Compass Trail Waypoint Diamond (Gold)!
     const wp = FRONTIER_LOCATIONS.find((l) => l.id === this.waypointId);
     if (wp) {
       const angTo = Math.atan2(wp.z - playerPos.z, wp.x - playerPos.x);
@@ -1104,6 +1216,20 @@ export class WesternHud {
       ctx.beginPath();
       ctx.moveTo(sx, y - 6); ctx.lineTo(sx + 5, y); ctx.lineTo(sx, y + 6); ctx.lineTo(sx - 5, y);
       ctx.closePath(); ctx.fill();
+    }
+
+    // Active Frontier Bounty Target Diamond (Crimson)!
+    const ab = director?.getActiveBounty ? director.getActiveBounty() : null;
+    if (ab && ab.status === 'active') {
+      const angB = Math.atan2(ab.wz - playerPos.z, ab.wx - playerPos.x);
+      const diffB = normAng(angB - forwardAng);
+      const sbx = cx + Math.max(-halfW + 10, Math.min(halfW - 10, (diffB / (Math.PI * 0.55)) * halfW));
+      ctx.fillStyle = '#ff4d3b';
+      ctx.strokeStyle = '#ffe5b8';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(sbx, y - 6.5); ctx.lineTo(sbx + 5.5, y); ctx.lineTo(sbx, y + 6.5); ctx.lineTo(sbx - 5.5, y);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
     }
     ctx.restore();
   }

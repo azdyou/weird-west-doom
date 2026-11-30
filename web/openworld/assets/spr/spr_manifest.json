@@ -1313,6 +1313,132 @@
    "h": 25,
    "src": "DOOM_INFINITE_0978_6",
    "orig": "sprites/PICKUPS/QUADA0.png"
+  },
+  "eldritch_wendigo": {
+   "w": 83,
+   "h": 168,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "eldritch_wendigo_raw.png"
+  },
+  "eldritch_wendigo_atk": {
+   "w": 115,
+   "h": 168,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "eldritch_wendigo_atk_raw.png"
+  },
+  "hollow_preacher": {
+   "w": 96,
+   "h": 160,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "hollow_preacher_raw.png"
+  },
+  "star_leviathan": {
+   "w": 108,
+   "h": 192,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "star_leviathan_raw.png"
+  },
+  "bounty_board": {
+   "w": 121,
+   "h": 160,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "bounty_board_raw.png"
+  },
+  "saloon_chandelier": {
+   "w": 144,
+   "h": 127,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "saloon_chandelier_raw.png"
+  },
+  "saloon_bottles": {
+   "w": 168,
+   "h": 125,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "saloon_bottles_raw.png"
+  },
+  "saloon_swing_doors": {
+   "w": 144,
+   "h": 111,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "saloon_swing_doors_raw.png"
+  },
+  "street_lamp": {
+   "w": 27,
+   "h": 160,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "street_lamp_raw.png"
+  },
+  "biomech_repeater": {
+   "w": 160,
+   "h": 40,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "biomech_repeater_raw.png"
+  },
+  "hollow_preacher_atk": {
+   "w": 96,
+   "h": 160,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "hollow_preacher_atk"
+  },
+  "star_leviathan_atk": {
+   "w": 108,
+   "h": 192,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "star_leviathan_atk"
+  },
+  "eldritch_wendigo_dead": {
+   "w": 168,
+   "h": 46,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "eldritch_wendigo_dead"
+  },
+  "hollow_preacher_dead": {
+   "w": 160,
+   "h": 53,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "hollow_preacher_dead"
+  },
+  "star_leviathan_dead": {
+   "w": 192,
+   "h": 60,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "star_leviathan_dead"
+  },
+  "eldritch_wendigo_w1": {
+   "w": 83,
+   "h": 168,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "eldritch_wendigo_w1"
+  },
+  "eldritch_wendigo_w2": {
+   "w": 83,
+   "h": 168,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "eldritch_wendigo_w2"
+  },
+  "hollow_preacher_w1": {
+   "w": 96,
+   "h": 160,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "hollow_preacher_w1"
+  },
+  "hollow_preacher_w2": {
+   "w": 96,
+   "h": 160,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "hollow_preacher_w2"
+  },
+  "star_leviathan_w1": {
+   "w": 108,
+   "h": 192,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "star_leviathan_w1"
+  },
+  "star_leviathan_w2": {
+   "w": 108,
+   "h": 192,
+   "src": "WEIRDWEST_ORIG",
+   "orig": "star_leviathan_w2"
   }
  },
  "actors": {

@@ -19,4 +19,5 @@ node_modules/
 *.tar.gz
 artifacts/qa/shots/
 artifacts/qa/exec001_before_after.jpg
+artifacts/qa/master_directive_qa_sheet.jpg
 DEVELOPMENT/POLISH_SHOTS/

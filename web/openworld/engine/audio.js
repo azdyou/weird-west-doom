@@ -570,11 +570,15 @@ export class FrontierAudio {
     return this.playEvent('environment.tree.swing');
   }
 
-  playFootstep(surface = 'dirt') {
+  playFootstep(surface = 'dirt', sprinting = false) {
     this.unlock();
     if (!this.ctx || this.muted) return;
     const freq = surface === 'water' ? 680 : surface === 'wood' ? 280 : surface === 'stone' ? 360 : 190;
-    this._noiseBurst(0.055, freq, 1.6, 0.13);
+    this._noiseBurst(sprinting ? 0.065 : 0.055, freq, 1.6, sprinting ? 0.17 : 0.13);
+  }
+
+  playStep(sprinting = false, surface = 'dirt') {
+    this.playFootstep(surface, sprinting);
   }
 
   playChime(kind = 'discover') {

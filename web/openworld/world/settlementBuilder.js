@@ -566,6 +566,15 @@ function addWesternBuilding(builder, colliders, lights, cx, cz, w, d, h, opts = 
   const wallTex = opts.wallTex || 'wood_wall';
   const roofTex = opts.roofTex || 'roof_shingle';
   const faceZ = opts.faceZ !== undefined ? opts.faceZ : 1;
+  const sprites = opts.sprites || null;
+  const interactables = opts.interactables || null;
+  const enterable = opts.enterable !== false;
+  const role = opts.role || (
+    opts.signTex?.includes('saloon') ? 'saloon'
+      : (opts.signTex?.includes('jail') || opts.winTex?.includes('jail')) ? 'jail'
+        : (opts.signTex?.includes('hotel')) ? 'hotel'
+          : 'general'
+  );
 
   // Slope-aware 6-point ground sampling (4 corners + 2 porch corners) -> ZERO floating foundations!
   const pz0 = faceZ > 0 ? z1 : z0 - 2.5;
@@ -581,17 +590,158 @@ function addWesternBuilding(builder, colliders, lights, cx, cz, w, d, h, opts = 
 
   // Deep grounded stone foundation skirt anchored well below lowest terrain corner
   builder.addBox('bank_stone', x0 - 0.14, minCornerY - 2.4, z0 - 0.14, x1 + 0.14, gy + 0.24, z1 + 0.14, 0.30);
-  builder.addBox(wallTex, x0, gy + 0.22, z0, x1, gy + h, z1, 0.24);
+
+  const doorHalfW = 1.32;
+  const doorH = 2.74;
+  const wt = 0.34;
+  const floorY = gy + 0.24;
+
+  if (enterable) {
+    // REAL HOLLOW 4-WALL WALKABLE WESTERN INTERIOR!
+    // Hardwood plank interior floor & timber plank ceiling
+    builder.addBox('planks', x0 + wt * 0.5, gy + 0.16, z0 + wt * 0.5, x1 - wt * 0.5, floorY + 0.03, z1 - wt * 0.5, 0.38);
+    builder.addBox('dark_timber', x0 + 0.05, gy + h - 0.16, z0 + 0.05, x1 - 0.05, gy + h + 0.02, z1 - 0.05, 0.38);
+
+    // Left & Right side walls (full length)
+    builder.addBox(wallTex, x0, floorY, z0, x0 + wt, gy + h, z1, 0.24);
+    builder.addBox(wallTex, x1 - wt, floorY, z0, x1, gy + h, z1, 0.24);
+
+    // Back wall (opposite front entrance)
+    const backZ0 = faceZ > 0 ? z0 : z1 - wt;
+    const backZ1 = faceZ > 0 ? z0 + wt : z1;
+    builder.addBox(wallTex, x0, floorY, backZ0, x1, gy + h, backZ1, 0.24);
+
+    // Front wall split cleanly around open 2.24m wide doorway + upper lintel wall
+    const frontWallZ0 = faceZ > 0 ? z1 - wt : z0;
+    const frontWallZ1 = faceZ > 0 ? z1 : z0 + wt;
+    builder.addBox(wallTex, x0, floorY, frontWallZ0, cx - doorHalfW, gy + h, frontWallZ1, 0.24);
+    builder.addBox(wallTex, cx + doorHalfW, floorY, frontWallZ0, x1, gy + h, frontWallZ1, 0.24);
+    builder.addBox(wallTex, cx - doorHalfW - 0.04, floorY + doorH, frontWallZ0, cx + doorHalfW + 0.04, gy + h, frontWallZ1, 0.24);
+
+    // Dark-timber interior/exterior doorframe jambs & lintel beam
+    builder.addBox('dark_timber', cx - doorHalfW - 0.10, floorY, frontWallZ0 - 0.04, cx - doorHalfW + 0.05, floorY + doorH + 0.06, frontWallZ1 + 0.04, 0.45);
+    builder.addBox('dark_timber', cx + doorHalfW - 0.05, floorY, frontWallZ0 - 0.04, cx + doorHalfW + 0.10, floorY + doorH + 0.06, frontWallZ1 + 0.04, 0.45);
+    builder.addBox('dark_timber', cx - doorHalfW - 0.14, floorY + doorH - 0.02, frontWallZ0 - 0.05, cx + doorHalfW + 0.14, floorY + doorH + 0.16, frontWallZ1 + 0.05, 0.45);
+
+    // Role-specific 3D Frontier Interiors & Mounted Retro Sprites!
+    const backDir = -faceZ; // points toward rear interior wall
+    const rearWallZ = faceZ > 0 ? (z0 + wt + 0.12) : (z1 - wt - 0.12);
+    const barZ = rearWallZ - backDir * 1.45; // 1.45m in front of rear wall
+    const bTag = `${role}_${Math.round(cx)}_${Math.round(cz)}`;
+
+    if (role === 'saloon') {
+      // Mahogany Bar Counter + Brass Footrail + Stools + Arched-Mirror Back-Bar Display
+      const barMinZ = Math.min(barZ - 0.42, barZ + 0.42);
+      const barMaxZ = Math.max(barZ - 0.42, barZ + 0.42);
+      builder.addBox('dark_timber', x0 + 1.4, floorY, barMinZ, x1 - 1.4, floorY + 1.08, barMaxZ, 0.40);
+      builder.addBox('planks', x0 + 1.25, floorY + 1.04, barMinZ - 0.14, x1 - 1.25, floorY + 1.18, barMaxZ + 0.14, 0.40);
+      for (const sx of [cx - 2.6, cx - 1.0, cx + 1.0, cx + 2.6]) {
+        const stoolZ = barZ + faceZ * 0.92;
+        builder.addBox('dark_timber', sx - 0.16, floorY, stoolZ - 0.16, sx + 0.16, floorY + 0.68, stoolZ + 0.16, 0.50);
+        builder.addBox('planks', sx - 0.24, floorY + 0.68, stoolZ - 0.24, sx + 0.24, floorY + 0.78, stoolZ + 0.24, 0.50);
+      }
+      // 3D Upright Honky-Tonk Piano along east interior wall!
+      const px0 = x1 - wt - 1.02, px1 = x1 - wt - 0.14;
+      builder.addBox('dark_timber', px0, floorY, cz - 1.15, px1, floorY + 1.42, cz + 1.15, 0.45);
+      builder.addBox('adobe_wall', px0 - 0.16, floorY + 0.74, cz - 0.96, px0 + 0.08, floorY + 0.84, cz + 0.96, 0.80);
+      builder.addBox('dark_timber', px0 - 0.68, floorY, cz - 0.34, px0 - 0.28, floorY + 0.52, cz + 0.34, 0.55);
+
+      // Poker Table on west interior flank
+      const ptx = x0 + 2.45, ptz = cz + faceZ * 0.85;
+      builder.addBox('dark_timber', ptx - 0.16, floorY, ptz - 0.16, ptx + 0.16, floorY + 0.78, ptz + 0.16, 0.50);
+      builder.addBox('saloon_wall', ptx - 0.92, floorY + 0.76, ptz - 0.92, ptx + 0.92, floorY + 0.90, ptz + 0.92, 0.42);
+
+      // Mounted New Production Retro Sprites (batwing doors, back-bar bottles, wagon-wheel chandelier!)
+      if (sprites) {
+        const doorZ = faceZ > 0 ? (z1 - 0.16) : (z0 + 0.16);
+        sprites.push({ id: `${bTag}_swing`, tex: 'saloon_swing_doors', wx: cx, wy: floorY + 0.38, wz: doorZ, w: 2.52, h: 1.94, mounted: true });
+        sprites.push({ id: `${bTag}_backbar`, tex: 'saloon_bottles', wx: cx, wy: floorY + 0.65, wz: rearWallZ - backDir * 0.24, w: 4.10, h: 3.05, mounted: true });
+        sprites.push({ id: `${bTag}_chand`, tex: 'saloon_chandelier', wx: cx, wy: gy + h - 2.32, wz: cz, w: 2.25, h: 1.98, emissive: true, mounted: true });
+      }
+      // Interior warm golden saloon ambiance!
+      lights.push({ wx: cx, wy: gy + h - 1.45, wz: cz, range: 16, color: [1.0, 0.72, 0.30] });
+      lights.push({ wx: cx, wy: floorY + 2.15, wz: barZ, range: 11, color: [1.0, 0.66, 0.24] });
+      // Collide only with bar counter (keep floor walkable!)
+      colliders.push({ minX: x0 + 1.35, maxX: x1 - 1.35, minY: floorY, maxY: floorY + 1.25, minZ: barMinZ - 0.08, maxZ: barMaxZ + 0.08 });
+      if (interactables) {
+        interactables.push({
+          id: `${bTag}_bar`, kind: 'campfire',
+          label: 'Order Frontier Whiskey & Rest at Saloon Bar',
+          wx: cx, wy: floorY + 1.1, wz: barZ + faceZ * 0.85, radius: 3.1,
+        });
+      }
+    } else if (role === 'jail') {
+      // Sheriff Desk near front + Iron-Barred Jail Cell in back half!
+      const deskZ = cz + faceZ * 1.45;
+      builder.addBox('dark_timber', x0 + 1.4, floorY, deskZ - 0.45, x0 + 3.4, floorY + 0.88, deskZ + 0.45, 0.45);
+      // Cell iron bars partition along back half
+      const cellZ = rearWallZ - backDir * 2.65;
+      builder.addBox('bank_stone', x0 + wt, floorY, cellZ - 0.14, x1 - wt, floorY + 0.22, cellZ + 0.14, 0.45);
+      builder.addBox('bank_stone', x0 + wt, floorY + 2.85, cellZ - 0.14, x1 - wt, gy + h - 0.16, cellZ + 0.14, 0.45);
+      for (let bx = x0 + 0.9; bx <= x1 - 0.9; bx += 0.56) {
+        if (Math.abs(bx - cx) < 0.72) continue; // open jail cell gate!
+        builder.addBox('dark_timber', bx - 0.045, floorY + 0.18, cellZ - 0.045, bx + 0.045, floorY + 2.88, cellZ + 0.045, 0.65);
+      }
+      // Wooden prison bunk against rear wall
+      builder.addBox('planks', x1 - 2.6, floorY + 0.35, rearWallZ - backDir * 0.72 - 0.42, x1 - 0.65, floorY + 0.58, rearWallZ - backDir * 0.72 + 0.42, 0.50);
+      lights.push({ wx: cx, wy: gy + h - 1.15, wz: cz, range: 14, color: [1.0, 0.76, 0.38] });
+      colliders.push({ minX: x0 + 1.35, maxX: x0 + 3.45, minY: floorY, maxY: floorY + 0.95, minZ: deskZ - 0.48, maxZ: deskZ + 0.48 });
+    } else if (role === 'hotel') {
+      // Frontier Hotel Reception Desk + Carpet Runner + Rest Cot + Chandelier!
+      const deskZ = rearWallZ - backDir * 1.55;
+      builder.addBox('dark_timber', cx - 2.2, floorY, deskZ - 0.42, cx + 2.2, floorY + 1.05, deskZ + 0.42, 0.45);
+      builder.addBox('saloon_wall', cx - 1.05, floorY + 0.02, Math.min(cz, deskZ), cx + 1.05, floorY + 0.06, Math.max(cz, deskZ) + faceZ * 2.2, 0.40);
+      // Corner bed frame
+      builder.addBox('dark_timber', x0 + 0.72, floorY, cz - 1.1, x0 + 2.35, floorY + 0.56, cz + 1.1, 0.50);
+      builder.addBox('planks', x0 + 0.80, floorY + 0.56, cz - 1.02, x0 + 2.27, floorY + 0.70, cz + 1.02, 0.50);
+      if (sprites) {
+        sprites.push({ id: `${bTag}_chand`, tex: 'saloon_chandelier', wx: cx, wy: gy + h - 2.05, wz: cz, w: 1.95, h: 1.70, emissive: true, mounted: true });
+      }
+      lights.push({ wx: cx, wy: gy + h - 1.35, wz: cz, range: 15, color: [1.0, 0.74, 0.34] });
+      colliders.push({ minX: cx - 2.25, maxX: cx + 2.25, minY: floorY, maxY: floorY + 1.10, minZ: deskZ - 0.46, maxZ: deskZ + 0.46 });
+      if (interactables) {
+        interactables.push({
+          id: `${bTag}_rest`, kind: 'campfire',
+          label: 'Rest at Frontier Hotel Bunk (Restore Health & Warmth)',
+          wx: x0 + 1.7, wy: floorY + 0.8, wz: cz, radius: 3.1,
+        });
+      }
+    } else {
+      // General Store / Gunsmith: Merchant Counter + Supply Crates + Wall Shelving!
+      const counterZ = rearWallZ - backDir * 1.55;
+      builder.addBox('dark_timber', x0 + 1.3, floorY, counterZ - 0.42, x1 - 1.3, floorY + 1.02, counterZ + 0.42, 0.42);
+      builder.addBox('planks', x0 + 1.2, floorY + 1.00, counterZ - 0.52, x1 - 1.2, floorY + 1.12, counterZ + 0.52, 0.42);
+      // Supply crates along left & right walls
+      builder.addBox('surv_woodbox', x0 + 0.55, floorY, cz - 0.65, x0 + 1.55, floorY + 0.96, cz + 0.35, 0.55);
+      builder.addBox('surv_woodbox', x0 + 0.65, floorY + 0.96, cz - 0.55, x0 + 1.45, floorY + 1.72, cz + 0.25, 0.55);
+      builder.addBox('surv_woodbox', x1 - 1.55, floorY, cz - 0.55, x1 - 0.55, floorY + 0.96, cz + 0.45, 0.55);
+      lights.push({ wx: cx, wy: gy + h - 1.15, wz: cz, range: 15, color: [1.0, 0.75, 0.35] });
+      colliders.push({ minX: x0 + 1.25, maxX: x1 - 1.25, minY: floorY, maxY: floorY + 1.18, minZ: counterZ - 0.48, maxZ: counterZ + 0.48 });
+      if (interactables) {
+        interactables.push({
+          id: `${bTag}_store_bench`, kind: 'workbench', station: 'workbench',
+          label: 'Gunsmith & General Store Counter (Craft / Upgrade Gear)',
+          wx: cx, wy: floorY + 1.0, wz: counterZ + faceZ * 0.85, radius: 3.2,
+        });
+      }
+    }
+
+    // 5 perimeter wall colliders leaving the 2.64m front doorway & interior 100% OPEN & WALKABLE!
+    colliders.push({ minX: x0 - 0.08, maxX: x0 + wt + 0.08, minY: minCornerY - 1, maxY: gy + h + 1.5, minZ: z0 - 0.08, maxZ: z1 + 0.08 });
+    colliders.push({ minX: x1 - wt - 0.08, maxX: x1 + 0.08, minY: minCornerY - 1, maxY: gy + h + 1.5, minZ: z0 - 0.08, maxZ: z1 + 0.08 });
+    colliders.push({ minX: x0 - 0.08, maxX: x1 + 0.08, minY: minCornerY - 1, maxY: gy + h + 1.5, minZ: backZ0 - 0.08, maxZ: backZ1 + 0.08 });
+    colliders.push({ minX: x0 - 0.08, maxX: cx - doorHalfW - 0.02, minY: minCornerY - 1, maxY: gy + h + 1.5, minZ: frontWallZ0 - 0.08, maxZ: frontWallZ1 + 0.08 });
+    colliders.push({ minX: cx + doorHalfW + 0.02, maxX: x1 + 0.08, minY: minCornerY - 1, maxY: gy + h + 1.5, minZ: frontWallZ0 - 0.08, maxZ: frontWallZ1 + 0.08 });
+  } else {
+    builder.addBox(wallTex, x0, gy + 0.22, z0, x1, gy + h, z1, 0.24);
+    colliders.push({ minX: x0 - 0.2, maxX: x1 + 0.2, minY: minCornerY - 1, maxY: gy + h + 1.5, minZ: z0 - 0.2, maxZ: z1 + 0.2 });
+  }
 
   // Flush corner timber trim pilasters stopping strictly at eave line (NEVER protruding out the roof!)
   for (const [tx, tz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
     builder.addBox('dark_timber', tx - 0.09, gy + 0.22, tz - 0.09, tx + 0.09, gy + h - 0.04, tz + 0.09, 0.45);
   }
 
-  // Visual Inspection Fix #1:
-  // - Pitched-roof buildings get a COMPLETE, sealed gabled roof with matching plank gable walls,
-  //   neat flush eaves, and ZERO conflicting false-front parapets or protruding corner beams!
-  // - Flat-roofed false-front Western facades get a crisp flush parapet and tight cornice coping!
   if (opts.pitched) {
     builder.addPitchedRoof(roofTex, x0 - 0.28, gy + h - 0.02, z0 - 0.28, x1 + 0.28, z1 + 0.28, 2.15, 0.35, wallTex);
   } else {
@@ -620,7 +770,9 @@ function addWesternBuilding(builder, colliders, lights, cx, cz, w, d, h, opts = 
   builder.addBox('roof_shingle', x0 - 0.26, gy + 3.38, pz0, x1 + 0.26, gy + 3.60, pz1, 0.35);
 
   const frontZ = faceZ > 0 ? z1 + 0.05 : z0 - 0.05;
-  builder.addSignQuad('fist_door', cx - 0.95, gy + 0.24, frontZ, cx + 0.95, gy + 2.85, faceZ, 0.04);
+  if (!enterable) {
+    builder.addSignQuad('fist_door', cx - 0.95, gy + 0.24, frontZ, cx + 0.95, gy + 2.85, faceZ, 0.04);
+  }
 
   const winTex = opts.winTex || 'fist_woodwin';
   const winEmit = opts.lit ? 0.58 : 0.05;
@@ -628,7 +780,6 @@ function addWesternBuilding(builder, colliders, lights, cx, cz, w, d, h, opts = 
   builder.addSignQuad(winTex, x1 - 2.7, gy + 1.35, frontZ, x1 - 1.1, gy + 2.75, faceZ, winEmit);
 
   if (opts.signTex) {
-    // On pitched roofs mount signboard cleanly along porch fascia / upper facade instead of floating in gable peak
     const signY0 = opts.pitched ? (gy + 3.65) : (gy + h + 0.14);
     const signY1 = opts.pitched ? (gy + 4.78) : (gy + h + 1.34);
     const sz = faceZ > 0 ? z1 + 0.12 : z0 - 0.12;
@@ -642,16 +793,17 @@ function addWesternBuilding(builder, colliders, lights, cx, cz, w, d, h, opts = 
     const lz = faceZ > 0 ? z1 + 1.6 : z0 - 1.6;
     lights.push({ wx: cx, wy: gy + 2.9, wz: lz, range: 17, color: [1.0, 0.70, 0.32] });
   }
-  colliders.push({ minX: x0 - 0.2, maxX: x1 + 0.2, minY: minCornerY - 1, maxY: gy + h + 1.5, minZ: z0 - 0.2, maxZ: z1 + 0.2 });
   builder.registerStructure({
     id: `bldg_${opts.signTex || wallTex}_${Math.round(cx)}_${Math.round(cz)}`,
-    name: opts.name || (opts.signTex ? opts.signTex.replace(/^fist_/, '').toUpperCase() : 'Western Building'),
+    name: opts.name || (opts.signTex ? opts.signTex.replace(/^fist_|^dbp_/, '').toUpperCase() : 'Western Building'),
     kind: 'building',
+    enterable,
+    role,
     x0, y0: gy, z0, x1, y1: gy + h + (opts.pitched ? 2.15 : (opts.falseFrontH ?? 1.45)), z1,
     groundY: gy,
     foundationMinY: minCornerY - 2.4,
     roofY: gy + h + (opts.pitched ? 2.15 : 0.28),
-    doorway: { wx: cx, wy: gy + 0.24, wz: frontZ, width: 1.90, height: 2.61 },
+    doorway: { wx: cx, wy: gy + 0.24, wz: frontZ, width: enterable ? doorHalfW * 2 : 1.90, height: enterable ? doorH : 2.61 },
     texKey: wallTex,
   });
 }
@@ -806,14 +958,42 @@ function addMineAdit(builder, colliders, lights, sprites, cx, cz, loc) {
     builder.addBox('bank_stone', mcx + wxo - 0.11, mcy + 0.08, mcz + wzo - 0.22, mcx + wxo + 0.11, mcy + 0.44, mcz + wzo + 0.22, 0.60);
   }
 
-  // 5. Timber Headframe Winch Derrick standing cleanly on West flank
+  // 5. Timber Headframe Winch Derrick standing cleanly on West flank (fully braced + grounded winch!)
   const hx = cx - 5.8, hz = cz + 3.6;
   const hy = sampleWorldHeight(hx, hz);
-  for (const [ox, oz] of [[-1.05, -1.05], [1.05, -1.05], [-1.05, 1.05], [1.05, 1.05]]) {
-    builder.addBox('dark_timber', hx + ox - 0.15, hy - 0.8, hz + oz - 0.15, hx + ox + 0.15, hy + 6.4, hz + oz + 0.15, 0.45);
+  const hLegs = [[-1.05, -1.05], [1.05, -1.05], [-1.05, 1.05], [1.05, 1.05]];
+  let hMinY = hy;
+  for (const [ox, oz] of hLegs) hMinY = Math.min(hMinY, sampleWorldHeight(hx + ox, hz + oz));
+  for (const [ox, oz] of hLegs) {
+    builder.addBox('bank_stone',  hx + ox - 0.24, hMinY - 1.2, hz + oz - 0.24, hx + ox + 0.24, hy + 0.28, hz + oz + 0.24, 0.45);
+    builder.addBox('dark_timber', hx + ox - 0.15, hy + 0.15, hz + oz - 0.15, hx + ox + 0.15, hy + 6.4, hz + oz + 0.15, 0.45);
   }
-  builder.addBox('dark_timber', hx - 1.30, hy + 6.15, hz - 1.30, hx + 1.30, hy + 6.55, hz + 1.30, 0.40);
-  builder.addBox('surv_woodbox', hx - 0.52, hy + 1.1, hz - 0.52, hx + 0.52, hy + 1.9, hz + 0.52, 0.60);
+  // Structural horizontal tie girts & diagonal X-braces across all 4 derrick sides
+  for (const [ax, az, bx, bz] of [
+    [-1.05, -1.05,  1.05, -1.05],
+    [-1.05,  1.05,  1.05,  1.05],
+    [-1.05, -1.05, -1.05,  1.05],
+    [ 1.05, -1.05,  1.05,  1.05],
+  ]) {
+    builder.addBeam('dark_timber', hx + ax, hy + 3.25, hz + az, hx + bx, hy + 3.25, hz + bz, 0.08);
+    builder.addBeam('dark_timber', hx + ax, hy + 0.35, hz + az, hx + bx, hy + 3.25, hz + bz, 0.065);
+    builder.addBeam('dark_timber', hx + bx, hy + 0.35, hz + bz, hx + ax, hy + 3.25, hz + az, 0.065);
+    builder.addBeam('dark_timber', hx + ax, hy + 3.25, hz + az, hx + bx, hy + 6.18, hz + bz, 0.065);
+    builder.addBeam('dark_timber', hx + bx, hy + 3.25, hz + bz, hx + ax, hy + 6.18, hz + az, 0.065);
+  }
+  // Crown beam deck + overhead hoist sheave pulley wheel + vertical cable to grounded winch drum!
+  builder.addBox('dark_timber', hx - 1.32, hy + 6.15, hz - 1.32, hx + 1.32, hy + 6.55, hz + 1.32, 0.40);
+  builder.addBox('bank_stone',  hx - 0.48, hy + 6.55, hz - 0.18, hx + 0.48, hy + 7.22, hz + 0.18, 0.55);
+  builder.addBeam('dark_timber', hx, hy + 1.65, hz, hx, hy + 6.60, hz, 0.045);
+  // Grounded stone plinth & timber steam-winch drum house (ZERO floating box!)
+  builder.addBox('bank_stone',   hx - 0.82, hMinY - 1.0, hz - 0.82, hx + 0.82, hy + 0.46, hz + 0.82, 0.45);
+  builder.addBox('surv_woodbox', hx - 0.62, hy + 0.44, hz - 0.62, hx + 0.62, hy + 1.68, hz + 0.62, 0.55);
+  // Two angled structural backstay braces anchored into west stone footing blocks
+  for (const oz of [-0.95, 0.95]) {
+    const by = sampleWorldHeight(hx - 2.95, hz + oz);
+    builder.addBox('bank_stone', hx - 3.22, by - 0.9, hz + oz - 0.28, hx - 2.68, by + 0.34, hz + oz + 0.28, 0.45);
+    builder.addBeam('dark_timber', hx - 2.95, by + 0.24, hz + oz, hx - 1.05, hy + 6.15, hz + oz, 0.10);
+  }
 
   // 6. Properly Mounted Iron Wall Sconces & Lit Torches anchored directly into Left & Right Stone Portal Piers!
   for (const side of [-1, 1]) {
@@ -1115,19 +1295,45 @@ export function buildChunkContent(cx, cz, delta) {
       addWesternBuilding(builder, colliders, lights, loc.x - 14.5, loc.z - 8, 12.5, 10.5, 5.4, {
         wallTex: isElPasso ? 'fist_planks' : 'saloon_wall', signTex: 'fist_saloon', winTex: 'fist_woodwin',
         wantedPoster: true, lit: true, pitched: isMining, faceZ: 1,
+        role: 'saloon', enterable: true, sprites, interactables,
       });
       addWesternBuilding(builder, colliders, lights, loc.x + 14.5, loc.z - 8, 11.5, 9.5, 4.9, {
         wallTex: isSunrise ? 'adobe_wall' : 'fist_planks', signTex: isMining ? 'fist_gunsmith' : 'fist_general',
         winTex: 'fist_bankwin', wantedPoster: true, lit: true, faceZ: 1,
+        role: 'general', enterable: true, sprites, interactables,
       });
       addWesternBuilding(builder, colliders, lights, loc.x - 14.5, loc.z + 12.5, 11, 9.5, 5.2, {
         wallTex: isRioLobo ? 'bank_stone' : 'fist_bank', signTex: isRioLobo ? 'fist_jail' : 'dbp_jail',
         winTex: 'fist_jailbars', lit: true, faceZ: -1,
+        role: 'jail', enterable: true, sprites, interactables,
       });
       addWesternBuilding(builder, colliders, lights, loc.x + 14.5, loc.z + 12.5, 11.5, 9.5, 5.4, {
         wallTex: isElPasso ? 'fist_adobe' : 'wood_wall', signTex: isElPasso ? 'fist_hotel' : 'dbp_hotel',
         winTex: 'fist_woodwin', lit: true, pitched: true, faceZ: -1,
+        role: 'hotel', enterable: true, sprites, interactables,
       });
+
+      // NEW WEIRD WEST INTERACTIVE FRONTIER BOUNTY BOARD outside the Sheriff's Jail!
+      const bbx = loc.x - 7.8, bbz = loc.z + 6.8;
+      const bby = sampleWorldHeight(bbx, bbz);
+      sprites.push({ id: `${loc.id}_bounty_board`, tex: 'bounty_board', wx: bbx, wy: bby, wz: bbz, w: 1.88, h: 2.48 });
+      interactables.push({
+        id: `${loc.id}_bounty_board`, kind: 'bounty_board', locId: loc.id,
+        label: `Inspect ${loc.name} Frontier Bounty Board (Take Cosmic & Outlaw Contracts)`,
+        wx: bbx, wy: bby + 1.1, wz: bbz, radius: 3.4,
+      });
+
+      // NEW CAST-IRON FRONTIER OIL STREET LAMPS lining Main Street with warm amber glow!
+      for (const [lx, lz, tag] of [
+        [loc.x - 7.4, loc.z - 0.6, 'nw'],
+        [loc.x + 7.4, loc.z - 0.6, 'ne'],
+        [loc.x - 7.4, loc.z + 4.4, 'sw'],
+        [loc.x + 7.4, loc.z + 4.4, 'se'],
+      ]) {
+        const ly = sampleWorldHeight(lx, lz);
+        sprites.push({ id: `${loc.id}_lamp_${tag}`, tex: 'street_lamp', wx: lx, wy: ly, wz: lz, w: 0.64, h: 3.65, emissive: true });
+        lights.push({ wx: lx, wy: ly + 3.25, wz: lz, range: 13, color: [1.0, 0.68, 0.26] });
+      }
 
       // Timber Water Tower + Grounded Horse Corral + Frontier Outskirts Crop Garden!
       addWaterTower(builder, colliders, loc.x + 25.5, loc.z + 2.5);
@@ -1328,7 +1534,8 @@ export function buildChunkContent(cx, cz, delta) {
         }
       }
       // Flanking guards positioned cleanly clear of the portal entrance walkway (Visual Inspection Fix #5!)
-      spawnPoints.push({ id: `dguard_${loc.id}_1`, wx: loc.x - 8.2, wy: sampleWorldHeight(loc.x - 8.2, loc.z + 11.5), wz: loc.z + 11.5, region: loc.id, tier: loc.tier });
+      const g1Kind = loc.id === 'weeping_cross' ? 'eldritch_wendigo' : (loc.id === 'tempio_diablo' ? 'hollow_preacher' : null);
+      spawnPoints.push({ id: `dguard_${loc.id}_1`, wx: loc.x - 8.2, wy: sampleWorldHeight(loc.x - 8.2, loc.z + 11.5), wz: loc.z + 11.5, region: loc.id, tier: loc.tier, forceKind: g1Kind });
       spawnPoints.push({ id: `dguard_${loc.id}_2`, wx: loc.x + 8.2, wy: sampleWorldHeight(loc.x + 8.2, loc.z + 12.2), wz: loc.z + 12.2, region: loc.id, tier: loc.tier });
 
     } else if (loc.style === 'monolith') {
@@ -1340,7 +1547,8 @@ export function buildChunkContent(cx, cz, delta) {
       }
       addRealShrine(builder, sprites, lights, loc.x, loc.z, 'shrine_eschaton', [0.75, 0.32, 1.0]);
       interactables.push({ id: 'shrine_eschaton', kind: 'shrine', label: '[LEGENDARY] Commune with Eschaton Monolith (+Occult Boon)', wx: loc.x, wy: gy + 1.4, wz: loc.z, radius: 3.8 });
-      spawnPoints.push({ id: 'foe_monolith_1', wx: loc.x - 5, wy: gy, wz: loc.z + 6, region: 'eschaton_monolith', tier: 'legendary' });
+      spawnPoints.push({ id: 'boss_star_leviathan', wx: loc.x + 3.8, wy: sampleWorldHeight(loc.x + 3.8, loc.z + 7.2), wz: loc.z + 7.2, region: 'eschaton_monolith', forceKind: 'star_leviathan', boss: true, tier: 'legendary' });
+      spawnPoints.push({ id: 'foe_monolith_1', wx: loc.x - 5.5, wy: sampleWorldHeight(loc.x - 5.5, loc.z + 6.5), wz: loc.z + 6.5, region: 'eschaton_monolith', forceKind: 'hollow_preacher', tier: 'legendary' });
     }
   }
 

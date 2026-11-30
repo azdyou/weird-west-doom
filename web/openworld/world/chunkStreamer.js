@@ -157,9 +157,15 @@ export class ChunkStreamer {
       this._refreshQueue(velX, velZ);
     }
 
-    // Time-sliced chunk loading (async budget: maxBuildsPerFrame to keep FPS smooth!)
+    // Synchronous inner-ring build on large teleports or sparse startup so player NEVER sees pop-in
+    // or lands with <9 loaded chunks (eliminates INSUFFICIENT_STREAMED_CHUNKS at extreme corners!)
+    const effectiveBudget = (step.shifted && this.chunks.size < 9)
+      ? Math.max(maxBuildsPerFrame, 9)
+      : maxBuildsPerFrame;
+
+    // Time-sliced chunk loading (async budget: effectiveBudget to keep FPS smooth!)
     let built = 0;
-    while (built < maxBuildsPerFrame && this.loadQueue.length > 0) {
+    while (built < effectiveBudget && this.loadQueue.length > 0) {
       const item = this.loadQueue.shift();
       const key = StreamingWorldState.key(item.cx, item.cz);
       const cheb = Math.max(Math.abs(item.cx - ccx), Math.abs(item.cz - ccz));

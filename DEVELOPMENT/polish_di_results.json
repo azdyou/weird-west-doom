@@ -7,12 +7,12 @@
   {
     "test": "P02_weapon_environmental_lighting_day_dusk_night",
     "passed": true,
-    "detail": "day=[0.8352452207004131, 0.7405205130854152, 0.6334624261886426] dusk=[0.4848024958797179, 0.4093115436665832, 0.37141112935803483] night=[0.4848024958797179, 0.4093115436665832, 0.37141112935803483]"
+    "detail": "day=[0.835156852212533, 0.7404234766138394, 0.6333721500526786] dusk=[0.48497449000463244, 0.4094585099361145, 0.3715175081276733] night=[0.48497449000463244, 0.4094585099361145, 0.3715175081276733]"
   },
   {
     "test": "P03_fx_transparency_and_zero_missing_di_assets",
     "passed": true,
-    "detail": "loadedTextures=288 missing=[]"
+    "detail": "loadedTextures=309 missing=[]"
   },
   {
     "test": "P04_restored_money_bag_drop_on_enemy_kill",

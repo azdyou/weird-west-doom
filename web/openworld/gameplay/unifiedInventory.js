@@ -60,6 +60,9 @@ export const ITEM_CATALOG = {
   mod_silver:     { id: 'mod_silver',     name: 'Occult Silver Modpack [S]', cat: 'materials',   maxStack: 6,  slots: 1, value: 65, desc: 'Weird West specialized modpack: +35% anti-occult damage & enables Silver Weapon Assemblies!' },
 
   // --- QUEST / RELICS ---
+  wep_biomech_repeater: { id: 'wep_biomech_repeater', name: 'Void-Spine Lever Repeater', cat: 'relics', maxStack: 1, slots: 2, value: 380, weaponId: 'winchester', iconSpr: 'biomech_repeater', desc: 'Eldritch bone-and-brass lever repeater torn from the Star-Spawned Leviathan. Unlocks Winchester Lever-Rifle + grants +35% Occult Firepower!' },
+  eldritch_antler:      { id: 'eldritch_antler',      name: 'Cursed Wendigo Antler',     cat: 'materials', maxStack: 12, slots: 1, value: 48, desc: 'Bleached antler pulsing with emerald star-rot. High-value frontier bounty trophy & occult reagent.' },
+  star_ichor:           { id: 'star_ichor',           name: 'Vial of Star-Spawn Ichor',  cat: 'materials', maxStack: 8,  slots: 1, value: 95, desc: 'Luminous void ichor harvested from abyssal bosses. Fuels occult modpacks and alchemy.' },
   burt_badge:     { id: 'burt_badge',     name: "Black Hand Burt's Spur",    cat: 'relics',      maxStack: 1,  slots: 1, value: 200, desc: 'Proof of defeating Black Hand Burt at Corbucci Stronghold (DBP30 MF05).' },
   rio_deed:       { id: 'rio_deed',       name: 'Rio Lobo Bridge Charter',   cat: 'relics',      maxStack: 1,  slots: 1, value: 100, desc: 'Signed river-crossing charter securing free passage across Fort Rio Lobo.' },
 };

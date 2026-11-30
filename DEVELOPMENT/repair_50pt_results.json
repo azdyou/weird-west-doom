@@ -13,7 +13,7 @@
       "id": "T02_zero_console_and_asset_errors",
       "status": "PASS",
       "passed": true,
-      "detail": "consoleErr=0 pageErr=0 missing=[] failed=[] loadedTex=288"
+      "detail": "consoleErr=0 pageErr=0 missing=[] failed=[] loadedTex=309"
     },
     {
       "id": "T03_zero_blue_glitch_boxes",
@@ -25,13 +25,13 @@
       "id": "T04_buildings_persist_on_approach",
       "status": "PASS",
       "passed": true,
-      "detail": "drawCalls@approach=[173, 144, 145, 181]"
+      "detail": "drawCalls@approach=[155, 155, 149, 185]"
     },
     {
       "id": "T05_corral_fence_posts_and_colliders",
       "status": "PASS",
       "passed": true,
-      "detail": "nearbyColliders=22 corralHorses=11"
+      "detail": "nearbyColliders=42 corralHorses=11"
     },
     {
       "id": "T06_cow_skull_grounded_and_scaled",
@@ -85,13 +85,13 @@
       "id": "T14_living_town_dog_realistic_scale",
       "status": "PASS",
       "passed": true,
-      "detail": "dogs=[{'id': 'poi_dog_poi_1879_bandit_camp_2', 'w': 0.52, 'h': 0.78, 'state': 'walk', 'seen': ['patrol', 'sniff', 'walk']}, {'id': 'dustwater_dog', 'w': 0.68, 'h': 0.76, 'state': 'sniff', 'seen': ['idle', 'sniff']}, {'id': 'fort_rio_lobo_dog', 'w': 0.68, 'h': 0.76, 'state': 'idle', 'seen': ['idle', 'sniff']}]"
+      "detail": "dogs=[{'id': 'poi_dog_poi_1879_bandit_camp_2', 'w': 0.52, 'h': 0.78, 'state': 'sniff', 'seen': ['patrol', 'walk', 'run', 'sniff']}, {'id': 'dustwater_dog', 'w': 0.68, 'h': 0.76, 'state': 'idle', 'seen': ['idle', 'sniff']}, {'id': 'fort_rio_lobo_dog', 'w': 0.68, 'h': 0.76, 'state': 'idle', 'seen': ['idle', 'sniff']}]"
     },
     {
       "id": "T15_living_birds_staggered_takeoff_and_flight",
       "status": "PASS",
       "passed": true,
-      "detail": "takeoffs=6 birds=57"
+      "detail": "takeoffs=5 birds=57"
     },
     {
       "id": "T16_directional_damage_arc_front_back_left_right",
@@ -109,25 +109,25 @@
       "id": "T18_enemies_cannot_walk_through_walls",
       "status": "PASS",
       "passed": true,
-      "detail": "{'los': False, 'ok': True, 'direct': False, 'pathLen': 15, 'collidersChecked': 25}"
+      "detail": "{'los': False, 'ok': True, 'direct': False, 'pathLen': 16, 'collidersChecked': 45}"
     },
     {
       "id": "T19_enemies_cannot_shoot_through_walls",
       "status": "PASS",
       "passed": true,
-      "detail": "losAcrossSaloon=False navDebug={'wallBlocks': 0, 'losBlocks': 118, 'projWallHits': 0, 'activePaths': 1}"
+      "detail": "losAcrossSaloon=False navDebug={'wallBlocks': 0, 'losBlocks': 119, 'projWallHits': 0, 'activePaths': 1}"
     },
     {
       "id": "T20_astar_pathfinding_around_obstacles",
       "status": "PASS",
       "passed": true,
-      "detail": "{'los': False, 'ok': True, 'direct': False, 'pathLen': 15, 'collidersChecked': 25}"
+      "detail": "{'los': False, 'ok': True, 'direct': False, 'pathLen': 16, 'collidersChecked': 45}"
     },
     {
       "id": "T21_nav_debug_overlay_f3",
       "status": "PASS",
       "passed": true,
-      "detail": "navDebug={'wallBlocks': 0, 'losBlocks': 118, 'projWallHits': 0, 'activePaths': 1}"
+      "detail": "navDebug={'wallBlocks': 0, 'losBlocks': 119, 'projWallHits': 0, 'activePaths': 1}"
     },
     {
       "id": "T22_rat_bite_plays_melee_never_gunshot",
@@ -139,13 +139,13 @@
       "id": "T23_all_12_combat_archetypes_registered_and_distinct",
       "status": "PASS",
       "passed": true,
-      "detail": "archetypes=12 attacks=18"
+      "detail": "archetypes=12 attacks=21"
     },
     {
       "id": "T24_exploder_fuse_telegraph_and_blast",
       "status": "PASS",
       "passed": true,
-      "detail": "executed=['claw_swipe', 'revolver_shot', 'rat_bite', 'lay_hex_trap', 'void_blink_strike', 'aerial_swoop', 'di_hellfire_spread', 'summon_vermin', 'tnt_fuse_blast', 'di_nightmare_salvo']"
+      "detail": "executed=['revolver_shot', 'rat_bite', 'lay_hex_trap', 'void_blink_strike', 'aerial_swoop', 'di_hellfire_spread', 'summon_vermin', 'tnt_fuse_blast', 'di_nightmare_salvo', 'shield_bash']"
     },
     {
       "id": "T25_teleporter_void_blink",
@@ -175,7 +175,7 @@
       "id": "T29_doom_infinite_weighted_traits_and_rarity",
       "status": "PASS",
       "passed": true,
-      "detail": "eliteTrait=titan"
+      "detail": "eliteTrait=nightmare"
     },
     {
       "id": "T30_hnd_full_arsenal_12_slots",
@@ -253,7 +253,7 @@
       "id": "T42_visually_interactive_inventory_sprites",
       "status": "PASS",
       "passed": true,
-      "detail": "spriteThumbnails=14"
+      "detail": "spriteThumbnails=18"
     },
     {
       "id": "T43_visually_interactive_dialogue_portrait_and_barter",
@@ -295,7 +295,7 @@
       "id": "T49_performance_budget_and_memory",
       "status": "PASS",
       "passed": true,
-      "detail": "drawCalls=173 consoleErrors=0 errs=[]"
+      "detail": "drawCalls=174 consoleErrors=0 errs=[]"
     },
     {
       "id": "T50_repo_size_and_clean_provenance",

@@ -122,6 +122,28 @@ export const ATTACK_DEFS = Object.freeze({
     sfx: 'occult_blitz', windupSfx: 'occult_blitz', counterplay: 'Parry incoming nova bolt or burst enemy during Desperation Blitz!',
     parryable: true, reflectable: true, interruptible: true, unblockable: false, isAoE: false, isContact: false, parryFlash: 'yellow',
   },
+  // Original Weird West Cosmic Horror Signatures!
+  wendigo_rend: {
+    id: 'wendigo_rend', kind: 'lunge', anim: 'atk', damageKind: 'melee',
+    damage: 19, range: 6.8, lungeDist: 5.2,
+    windup: 0.34, cooldown: 2.1, recovery: 0.36,
+    sfx: 'claw_swipe', windupSfx: 'enemy_growl', counterplay: 'Whip-parry [F/RMB] the Antlered Wendigo lunge on the yellow flash!',
+    parryable: true, reflectable: false, interruptible: true, unblockable: false, isAoE: false, isContact: true, parryFlash: 'yellow',
+  },
+  preacher_censer_hex: {
+    id: 'preacher_censer_hex', kind: 'spread_projectile', anim: 'atk', damageKind: 'occult',
+    damage: 14, range: 30, projSpeed: 19, projCount: 3, spread: 0.24, projTex: 'di_nightmare_bolt',
+    windup: 0.42, cooldown: 2.5, recovery: 0.38,
+    sfx: 'occult_bolt', windupSfx: 'occult_chant', counterplay: 'Deflect the Hollow Preacher censer hex bolts back with Corzo Bullwhip [F/RMB]!',
+    parryable: true, reflectable: true, interruptible: true, unblockable: false, isAoE: false, isContact: false, parryFlash: 'yellow',
+  },
+  leviathan_star_maw: {
+    id: 'leviathan_star_maw', kind: 'blitz_nova', anim: 'atk', damageKind: 'occult',
+    damage: 17, range: 36, projSpeed: 20, projCount: 5, spread: 0.36, projTex: 'di_imp_fireball',
+    windup: 0.50, cooldown: 3.0, recovery: 0.48,
+    sfx: 'occult_blitz', windupSfx: 'enemy_roar', counterplay: 'Time a whip parry on the center star-orb or slide behind cover!',
+    parryable: true, reflectable: true, interruptible: true, unblockable: false, isAoE: false, isContact: false, parryFlash: 'yellow',
+  },
 });
 
 // 12 Reusable Combat Archetypes (Minecraft Mob Behaviors + Weird West Identities)
@@ -199,6 +221,10 @@ export const ENEMY_ARCHETYPE_MAP = Object.freeze({
   r667_shadow:      { archetype: 'teleporter',       attacks: ['void_blink_strike', 'di_nightmare_salvo'], clearance: 0.58 },
   r667_priest:      { archetype: 'summoner',         attacks: ['summon_vermin', 'di_hellfire_spread', 'ally_heal_chant'], clearance: 0.64 },
   r667_incarnate:   { archetype: 'stalker',          attacks: ['sound_lunge', 'di_cluster_barrage', 'heavy_stomp', 'void_blink_strike'], clearance: 0.95 },
+  // Original Weird West Cosmic Horrors (Custom Retro Pixel-Art Bestiary!)
+  eldritch_wendigo: { archetype: 'stalker',          attacks: ['wendigo_rend', 'void_blink_strike', 'claw_swipe'], clearance: 0.72, displayName: 'Antlered Wendigo' },
+  hollow_preacher:  { archetype: 'support',          attacks: ['preacher_censer_hex', 'ally_heal_chant', 'summon_vermin'], clearance: 0.68, displayName: 'Hollow Preacher' },
+  star_leviathan:   { archetype: 'heavy_bruiser',    attacks: ['leviathan_star_maw', 'di_cluster_barrage', 'heavy_stomp', 'preacher_censer_hex'], clearance: 1.25, displayName: 'Star-Spawned Railroad Leviathan' },
 });
 
 // Authentic DOOM Infinite Monster Traits ported directly from ZSCRIPT/zConstants.zsc (MTRAIT_*)!

@@ -36,7 +36,7 @@ import { ChunkStreamer } from './world/chunkStreamer.js';
 import { DungeonExpedition, buildObsidianGrammarDungeon } from './world/dungeonGenerator.js';
 import { generateObsidianGrammarLayout } from './world/obsidianGrammarDungeon.js';
 import { getProceduralPoisForChunk, getRegionalSeedInfo } from './world/regionalPopulator.js';
-import { DoomInfiniteDirector, rollRarityTier } from './gameplay/doomInfiniteDirector.js';
+import { DoomInfiniteDirector, ENEMY_TYPES, rollRarityTier } from './gameplay/doomInfiniteDirector.js';
 import { WildlifeDirector } from './gameplay/wildlifeDirector.js';
 import { segmentHitsSolidWall, findPathAStar, hasLineOfSight } from './gameplay/navPathfinder.js';
 import { ATTACK_DEFS, ARCHETYPE_DEFS } from './gameplay/enemyBehaviors.js';
@@ -125,6 +125,24 @@ class UnifiedWeirdWestGame {
         if (this.director.toggleArtifact(id)) {
           this.audio.playReal('hnd_pickup', 0.6);
           this.hud.toast('Updated equipped Occult Artifacts.');
+        }
+      },
+      acceptBounty: (id) => {
+        const res = this.director.acceptBounty(id, this.player.pos);
+        if (res.ok) {
+          this.audio.playReal('hnd_pickup', 0.72);
+          this.hud.toast(res.msg);
+        } else {
+          this.hud.toast(res.msg);
+        }
+      },
+      claimBounty: (id) => {
+        const res = this.director.claimBounty(id, this.inventory, this.rpg);
+        if (res.ok) {
+          this.audio.playReal('hnd_coin', 0.80);
+          this.hud.toast(res.msg);
+        } else {
+          this.hud.toast(res.msg);
         }
       },
       handleDialogueAction: (act, npcId) => this.handleDialogueAction(act, npcId),
@@ -656,6 +674,7 @@ class UnifiedWeirdWestGame {
     const effectiveSilver = isSilver || !!(eqWepStats && eqWepStats.silverBonus);
     if (e.occult && (effectiveSilver || mod.id === 'silver_barrel')) mult *= 1.45;
     if (e.occult && this.director.hasArtifact('preacher_rosary')) mult *= 1.35;
+    if (e.occult && this.inventory.has('wep_biomech_repeater')) mult *= 1.35; // Void-Spine Lever Repeater Cosmic Relic!
     if (this.player.crouching && !e.alerted) mult *= 1.75; // Blood West Stealth Ambush Crit!
     // ULTRAKILL Whip-Parry Stagger Counter-Damage Multiplier (1.75x!)
     if ((e.staggerTimer || 0) > 0 && (e.counterMult || 1.0) > 1.0) {
@@ -888,7 +907,7 @@ class UnifiedWeirdWestGame {
       return;
     }
     if (it.kind === 'bounty_board') {
-      this.hud.openTab('quests');
+      this.hud.openBountyBoard();
       return;
     }
     if (it.kind === 'dungeon_enter' || it.kind === 'dungeon_portal') {
@@ -1933,7 +1952,22 @@ class UnifiedWeirdWestGame {
     this.player.vel.y -= 20 * dt;
     this.player.pos.y += this.player.vel.y * dt;
 
-    const floorY = this.inDungeon ? 0 : sampleWorldHeight(this.player.pos.x, this.player.pos.z);
+    let floorY = this.inDungeon ? 0 : sampleWorldHeight(this.player.pos.x, this.player.pos.z);
+    let onWoodFloor = false;
+    if (!this.inDungeon) {
+      // Smooth interior hardwood plank floor elevation when walking inside enterable Western buildings!
+      for (const ch of this.streamer.chunks.values()) {
+        for (const s of (ch.structures || [])) {
+          if (!s.enterable) continue;
+          if (this.player.pos.x >= s.x0 - 0.35 && this.player.pos.x <= s.x1 + 0.35 &&
+              this.player.pos.z >= s.z0 - 2.55 && this.player.pos.z <= s.z1 + 2.55) {
+            floorY = Math.max(floorY, (s.groundY ?? floorY) + 0.27);
+            onWoodFloor = true;
+            break;
+          }
+        }
+      }
+    }
     if (this.player.pos.y <= floorY) {
       this.player.pos.y = floorY;
       this.player.vel.y = 0;
@@ -1945,7 +1979,8 @@ class UnifiedWeirdWestGame {
       this.player.stepTimer -= dt;
       if (this.player.stepTimer <= 0) {
         this.player.stepTimer = sprinting ? 0.30 : 0.45;
-        this.audio.playStep(sprinting);
+        const surf = this.inDungeon ? 'stone' : onWoodFloor ? 'wood' : 'dirt';
+        this.audio.playFootstep(surf, sprinting);
       }
     }
   }
@@ -2434,18 +2469,26 @@ class UnifiedWeirdWestGame {
         return this.director.damageIndicators.slice(-1)[0];
       },
       spawnEnemyKind: (kind, wx, wz, elite = false) => {
+        const spec = ENEMY_TYPES[kind] || null;
         const sp = { id: `test_${kind}_${Date.now()}_${Math.floor(Math.random() * 999)}`, wx, wy: sampleWorldHeight(wx, wz), wz, kind, tier: elite ? 'rare' : 'normal' };
+        const baseHp = spec ? spec.hp : (kind === 'fist_rattler' ? 26 : 85);
         this.director.enemies.push(this.director._enrichEnemyArchetype({
           id: sp.id, spawnId: sp.id, chunkKey: 'test', kind,
-          name: kind, source: 'Test', tex: `${kind}_w1`,
+          name: spec ? spec.name : kind, source: spec ? spec.source : 'Test', tex: `${kind}_w1`,
           wx, wy: this.inDungeon ? 0 : sampleWorldHeight(wx, wz), wz,
-          w: kind === 'fist_rattler' ? 0.72 : 1.8, h: kind === 'fist_rattler' ? 0.56 : 2.35,
-          hp: kind === 'fist_rattler' ? 26 : 85, maxHp: kind === 'fist_rattler' ? 26 : 85,
-          speed: 4.8, dmg: 8, range: kind === 'fist_rattler' ? 2.35 : 26, gold: 12,
-          ranged: kind !== 'fist_rattler' && kind !== 'r667_ghoul', occult: false, wildlife: false, boss: false,
-          faction: 'syndicate', loot: 'ammo_lead', tier: 'normal', elite,
+          w: spec ? spec.w : (kind === 'fist_rattler' ? 0.72 : 1.8),
+          h: spec ? spec.h : (kind === 'fist_rattler' ? 0.56 : 2.35),
+          hp: baseHp, maxHp: baseHp,
+          speed: spec ? spec.speed : 4.8, dmg: spec ? spec.dmg : 8,
+          range: spec ? spec.range : (kind === 'fist_rattler' ? 2.35 : 26),
+          gold: spec ? spec.gold : 12,
+          ranged: spec ? spec.ranged : (kind !== 'fist_rattler' && kind !== 'r667_ghoul'),
+          occult: spec ? !!spec.occult : false, wildlife: spec ? !!spec.wildlife : false,
+          boss: spec ? !!spec.boss : false,
+          faction: spec ? spec.faction : 'syndicate', loot: spec ? spec.loot : 'ammo_lead',
+          tier: spec?.boss ? 'legendary' : (elite ? 'rare' : 'normal'), elite: elite || !!spec?.boss,
           atkTimer: 0.2, atkPoseTimer: 0, animTime: 0, hurtFlash: 0, alerted: true,
-        }, elite, 'normal'));
+        }, elite, spec?.boss ? 'legendary' : 'normal'));
         return this.director.enemies[this.director.enemies.length - 1];
       },
       testPathAndLOS: (ax, az, bx, bz, radius = 0.65) => {
@@ -2546,6 +2589,26 @@ class UnifiedWeirdWestGame {
       toggleQuickdraw: () => this.weapons.toggleQuickdraw(this.audio, (m) => this.hud.toast(m)),
       startSlide: () => this.weapons.startCombatSlide(Math.sin(this.player.yaw), -Math.cos(this.player.yaw), this.audio),
       openTab: (tab) => this.hud.openTab(tab),
+      openBountyBoard: () => this.hud.openBountyBoard(),
+      acceptBounty: (id) => {
+        const res = this.director.acceptBounty(id, this.player.pos);
+        if (this.hud.activeTab === 'bounties') this.hud.refreshLedger();
+        return res;
+      },
+      claimBounty: (id) => {
+        const res = this.director.claimBounty(id, this.inventory, this.rpg);
+        if (this.hud.activeTab === 'bounties') this.hud.refreshLedger();
+        return res;
+      },
+      listEnterableBuildings: () => {
+        const out = [];
+        for (const ch of this.streamer.chunks.values()) {
+          for (const s of (ch.structures || [])) {
+            if (s.enterable) out.push({ id: s.id, name: s.name, role: s.role, cx: (s.x0 + s.x1) * 0.5, cz: (s.z0 + s.z1) * 0.5, groundY: s.groundY, doorway: s.doorway });
+          }
+        }
+        return out;
+      },
       closeLedger: () => this.hud.closeLedger(),
       openDialogue: (npcId) => this.hud.openDialogue(npcId),
       craftRecipe: (id) => this.craftRecipe(id),

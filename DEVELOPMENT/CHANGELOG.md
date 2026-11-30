@@ -1,5 +1,24 @@
 # Changelog — THE FRONTIER (Unified Weird West)
 
+## Master Directive Production Sprint 1 — Weird West Cosmic Horrors, Enterable 3D Interiors, Bounty Board & RDR HUD Overhaul (2026-11-26)
+
+### Added
+- **Coherent 21-Sprite Weird West & Cosmic Horror Asset Family (`web/openworld/assets/spr/`, `tools/process_weird_west_assets.py`, `spr_manifest.json` -> `240` sprites / `309` GPU textures, `123.6 KB`, `0` pink fringe):**
+  - 3 original animated cosmic monsters/bosses: `eldritch_wendigo` (Antlered Wendigo Stalker), `hollow_preacher` (The Hollow Preacher), `star_leviathan` (Star-Spawned Railroad Leviathan Boss, `460 HP`, `4.4m`) with `_w1`, `_w2`, `_atk`, `_dead` frames and bespoke attacks (`wendigo_rend`, `preacher_censer_hex`, `leviathan_star_maw`).
+  - 5 Frontier town & saloon interior props: `bounty_board`, `saloon_chandelier`, `saloon_bottles`, `saloon_swing_doors`, `street_lamp`.
+  - 1 Cosmic Horror trophy relic: `biomech_repeater` (`wep_biomech_repeater` Void-Spine Lever Repeater, `+35%` Occult Firepower + Winchester unlock) plus trophy drops (`eldritch_antler`, `star_ichor`).
+- **Enterable 3D Western Town Buildings (`settlementBuilder.js`, `main.js`):** Saloon, General Store, Sheriff Jailhouse, and Frontier Hotel rebuilt as hollow 4-wall walkable rooms with `2.64m` framed doorways, 5 perimeter wall colliders, interior floor step-up + wooden floorboard footstep SFX, 3D bar counters/stools/upright piano/poker table/iron jail cells/merchant counters/hotel bunks, and mounted interior sprites.
+- **Interactive Frontier Bounty Board (`doomInfiniteDirector.js`, `westernHud.js`, `main.js`, `web/index.html`):** Physical `[E]` town Bounty Boards + Ledger tab featuring 4 persistent WANTED contracts, live target spawning, crimson compass tracker, active HUD bounty ribbon, kill completion tracking, and reward claims.
+- **RDR-Inspired Aged-Brass & Saddle-Leather HUD Overhaul (`web/index.html`, `westernHud.js`):** Rotating SVG 8-chamber brass revolver cylinder gauge, icon-coded Drifter Cores, active bounty ribbon, directional damage arcs, and zero-overlap verification across `1024×768`, `1280×720`, and `1920×1080` (`minFont >= 11px`).
+- **Automated Verification Suite (`tests/test_master_directive_weird_west.py`):** 7-point Playwright visual & functional regression suite (`125 / 125` total PASS across all 8 suites).
+
+### Fixed
+- **Braced Mine Headframe Derrick (`settlementBuilder.js`):** Grounded West winch house on stone plinth, added 4-face structural X-bracing, horizontal tie girts, angled ground-anchored timber backstays, crown sheave pulley, and hoist cable.
+- **Zero-Pop-In Teleport Streaming (`chunkStreamer.js`):** Synchronous `3×3` inner chunk ring (`>= 9` chunks) on sparse/teleport shifts.
+- **Player Walking Crash (`audio.js`, `main.js`):** Fixed `this.audio.playStep is not a function` with `playStep()` and surface-aware `playFootstep('wood'|'stone'|'dirt')`.
+- **Bounty Claim Crash (`doomInfiniteDirector.js`):** Fixed `inventory.hasItem` -> `inventory.has`.
+- **Boss Spawn Fidelity (`main.js`):** Fixed `spawnEnemyKind` to honor full `ENEMY_TYPES[kind]` dimensions, HP, and boss flags.
+
 ## Execution Order 001 — Systemic Procedural POI Grounding, Closed RotBox Geometry & Biome Weight Conservation (2026-11-26)
 
 ### Fixed (Root-Cause Source Changes)
