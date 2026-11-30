@@ -14,18 +14,18 @@ import { OMEN_DECK } from '../gameplay/corruptionOmens.js';
 
 function itemSpriteUrl(id) {
   const map = {
-    wep_whip: '/openworld/assets/hnd/whp1a0.png',
+    wep_whip: '/openworld/assets/hnd/whpla0.png',
     wep_revolver: '/openworld/assets/hnd/revia0.png',
     wep_winchester: '/openworld/assets/hnd/wssga0.png',
     wep_coachgun: '/openworld/assets/hnd/dbsga0.png',
-    wep_smgs: '/openworld/assets/hnd/smg0a0.png',
+    wep_smgs: '/openworld/assets/hnd/smg1a0.png',
     wep_boomerang: '/openworld/assets/hnd/bomra0.png',
     wep_bow: '/openworld/assets/hnd/bowaa0.png',
     wep_axe: '/openworld/assets/hnd/axega0.png',
     wep_pickaxe: '/openworld/assets/hnd/pkxga0.png',
-    wep_grenade: '/openworld/assets/hnd/hbmaa0.png',
+    wep_grenade: '/openworld/assets/hnd/hbmba0.png',
     wep_staff: '/openworld/assets/hnd/dstfa0.png',
-    wep_basilissa: '/openworld/assets/hnd/clwra0.png',
+    wep_basilissa: '/openworld/assets/hnd/artfa0.png',
     wep_drla_hells_reign: '/openworld/assets/spr/drla_hells_reign.png',
     relic_life_leech: '/openworld/assets/spr/bloom_life_leech.png',
     bloom_beast_fang: '/openworld/assets/spr/bloom_beast_w1.png',
@@ -47,13 +47,14 @@ function itemSpriteUrl(id) {
     coal: '/openworld/assets/spr/ore_coal.png',
     pelt: '/openworld/assets/spr/loot_satchel.png',
     burt_badge: '/openworld/assets/spr/gold_bag.png',
-    ammo_lead: '/openworld/assets/spr/loot_satchel.png',
-    ammo_silver: '/openworld/assets/spr/loot_satchel.png',
-    ammo_salt: '/openworld/assets/spr/loot_satchel.png',
-    ammo_shells: '/openworld/assets/spr/loot_satchel.png',
-    ammo_smg: '/openworld/assets/spr/loot_satchel.png',
-    ammo_grenades: '/openworld/assets/spr/tnt_barrel.png',
-    ammo_fuel: '/openworld/assets/spr/fx_flame.png',
+    ammo_lead: '/openworld/assets/ui/hnd_am_rev.png',
+    ammo_silver: '/openworld/assets/ui/hnd_am_rev.png',
+    ammo_salt: '/openworld/assets/ui/hnd_am_rev.png',
+    ammo_shells: '/openworld/assets/ui/hnd_am_shl.png',
+    ammo_smg: '/openworld/assets/ui/hnd_am_smg.png',
+    ammo_arrows: '/openworld/assets/ui/hnd_am_aro.png',
+    ammo_grenades: '/openworld/assets/ui/hnd_am_grn.png',
+    ammo_fuel: '/openworld/assets/ui/hnd_am_mgc.png',
   };
   return map[id] || '/openworld/assets/spr/loot_satchel.png';
 }
@@ -93,6 +94,13 @@ export class WesternHud {
     this._wepBuf = document.createElement('canvas');
     this._wepBuf.width = 512;
     this._wepBuf.height = 512;
+    // Preload authentic High Noon Drifter v1.2c HUD/Menu overlay art for Canvas2D rendering
+    this._uiImgs = new Map();
+    for (const key of ['hnd_hatonhud', 'hnd_bashorns', 'hnd_zoomscop', 'hnd_reload1', 'hnd_reload2', 'hnd_reload3']) {
+      const im = new Image();
+      im.onload = () => this._uiImgs.set(key, im);
+      im.src = `/openworld/assets/ui/${key}.png`;
+    }
     this._wepCtx = this._wepBuf.getContext('2d');
 
     document.querySelectorAll('[data-ledger-tab]').forEach((btn) => {
@@ -187,6 +195,7 @@ export class WesternHud {
       map: 'Unified Frontier Atlas — 16 Connected Regions (Physical Travel)',
       quests: 'Bounties, Quests & Kenshi Frontier World States',
       bounties: 'Frontier Bounty Board',
+      options: "High Noon Drifter Options & Field Guide",
       dialogue: 'Frontier Parley & Barter Ledger',
     };
     this.ledgerTitleEl.textContent = titles[this.activeTab] || 'Frontier Ledger';
@@ -195,7 +204,66 @@ export class WesternHud {
     else if (this.activeTab === 'map') this._renderWorldMap(snap);
     else if (this.activeTab === 'quests') this._renderQuestsFactions(snap);
     else if (this.activeTab === 'bounties') this._renderBountyBoard(snap);
+    else if (this.activeTab === 'options') this._renderOptionsGuide(snap);
     else if (this.activeTab === 'dialogue') this._renderDialogue(snap);
+  }
+
+  _renderOptionsGuide(snap) {
+    const opts = snap.hndOptions || {
+      hatOverlay: true, reloadMarquee: true, sparks: true, smoke: true,
+      casings: true, autoReload: false, cameraRecoil: true, parryFlash: true,
+    };
+    const rows = [
+      ['hatOverlay',    "Corzo's Hat Brim Overlay (HATONHUD)",      'Frame top of screen with Corzo White\'s cowboy hat brim (vanishes when thrown with [G]).'],
+      ['reloadMarquee', 'Saloon ★ RELOAD ★ Marquee (RELOAD1..3)',   'Flash the authentic High Noon Drifter reload indicator when cylinder or mag hits 0.'],
+      ['autoReload',    'Auto-Reload on Empty Click',               'Automatically trigger cylinder/magazine reload when clicking dry with reserve ammo.'],
+      ['cameraRecoil',  'Firearm Camera Recoil Kick',               'Authentic upward pitch kick on Thunderhawk, Cintia 1901, Montaraz 1899 & Grasa x2.'],
+      ['sparks',        'Muzzle Flash Sparks',                      'Render crisp fleeting muzzle spark bursts when firing firearms.'],
+      ['smoke',         'Rising Gunsmoke Wisps',                    'Render drifting gunpowder smoke clouds after each shot.'],
+      ['casings',       'Ejected Brass Shell Casings',              'Eject bouncing brass casings from lever-action, coachgun & dual SMGs.'],
+      ['parryFlash',    'Tekaiti Whip Parry Rim Flash',             'Gold screen rim pulse on timed [F/RMB] Tekaiti Bullwhip projectile & melee parries.'],
+    ];
+    this.ledgerBodyEl.innerHTML = `
+      <div class="ledger-split-2">
+        <div class="ledger-col">
+          <h4><img src="/openworld/assets/ui/hnd_skull.png" class="hnd-px-ico" alt=""> HIGH NOON DRIFTER OPTIONS</h4>
+          <div class="inv-list">
+            ${rows.map(([k, title, desc]) => `
+              <div class="inv-row ${opts[k] ? 'active-card' : ''}">
+                <div>
+                  <span class="inv-name">${title}</span>
+                  <div class="inv-desc">${desc}</div>
+                </div>
+                <div class="inv-actions">
+                  <button class="ww-btn-sm ${opts[k] ? '' : 'danger'}" data-hnd-opt="${k}">${opts[k] ? 'ON' : 'OFF'}</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+        <div class="ledger-col">
+          <h4><img src="/openworld/assets/ui/hnd_arti_holster.png" class="hnd-px-ico" alt=""> DRIFTER'S FIELD GUIDE</h4>
+          <div class="hnd-help-frame">
+            <img src="/openworld/assets/ui/hnd_drfthelp.png" alt="High Noon Drifter Controls Poster" class="hnd-help-poster">
+          </div>
+          <div class="inv-desc" style="margin-top:8px;line-height:1.55;color:#e8d7b6;">
+            <b style="color:#f0c36d;">Weird West Expanded Controls:</b><br>
+            • <b>Rapid-Click LMB</b> on R&amp;C Thunderhawk: <b>Fan-the-Hammer</b> (RVF2)<br>
+            • <b>[F] / [RMB]</b>: <b>Tekaiti Bullwhip</b> Quick-Melee &amp; 220ms Timed Parry (Bone Whip lifesteal during Basilissa!)<br>
+            • <b>[Q]</b>: <b>Dead Man's Holster Quickdraw</b> (3 Golden Bullet Charges — earn via kills &amp; parries)<br>
+            • <b>[G]</b>: Throw Corzo's Hat · <b>[V]</b>: Gun Spin · <b>[X]</b>: Lead/Silver/Salt · <b>[Z]</b>: Heki Bow Sight<br>
+            • <b>[H]</b>: Hideous Destructor Bandage Bleeding · <b>[C]</b>: Combat Slide / Stealth · <b>[B]</b>: 3D Camp Builder
+          </div>
+        </div>
+      </div>
+    `;
+    this.ledgerBodyEl.querySelectorAll('[data-hnd-opt]').forEach((btn) => {
+      btn.onclick = () => {
+        const k = btn.dataset.hndOpt;
+        this.cb.onToggleHndOption?.(k);
+        this.refreshLedger();
+      };
+    });
   }
 
   _renderBountyBoard(snap) {
@@ -777,41 +845,43 @@ export class WesternHud {
     if (closeDlgBtn) closeDlgBtn.onclick = () => this.closeLedger();
   }
 
-  // Crisp world-lit retro pixel-art weapon compositing (nearest-neighbor + integer snapping -> ZERO blur!)
+  // Crisp world-lit retro pixel-art weapon compositing:
+  // Tints at NATIVE sprite resolution (never clamping/squishing widescreen 489px HND sprites!)
+  // then blits with nearest-neighbor integer snapping for razor-sharp Doom pixel art!
   _drawLitWeaponSprite(ctx, img, dx, dy, dw, dh, lightRgb, muzzleBoost = 0, mirror = false) {
-    const bw = Math.min(512, Math.max(16, Math.round(dw)));
-    const bh = Math.min(512, Math.max(16, Math.round(dh)));
+    const nw = Math.max(1, img.naturalWidth || img.width || 1);
+    const nh = Math.max(1, img.naturalHeight || img.height || 1);
     const wc = this._wepCtx;
-    if (this._wepBuf.width < bw || this._wepBuf.height < bh) {
-      this._wepBuf.width = Math.max(512, bw);
-      this._wepBuf.height = Math.max(512, bh);
+    if (this._wepBuf.width < nw || this._wepBuf.height < nh) {
+      this._wepBuf.width = Math.max(512, nw);
+      this._wepBuf.height = Math.max(512, nh);
     }
-    wc.clearRect(0, 0, bw, bh);
+    wc.clearRect(0, 0, nw, nh);
     wc.save();
     wc.imageSmoothingEnabled = false;
     if (mirror) {
-      wc.translate(bw, 0);
+      wc.translate(nw, 0);
       wc.scale(-1, 1);
     }
-    wc.drawImage(img, 0, 0, bw, bh);
+    wc.drawImage(img, 0, 0, nw, nh);
     // Multiply by live outdoor/dusk/night/dungeon ambient+sun lighting (+ warm muzzle flash bounce)
     const lr = Math.min(255, Math.round(Math.min(1.18, (lightRgb?.[0] ?? 0.96) + muzzleBoost * 0.42) * 255));
     const lg = Math.min(255, Math.round(Math.min(1.14, (lightRgb?.[1] ?? 0.92) + muzzleBoost * 0.34) * 255));
     const lb = Math.min(255, Math.round(Math.min(1.08, (lightRgb?.[2] ?? 0.86) + muzzleBoost * 0.18) * 255));
     wc.globalCompositeOperation = 'multiply';
     wc.fillStyle = `rgb(${lr},${lg},${lb})`;
-    wc.fillRect(0, 0, bw, bh);
+    wc.fillRect(0, 0, nw, nh);
     // Clip multiply tint strictly back to original crisp sprite alpha silhouette!
     wc.globalCompositeOperation = 'destination-in';
-    wc.drawImage(img, 0, 0, bw, bh);
+    wc.drawImage(img, 0, 0, nw, nh);
     wc.restore();
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    ctx.shadowColor = 'rgba(8, 4, 2, 0.36)';
-    ctx.shadowBlur = 6;
-    ctx.shadowOffsetY = 3;
-    ctx.drawImage(this._wepBuf, 0, 0, bw, bh, Math.round(dx), Math.round(dy), bw, bh);
+    ctx.shadowColor = 'rgba(8, 4, 2, 0.34)';
+    ctx.shadowBlur = 5;
+    ctx.shadowOffsetY = 2;
+    ctx.drawImage(this._wepBuf, 0, 0, nw, nh, Math.round(dx), Math.round(dy), Math.round(dw), Math.round(dh));
     ctx.restore();
   }
 
@@ -823,7 +893,11 @@ export class WesternHud {
     const W = this.canvas.width, H = this.canvas.height;
     ctx.clearRect(0, 0, W, H);
 
-    const { director, weapons, inventory: inv, playerPos, yaw, timeStr, regionName, interactPrompt, harvestTarget, inDungeon, moveBob, buildMode, weaponLight, dungeonInfo } = state;
+    const {
+      director, weapons, inventory: inv, playerPos, yaw, timeStr, regionName,
+      interactPrompt, harvestTarget, inDungeon, moveBob, buildMode, weaponLight, dungeonInfo, hndOptions,
+    } = state;
+    const opts = hndOptions || { hatOverlay: true, reloadMarquee: true };
 
     // 1. Quickdraw Vignette, Basilissa Aura, Damage Flash & ULTRAKILL Parry Impact Flash!
     if (weapons.quickdrawActive) {
@@ -851,15 +925,20 @@ export class WesternHud {
       this._drawDirectionalDamage(ctx, W, H, yaw, playerPos, director.damageIndicators);
     }
 
-    // 2. REFINED WORLD-LIT FIRST-PERSON WEAPON RENDERING
-    //    Compact grounded scale (0.62x standard / 0.38*H hi-res), flush bottom-edge anchoring,
-    //    smooth anti-pixelation, and live environmental sunlight/dusk/night/dungeon tinting!
+    // 2. AUTHENTIC HIGH NOON DRIFTER v1.2c GZDOOM 320x200 `grAb` PSPRITE RENDERER!
+    //    Universal Doom PSprite coordinate mapping for EVERY weapon, widescreen sprite,
+    //    whip sweep, revolver spin, fan-the-hammer, quickdraw, hat-throw & survival tool:
+    //      dx = virtualOriginX + (-xoff) * psScale
+    //      dy = virtualOriginY + (-yoff + yAdjust) * psScale
     const dualDraw = weapons.getDualDrawInfo ? weapons.getDualDrawInfo() : null;
     const draw = dualDraw ? null : weapons.getDrawInfo();
 
     const slideRoll = weapons.slideTimer > 0 ? -0.14 : 0;
-    const bobX = Math.sin(moveBob * 0.5) * 5.5;
-    const bobY = Math.abs(Math.cos(moveBob * 0.5)) * 5.0 + (weapons.drawProgress < 1 ? (1 - weapons.drawProgress) * 140 : 0);
+    const psScale = (H / 200) * 0.86; // Faithful HND GZDoom scale (vs compact 0.62 tool/dual fallback)
+    const virtualOriginX = (W - 320 * psScale) * 0.5;
+    const virtualOriginY = H - 200 * psScale;
+    const bobX = Math.sin(moveBob * 0.5) * 6.5;
+    const bobY = Math.abs(Math.cos(moveBob * 0.5)) * 5.2 + (weapons.drawProgress < 1 ? (1 - weapons.drawProgress) * 140 : 0);
     const wLight = weaponLight || [0.96, 0.92, 0.85];
 
     if (dualDraw) {
@@ -867,14 +946,14 @@ export class WesternHud {
       if (slideRoll !== 0) {
         ctx.translate(W * 0.5, H * 0.72); ctx.rotate(slideRoll); ctx.translate(-W * 0.5, -H * 0.72);
       }
-      const smgScale = (H / 200) * 0.62;
+      const smgScale = (H / 200) * 0.74;
       const drawHand = (hand, cxFrac, mirror) => {
         const w = hand.w * smgScale;
         const h = hand.h * smgScale;
         const hx = W * cxFrac + bobX * (mirror ? 0.8 : 1.0);
-        const hy = H - h + 18 + bobY + hand.recoil * 18;
+        const hy = H - h - 10 + bobY + hand.recoil * 16;
         if (hand.muzzleFlash > 0.15) {
-          const mg = ctx.createRadialGradient(hx, hy + h * 0.16, 4, hx, hy + h * 0.16, 54 * hand.muzzleFlash);
+          const mg = ctx.createRadialGradient(hx, hy + h * 0.16, 4, hx, hy + h * 0.16, 56 * hand.muzzleFlash);
           mg.addColorStop(0, `rgba(255, 245, 190, ${0.70 * hand.muzzleFlash})`);
           mg.addColorStop(1, 'rgba(255, 140, 20, 0)');
           ctx.fillStyle = mg;
@@ -882,80 +961,82 @@ export class WesternHud {
         }
         this._drawLitWeaponSprite(ctx, hand.img, hx - w * 0.5, hy, w, h, wLight, hand.muzzleFlash || 0, mirror);
       };
-      drawHand(dualDraw.left, 0.34, true);
-      drawHand(dualDraw.right, 0.66, false);
+      drawHand(dualDraw.left, 0.35, true);
+      drawHand(dualDraw.right, 0.65, false);
       ctx.restore();
     } else if (draw && draw.img) {
       ctx.save();
-      const wepKey = weapons.getWeaponDef().key;
-      // Crisp, well-proportioned FPS weapon scale (never bloated or obscuring the reticle!)
-      const scale = (H / 200) * (wepKey === 'revolver' ? 0.50 : 0.54);
-
       if (slideRoll !== 0) {
         ctx.translate(W * 0.5, H * 0.72);
         ctx.rotate(slideRoll);
         ctx.translate(-W * 0.5, -H * 0.72);
       }
+      const wepScale = draw.isTool ? (H / 200) * 0.62 : psScale;
+      const originX = (W - 320 * wepScale) * 0.5;
+      const originY = H - 200 * wepScale;
+      const yAdj = draw.yAdjust ?? 12;
+      const dw = draw.w * wepScale;
+      const dh = draw.h * wepScale;
+      const dx = originX + (-draw.xoff) * wepScale + bobX;
+      const dy = originY + (-draw.yoff + yAdj) * wepScale + bobY + (weapons.recoilKick * 8);
 
-      if (draw.isStandard) {
-        const doomLeft = (W - 320 * scale) * 0.5;
-        // Subtle right-hand FPS offset on revolver; keep whip cleanly inward from bottom-right HUD weapon card!
-        const handShift = (wepKey === 'revolver' && !weapons.quickdrawActive) ? Math.round(W * 0.045)
-          : (wepKey === 'whip') ? Math.round(-W * 0.04) : 0;
-        const dx = doomLeft + (-draw.xoff) * scale + handShift + bobX;
-        const dw = draw.w * scale;
-        const dh = draw.h * scale;
-        // Rest weapon wrist cleanly above bottom HUD dock (clear of both hotbar & side cards even at 1024x768!)
-        const dockTop = wepKey === 'whip' ? (H - 76) : (H - 58);
-        const dy = (dockTop - dh + 10) + bobY + (weapons.recoilKick * 12);
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0, 0, W, dockTop + 4);
-        ctx.clip();
-        if (weapons.muzzleFlash > 0.25 && weapons.getWeaponDef().kind === 'gun') {
-          const mx = dx + dw * 0.48;
-          const my = dy + dh * 0.18;
-          const mg = ctx.createRadialGradient(mx, my, 4, mx, my, 58 * weapons.muzzleFlash);
-          mg.addColorStop(0, `rgba(255, 242, 185, ${0.65 * weapons.muzzleFlash})`);
-          mg.addColorStop(1, 'rgba(255, 130, 25, 0)');
-          ctx.fillStyle = mg;
-          ctx.beginPath(); ctx.arc(mx, my, 58 * weapons.muzzleFlash, 0, Math.PI * 2); ctx.fill();
-        }
-        this._drawLitWeaponSprite(ctx, draw.img, dx, dy, dw, dh, wLight, weapons.muzzleFlash || 0, false);
-        ctx.restore();
-      } else {
-        // Hi-res / wide frames (Bow, Mask of Basilissa, Dark Staff, Axe, Pickaxe, 2x Reloads)
-        const targetH = Math.min(H * 0.35, draw.h * (H / 520));
-        const aspect = draw.w / Math.max(1, draw.h);
-        const targetW = targetH * aspect;
-        const dx = (W - targetW) * 0.5 + bobX;
-        const dockTop = H - 56;
-        const dy = (dockTop - targetH + 12) + bobY + (weapons.recoilKick * 13);
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0, 0, W, dockTop + 4);
-        ctx.clip();
-        this._drawLitWeaponSprite(ctx, draw.img, dx, dy, targetW, targetH, wLight, weapons.muzzleFlash || 0, false);
-        ctx.restore();
+      if (weapons.muzzleFlash > 0.25 && weapons.getWeaponDef().kind === 'gun') {
+        const mx = dx + dw * 0.48;
+        const my = dy + dh * 0.14;
+        const mg = ctx.createRadialGradient(mx, my, 4, mx, my, 64 * weapons.muzzleFlash);
+        mg.addColorStop(0, `rgba(255, 244, 192, ${0.60 * weapons.muzzleFlash})`);
+        mg.addColorStop(1, 'rgba(255, 130, 25, 0)');
+        ctx.fillStyle = mg;
+        ctx.beginPath(); ctx.arc(mx, my, 64 * weapons.muzzleFlash, 0, Math.PI * 2); ctx.fill();
       }
+      this._drawLitWeaponSprite(ctx, draw.img, dx, dy, dw, dh, wLight, weapons.muzzleFlash || 0, false);
       ctx.restore();
     }
 
-    // 2A. Dedicated Quick-Melee Whip & ULTRAKILL Timed Parry Overlay (Independent of Firearm Slot!)
+    // 2A. Dedicated Quick-Melee Tekaiti Bullwhip (+ Bone Whip!) using EXACT 320x200 `grAb` alignment!
     const whipDraw = weapons.getWhipOverlayDrawInfo ? weapons.getWhipOverlayDrawInfo() : null;
     if (whipDraw && whipDraw.img) {
       ctx.save();
-      const wScale = (H / 200) * 0.56;
-      const dw = whipDraw.w * wScale;
-      const dh = whipDraw.h * wScale;
-      const dx = W * 0.5 - dw * 0.58 + bobX * 0.5;
-      const dy = (H - 62) - dh + 14 + bobY;
-      ctx.beginPath();
-      ctx.rect(0, 0, W, H - 56);
-      ctx.clip();
-      this._drawLitWeaponSprite(ctx, whipDraw.img, dx, dy, dw, dh, wLight, whipDraw.parried ? 0.85 : 0.15, false);
+      const dw = whipDraw.w * psScale;
+      const dh = whipDraw.h * psScale;
+      const dx = virtualOriginX + (-whipDraw.xoff) * psScale + bobX * 0.5;
+      const dy = virtualOriginY + (-whipDraw.yoff + (whipDraw.yAdjust ?? 4)) * psScale + bobY * 0.5;
+      this._drawLitWeaponSprite(ctx, whipDraw.img, dx, dy, dw, dh, wLight, whipDraw.parried ? 0.85 : (whipDraw.boneMode ? 0.35 : 0.12), false);
       ctx.restore();
     }
+
+    // 2B. AUTHENTIC HIGH NOON DRIFTER FULLSCREEN OVERLAYS (HATONHUD / BASHORNS / ZOOMSCOP / RELOAD1..3)!
+    if (weapons.bowZoom) {
+      const scop = this._uiImgs.get('hnd_zoomscop');
+      if (scop) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        const sz = Math.min(W, H) * 0.84;
+        ctx.drawImage(scop, Math.round((W - sz) * 0.5), Math.round((H - sz) * 0.5), Math.round(sz), Math.round(sz));
+        ctx.restore();
+      }
+    }
+    if (weapons.basilissaActive || weapons.basilissaTimer > 0) {
+      const horns = this._uiImgs.get('hnd_bashorns');
+      if (horns) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha = 0.88;
+        ctx.drawImage(horns, 0, 0, horns.naturalWidth, horns.naturalHeight, 0, 0, W, H);
+        ctx.restore();
+      }
+    } else if (!weapons.hatActive && opts.hatOverlay) {
+      const hatImg = this._uiImgs.get('hnd_hatonhud');
+      if (hatImg) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha = 0.72;
+        ctx.drawImage(hatImg, 0, 0, hatImg.naturalWidth, hatImg.naturalHeight, 0, 0, W, H);
+        ctx.restore();
+      }
+    }
+    // (Saloon ★ RELOAD ★ Marquee is rendered as a crisp anchored DOM badge above #hud-weapon-plate
+    //  so it tracks every plate height & resolution cleanly without per-frame layout reflow!)
 
     // Crisp toggleable ULTRAKILL Parry Rim Flash + Style Banner (subtle, never blinding!)
     if (weapons.parryFlash > 0.01) {
@@ -1119,11 +1200,12 @@ export class WesternHud {
         ? `<div class="v-meta" style="color:#ff7b6b;font-weight:bold;border-top:1px solid rgba(220,70,55,0.45);padding-top:3px;margin-top:2px;"><span>🩸 BLEEDING</span><span>[H] Bandage (${director.bandages ?? 0})</span></div>`
         : '';
       this.hudVitalsEl.innerHTML = `
-        <div class="v-hdr"><span>★ DRIFTER CORES</span><span>Lv.${director.level}</span></div>
-        <div class="v-row"><span class="v-ico" style="color:#e34c3b">♥</span><span class="v-lbl">HP</span><div class="v-bar"><div style="width:${(director.hp/director.maxHp)*100}%;background:linear-gradient(90deg,#992018,#e04838)"></div></div><b>${Math.round(director.hp)}</b></div>
+        <div class="v-hdr"><span class="hnd-hdr-tag"><img src="/openworld/assets/ui/hnd_skull.png" class="hnd-skull-sm" alt=""> DRIFTER CORES</span><span>Lv.${director.level}</span></div>
+        <div class="v-row"><img src="/openworld/assets/ui/hnd_lifegem.png" class="hnd-gem-ico" alt=""><span class="v-lbl">HP</span><div class="v-bar"><div style="width:${(director.hp/director.maxHp)*100}%;background:linear-gradient(90deg,#992018,#e04838)"></div></div><b>${Math.round(director.hp)}</b></div>
         <div class="v-row"><span class="v-ico" style="color:#f0be4f">⚡</span><span class="v-lbl">STM</span><div class="v-bar"><div style="width:${director.stamina}%;background:linear-gradient(90deg,#9e701e,#ebb848)"></div></div><b>${Math.round(director.stamina)}</b></div>
         <div class="v-row"><span class="v-ico" style="color:#8bc75a">✦</span><span class="v-lbl">HGR</span><div class="v-bar"><div style="width:${director.hunger}%;background:linear-gradient(90deg,#4c782b,#8ac457)"></div></div><b>${Math.round(director.hunger)}</b></div>
         <div class="v-row"><span class="v-ico" style="color:#c26ee6">☾</span><span class="v-lbl">OMN</span><div class="v-bar"><div style="width:${director.pressure}%;background:linear-gradient(90deg,#5e257a,#ba5ce0)"></div></div><b>${pt.name.split(' ')[0]}</b></div>
+        <div class="hnd-rope-rule"></div>
         <div class="v-meta"><span>Purse <b>$${director.gold}</b></span><span>Souls <b>${director.soulShards || 0}</b></span><span>${weapons.hatActive ? 'Hat Out' : '[G] Hat'}</span></div>
         ${bleedRow}
       `;
@@ -1132,6 +1214,14 @@ export class WesternHud {
     if (this.hudWeaponEl) {
       const def = weapons.getWeaponDef();
       const ammoReserve = def.ammoItem ? state.inventory.count(def.ammoItem) : '∞';
+      // 3 Authentic High Noon Drifter Golden Quickdraw Bullet Charges (QDCHARG0/1/2)!
+      const qdCh = weapons.qdCharges ?? 3;
+      const qdPipsHtml = [0, 1, 2].map((i) => {
+        const fill = Math.max(0, Math.min(1, qdCh - i));
+        const imgKey = fill >= 0.99 ? 'hnd_qd2' : (fill > 0.15 ? 'hnd_qd1' : 'hnd_qd0');
+        return `<img src="/openworld/assets/ui/${imgKey}.png" class="hnd-qd-pip ${fill >= 0.99 ? 'charged' : ''}" alt="QD">`;
+      }).join('');
+      const ammoIcon = def.ammoIcon || 'hnd_am_rev';
       let cylHtml = '';
       let cylSvg = '';
       if (def.key === 'revolver') {
@@ -1150,28 +1240,39 @@ export class WesternHud {
         }).join('');
         cylSvg = `<svg class="wp-cyl-svg" viewBox="0 0 42 42" aria-label="Revolver Cylinder"><circle cx="21" cy="21" r="19" fill="#291a0e" stroke="#b8843f" stroke-width="2"/><circle cx="21" cy="21" r="4.2" fill="#8f632c" stroke="#f0c36d" stroke-width="0.9"/>${chambers}</svg>`;
         const ammoInfo = AMMO_TYPES[weapons.selectedAmmoType];
-        cylHtml = `<div class="cyl-row">${dots} <span class="cyl-tag">${ammoInfo.label} [T] · ${weapons.revolverCocked ? 'COCKED' : 'HAMMER [V]'}</span></div>`;
+        cylHtml = `<div class="cyl-row">${dots} <span class="cyl-tag">${ammoInfo.label} [X] · ${weapons.isFanning ? 'FAN-FIRE!' : (weapons.revolverCocked ? 'COCKED' : 'HAMMER [V]')}</span></div>`;
       }
       const relicBadge = state.inventory.has('wep_drla_hells_reign') ? '<span style="color:#6ef0a4;font-size:11px;margin-left:5px;">★ HELL\'S REIGN</span>' : '';
-      const srcTag = relicBadge ? relicBadge : `<span class="wp-src">${(def.source || 'FRONTIER').replace('High Noon Drifter', 'HND')}</span>`;
+      const stLabel = weapons.quickdrawActive ? 'QUICKDRAW' : (weapons.basilissaActive ? 'BASILISSA' : (weapons.isFanning ? 'FAN-FIRE' : weapons.state.toUpperCase()));
+      const showReloadMarquee = !!(opts.reloadMarquee && weapons.needsReload && weapons.needsReload(state.inventory));
+      const rIdx = (Math.floor(performance.now() / 170) % 3) + 1;
+      const reloadMarqueeHtml = showReloadMarquee
+        ? `<img src="/openworld/assets/ui/hnd_reload${rIdx}.png" class="hnd-reload-marquee" alt="RELOAD">`
+        : '';
       this.hudWeaponEl.innerHTML = `
+        ${reloadMarqueeHtml}
+        <div class="wp-qd-bar">
+          <span class="wp-qd-lbl">[Q] QUICKDRAW</span>
+          <span class="wp-qd-pips">${qdPipsHtml}</span>
+        </div>
         <div class="wp-top-row">
-          ${cylSvg}
+          ${cylSvg || `<img src="/openworld/assets/ui/${ammoIcon}.png" class="hnd-am-badge" alt="">`}
           <div class="wp-main-col">
-            <div class="wp-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${def.name} ${srcTag}</div>
-            <div class="wp-ammo">${def.mag > 0 ? `${weapons.magAmmo[def.key] ?? 0} / ${ammoReserve}` : ammoReserve} <span class="wp-st">${weapons.state.toUpperCase()}</span></div>
+            <div class="wp-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${def.name} ${relicBadge}</div>
+            <div class="wp-ammo"><img src="/openworld/assets/ui/${ammoIcon}.png" class="hnd-am-mini" alt=""> ${def.mag > 0 ? `${weapons.magAmmo[def.key] ?? 0} / ${ammoReserve}` : ammoReserve} <span class="wp-st">${stLabel}</span></div>
           </div>
         </div>
         ${cylHtml}
-        <div class="wp-hints">[F/RMB] Whip Parry · [R] Reload · [Q] Deadeye · [B] Build · [I] Satchel</div>
+        <div class="hnd-rope-rule"></div>
+        <div class="wp-hints">[F/RMB] Tekaiti Whip · [R] Reload · [Q] Deadeye · [B] Build · [I] Satchel</div>
       `;
     }
 
     if (this.hudHotbarEl) {
       const shortById = {
-        revolver: 'Revolver', winchester: 'Winch.', coachgun: 'Coach', smgs: 'SMGs',
-        boomerang: 'Boom.', bow: 'Bow', axe: 'Axe', pickaxe: 'Pick',
-        grenade: 'TNT', staff: 'Staff', basilissa: 'Mask',
+        revolver: 'Revolver', winchester: 'Cintia', coachgun: 'Montaraz', smgs: 'Grasa x2',
+        boomerang: 'Nimurdal', bow: 'Heki', axe: 'Axe', pickaxe: 'Pick',
+        grenade: 'V45', staff: 'Anthrakia', basilissa: 'Basilissa',
       };
       const ownedHtml = UNIFIED_WEAPONS.map((w, idx) => {
         const owned = !w.itemId || inv.has(w.itemId);
@@ -1179,7 +1280,8 @@ export class WesternHud {
         const active = idx === weapons.currentSlot;
         return `<span class="hb-slot ${active ? 'active' : ''}"><b>${w.key}</b> ${shortById[w.id] || w.name.split(' ')[0]}</span>`;
       }).join('');
-      const whipBadge = `<span class="hb-slot whip-melee ${weapons.whip?.active ? 'active' : ''}" title="Dedicated Quick-Melee & Timed Parry (0 Ammo)"><b>F</b> Whip</span>`;
+      const boneActive = !!(weapons.basilissaActive || weapons.basilissaTimer > 0);
+      const whipBadge = `<span class="hb-slot whip-melee ${weapons.whip?.active ? 'active' : ''} ${boneActive ? 'bone-whip' : ''}" title="Dedicated Quick-Melee Tekaiti Bullwhip & 220ms Timed Parry (0 Ammo)"><img src="/openworld/assets/ui/hnd_am_whp.png" class="hnd-hb-ico" alt=""><b>F</b> ${boneActive ? 'Bone Whip' : 'Whip'}</span>`;
       this.hudHotbarEl.innerHTML = ownedHtml + whipBadge;
     }
 

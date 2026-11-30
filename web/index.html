@@ -27,51 +27,122 @@
     #gl-canvas { z-index: 1; }
     #hud-canvas { z-index: 2; pointer-events: none; }
 
-    /* ===== ONE UNIFIED MAIN MENU (ZERO SEPARATE GAME MODES!) ===== */
+    /* ===== ONE UNIFIED MAIN MENU — EXPANDED HIGH NOON DRIFTER + WEIRD WEST ARTSTYLE ===== */
     #unified-main-menu {
       position: fixed; inset: 0; z-index: 20;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      background: radial-gradient(ellipse at center, rgba(16, 10, 6, 0.30) 0%, rgba(10, 6, 3, 0.86) 100%);
-      padding: 24px;
+      background:
+        radial-gradient(ellipse at center, rgba(16, 10, 6, 0.34) 0%, rgba(10, 5, 3, 0.88) 100%),
+        url('/openworld/assets/ui/hnd_titlepic.png') center/cover no-repeat;
+      background-blend-mode: normal, luminosity;
+      padding: 20px;
     }
     .menu-card {
-      width: min(620px, 94vw);
-      background: rgba(20, 12, 7, 0.88);
-      border: 2px solid var(--border);
-      box-shadow: 0 24px 64px rgba(0,0,0,0.78), inset 0 0 0 1px rgba(240,195,109,0.22);
-      padding: 32px 36px;
+      width: min(720px, 95vw);
+      max-height: 92vh; overflow-y: auto;
+      background: linear-gradient(180deg, rgba(29, 18, 10, 0.94), rgba(16, 9, 5, 0.96));
+      border: 2px solid #b5803c;
+      box-shadow: 0 26px 72px rgba(0,0,0,0.85), inset 0 0 0 2px rgba(240,195,109,0.18);
+      padding: 26px 34px 24px;
       text-align: center;
+      position: relative;
+    }
+    .menu-card::before {
+      content: ''; position: absolute; inset: 5px;
+      border: 1px dashed rgba(212, 160, 84, 0.32); pointer-events: none;
+    }
+    .hnd-rope-rule {
+      height: 8px; width: 100%; margin: 6px 0;
+      background: url('/openworld/assets/ui/hnd_rope.png') repeat-x center/auto 8px;
+      image-rendering: pixelated; opacity: 0.85;
+    }
+    .menu-emblem-row {
+      display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 6px;
+    }
+    .hnd-skull-lg {
+      width: 42px; height: 30px; object-fit: contain; image-rendering: pixelated;
+      filter: drop-shadow(0 2px 5px rgba(0,0,0,0.85));
+    }
+    .hnd-skull-sm {
+      width: 20px; height: 15px; object-fit: contain; image-rendering: pixelated;
+      vertical-align: middle; margin-right: 4px;
+    }
+    .hnd-px-ico {
+      width: 22px; height: 18px; object-fit: contain; image-rendering: pixelated;
+      vertical-align: middle; margin-right: 6px;
+    }
+    .hnd-gem-ico {
+      width: 14px; height: 14px; object-fit: contain; image-rendering: pixelated; flex-shrink: 0;
+    }
+    .hnd-am-badge {
+      width: 38px; height: 38px; object-fit: contain; image-rendering: pixelated; flex-shrink: 0;
+      background: rgba(14, 8, 4, 0.72); border: 1px solid #9e6e35; border-radius: 3px; padding: 3px;
+    }
+    .hnd-am-mini {
+      width: 18px; height: 18px; object-fit: contain; image-rendering: pixelated;
+      vertical-align: -3px; margin-right: 3px;
+    }
+    .hnd-hb-ico {
+      width: 14px; height: 14px; object-fit: contain; image-rendering: pixelated;
+      vertical-align: -2px; margin-right: 3px;
     }
     .menu-kicker {
-      font-size: 11px; letter-spacing: 3.5px; text-transform: uppercase;
-      color: var(--gold); margin-bottom: 8px;
+      font-size: 11px; letter-spacing: 3.2px; text-transform: uppercase;
+      color: var(--gold);
     }
     .menu-title {
-      font-size: clamp(34px, 5vw, 52px); letter-spacing: 3px; color: var(--cream);
-      text-shadow: 0 4px 18px rgba(0,0,0,0.9), 0 0 24px rgba(212,130,40,0.35);
-      margin-bottom: 8px;
+      font-size: clamp(32px, 4.6vw, 48px); letter-spacing: 3px; color: var(--cream);
+      text-shadow: 0 4px 18px rgba(0,0,0,0.92), 0 0 24px rgba(212,130,40,0.38);
+      margin-bottom: 6px;
     }
     .menu-sub {
-      font-size: 14px; color: var(--muted); line-height: 1.5; margin-bottom: 24px;
+      font-size: 13.5px; color: #cfba96; line-height: 1.5; margin-bottom: 18px;
     }
-    .menu-actions { display: flex; flex-direction: column; gap: 10px; max-width: 340px; margin: 0 auto 18px; }
+    .menu-actions { display: flex; flex-direction: column; gap: 9px; max-width: 370px; margin: 0 auto 14px; }
     .ww-btn {
-      padding: 13px 20px; font-family: Georgia, serif; font-size: 15px; font-weight: bold;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      padding: 12px 18px; font-family: Georgia, serif; font-size: 14.5px; font-weight: bold;
       letter-spacing: 1px; text-transform: uppercase; cursor: pointer;
       color: #1a0f06; background: linear-gradient(180deg, #f3ca74, #c68834);
-      border: 1px solid #ffe4a0; box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+      border: 1px solid #ffe4a0; box-shadow: 0 4px 16px rgba(0,0,0,0.48);
       transition: transform 0.1s, filter 0.15s;
+    }
+    .ww-btn .btn-skull {
+      width: 22px; height: 16px; object-fit: contain; image-rendering: pixelated; opacity: 0.9;
     }
     .ww-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
     .ww-btn.secondary {
-      color: var(--cream); background: rgba(42, 27, 15, 0.9); border: 1px solid var(--border);
+      color: var(--cream); background: linear-gradient(180deg, rgba(50, 31, 17, 0.94), rgba(29, 17, 9, 0.94));
+      border: 1px solid #a87639;
     }
-    #menu-load-status { font-size: 12px; color: var(--gold); min-height: 18px; margin-top: 8px; }
-    #menu-controls-card {
-      margin-top: 14px; text-align: left; font-size: 12px; line-height: 1.55;
-      color: var(--cream); background: rgba(12, 8, 5, 0.85);
-      border: 1px solid rgba(158, 110, 53, 0.55); padding: 12px 14px;
+    .ww-btn.secondary .btn-skull { opacity: 0.35; transition: opacity 0.15s; }
+    .ww-btn.secondary:hover .btn-skull { opacity: 1; }
+    #menu-load-status { font-size: 12px; color: var(--gold); min-height: 18px; margin-top: 6px; }
+    #menu-controls-card, #menu-options-card {
+      margin-top: 12px; text-align: left; font-size: 12px; line-height: 1.52;
+      color: var(--cream); background: rgba(12, 8, 5, 0.90);
+      border: 1px solid rgba(180, 128, 60, 0.65); padding: 12px 14px;
     }
+    .menu-guide-grid {
+      display: grid; grid-template-columns: 230px 1fr; gap: 14px; align-items: start;
+    }
+    .hnd-help-frame {
+      background: #140c06; border: 1px solid #a87639; padding: 4px; text-align: center;
+    }
+    .hnd-help-poster {
+      width: 100%; max-height: 250px; object-fit: contain; image-rendering: pixelated; display: block;
+    }
+    .hnd-opt-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px;
+    }
+    .hnd-opt-toggle {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 7px 10px; font-family: Georgia, serif; font-size: 11.5px; cursor: pointer;
+      color: #d8c3a0; background: #22150b; border: 1px solid rgba(158,110,53,0.45);
+    }
+    .hnd-opt-toggle.on { border-color: #f0c36d; color: #fff2d4; background: #332010; }
+    .hnd-opt-toggle b { color: #e8775e; font-size: 11px; }
+    .hnd-opt-toggle.on b { color: #7ae582; }
     #menu-controls-card b { color: var(--gold); }
 
     /* ===== RED DEAD-INSPIRED WEIRD WEST NON-OVERLAPPING HUD ===== */
@@ -151,10 +222,33 @@
     .v-meta b { color: #f7cf78; }
 
     #hud-weapon-plate {
-      background: linear-gradient(180deg, rgba(27, 17, 10, 0.90), rgba(15, 9, 5, 0.92));
-      border: 1px solid #a87639;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.62), inset 0 0 0 1px rgba(245, 206, 128, 0.16);
-      padding: 9px 13px 8px; text-align: right; border-radius: 3px; position: relative;
+      background: linear-gradient(180deg, rgba(27, 17, 10, 0.92), rgba(15, 9, 5, 0.94));
+      border: 1px solid #b5803c;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.65), inset 0 0 0 1px rgba(245, 206, 128, 0.16);
+      padding: 7px 12px 7px; text-align: right; border-radius: 3px; position: relative;
+    }
+    .wp-qd-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      margin-bottom: 4px; padding-bottom: 3px; border-bottom: 1px solid rgba(168,118,57,0.34);
+    }
+    .wp-qd-lbl {
+      font-size: 11px; letter-spacing: 1.1px; color: #e6be6c; font-weight: bold;
+    }
+    .wp-qd-pips { display: inline-flex; align-items: center; gap: 4px; }
+    .hnd-qd-pip {
+      width: 24px; height: 10px; object-fit: contain; image-rendering: pixelated; opacity: 0.72;
+    }
+    .hnd-qd-pip.charged {
+      opacity: 1; filter: drop-shadow(0 0 4px rgba(255, 208, 92, 0.75));
+    }
+    .hnd-reload-marquee {
+      position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+      width: 226px; height: auto; image-rendering: pixelated; pointer-events: none;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.8));
+    }
+    .hnd-hdr-tag { display: inline-flex; align-items: center; }
+    .hb-slot.bone-whip {
+      border-color: #c255e0; background: rgba(56, 14, 52, 0.88); color: #f6c9ff;
     }
     .wp-top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .wp-cyl-svg { width: 42px; height: 42px; flex-shrink: 0; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.65)); }
@@ -368,26 +462,41 @@
   <div id="duel-banner" class="hidden"></div>
   <div id="lore-modal" class="hidden"></div>
 
-  <!-- ONE UNIFIED MAIN MENU — NO MODE LAUNCHER, NO SEPARATE SUB-GAMES -->
+  <!-- ONE UNIFIED MAIN MENU — EXPANDED HIGH NOON DRIFTER + WEIRD WEST ARTSTYLE -->
   <div id="unified-main-menu">
     <div class="menu-card">
-      <div class="menu-kicker">One Continuous Frontier · Gunslinger Action RPG</div>
+      <div class="menu-emblem-row">
+        <img src="/openworld/assets/ui/hnd_skull.png" class="hnd-skull-lg" alt="">
+        <div class="menu-kicker">High Noon Drifter · Unified Weird West Frontier RPG</div>
+        <img src="/openworld/assets/ui/hnd_skull.png" class="hnd-skull-lg" alt="">
+      </div>
+      <div class="hnd-rope-rule"></div>
       <h1 class="menu-title">THE WEIRD WEST</h1>
       <p class="menu-sub">
-        Ride, shoot, chop timber, mine silver, craft camp gear, barter with townsfolk, and hunt down Black Hand Burt &amp; the Cult of the Hollow Sun across sixteen interconnected Weird West regions.
+        Draw Corzo White's R&amp;C Thunderhawk, crack the Tekaiti Bullwhip, ride, chop timber, mine silver, craft camp gear, claim Bounty Board contracts, and hunt Black Hand Burt across sixteen interconnected Weird West regions.
       </p>
       <div class="menu-actions">
-        <button class="ww-btn" id="btn-new-game">Ride Into the Frontier</button>
-        <button class="ww-btn secondary hidden" id="btn-continue-game">Continue Frontier Save</button>
-        <button class="ww-btn secondary" id="btn-toggle-controls">Controls &amp; Gunslinger Guide</button>
+        <button class="ww-btn" id="btn-new-game"><img src="/openworld/assets/ui/hnd_skull.png" class="btn-skull" alt="">Ride Into the Frontier<img src="/openworld/assets/ui/hnd_skull.png" class="btn-skull" alt=""></button>
+        <button class="ww-btn secondary hidden" id="btn-continue-game"><img src="/openworld/assets/ui/hnd_skull.png" class="btn-skull" alt="">Continue Frontier Save</button>
+        <button class="ww-btn secondary" id="btn-toggle-controls"><img src="/openworld/assets/ui/hnd_skull.png" class="btn-skull" alt="">Drifter's Field Guide &amp; Controls</button>
+        <button class="ww-btn secondary" id="btn-toggle-options"><img src="/openworld/assets/ui/hnd_skull.png" class="btn-skull" alt="">High Noon Drifter Options</button>
       </div>
+      <div class="hnd-rope-rule"></div>
       <div id="menu-load-status">Initializing unified Weird West frontier...</div>
       <div id="menu-controls-card" class="hidden">
-        <b>Move / Sprint / Slide / Crouch:</b> WASD · Shift · C (move=Slide, still=Stealth) · Space (Jump)<br>
-        <b>Arsenal &amp; Quick-Melee Whip:</b> Start with Revolver [1]; discover additional firearms across the frontier · <b>[F]</b> Dedicated Whip Quick-Melee &amp; ULTRAKILL Parry<br>
-        <b>Gunslinger Specials:</b> LMB Fire · RMB Alt-Fire · R Reload · T Ammo Type (Lead/Silver/Salt) · Q Quickdraw Deadeye · G Throw Hat Distraction · V Gun Spin · B 3D Camp Build Mode<br>
-        <b>Frontier Ledger &amp; Save:</b> E Interact/Talk/Read/Duel/Mine · Tab/I Inventory &amp; Stash · K Craft &amp; Build · M Frontier Atlas · J Quests, Lore &amp; Factions · F5 Quick-Save · F9 Quick-Load
+        <div class="menu-guide-grid">
+          <div class="hnd-help-frame">
+            <img src="/openworld/assets/ui/hnd_drfthelp.png" alt="High Noon Drifter Controls Poster" class="hnd-help-poster">
+          </div>
+          <div>
+            <b>Move / Sprint / Slide / Crouch:</b> WASD · Shift · C (move=Slide, still=Stealth) · Space<br>
+            <b>High Noon Drifter Arsenal:</b> Start with <b>R&amp;C Thunderhawk [1]</b> (rapid-click to <b>Fan-the-Hammer</b>!); discover Cintia 1901, Montaraz 1899, M-12 Grasa x2, Nimurdal, Heki, V45 Grenades, Gate of Anthrakia &amp; Mask of Basilissa.<br>
+            <b>Tekaiti Bullwhip &amp; Specials:</b> <b>[F / RMB]</b> Quick-Melee Whip &amp; 220ms Timed Parry · <b>[Q]</b> Dead Man's Holster Quickdraw (3 Charges) · <b>[G]</b> Throw Corzo's Hat · <b>[V]</b> Gun Spin · <b>[X]</b> Lead/Silver/Salt · <b>[Z]</b> Heki Bow Sight<br>
+            <b>Frontier Survival &amp; Ledger:</b> <b>[H]</b> Bandage Bleeding · <b>[B]</b> 3D Camp Build · <b>[E]</b> Interact/Bounty/Mine · <b>[I/K/M/J/O]</b> Satchel / Craft / Atlas / Quests / Options · <b>F5/F9</b> Save/Load
+          </div>
+        </div>
       </div>
+      <div id="menu-options-card" class="hidden"></div>
     </div>
   </div>
 
@@ -408,13 +517,14 @@
   <div id="frontier-ledger" class="hidden">
     <div class="ledger-window">
       <div class="ledger-header">
-        <div id="ledger-title">Frontier Ledger</div>
+        <div id="ledger-title"><img src="/openworld/assets/ui/hnd_skull.png" class="hnd-skull-sm" alt="">Frontier Ledger</div>
         <div class="ledger-tabs">
           <button data-ledger-tab="inventory">Satchel [I]</button>
           <button data-ledger-tab="crafting">Craft &amp; Build [K]</button>
-          <button data-ledger-tab="map">Frontier Atlas [M]</button>
-          <button data-ledger-tab="quests">Quests &amp; Factions [J]</button>
-          <button data-ledger-tab="bounties">Bounty Board</button>
+          <button data-ledger-tab="map">Atlas [M]</button>
+          <button data-ledger-tab="quests">Quests [J]</button>
+          <button data-ledger-tab="bounties">Bounties</button>
+          <button data-ledger-tab="options">Options [O]</button>
           <button id="ledger-close">Resume [Esc]</button>
         </div>
       </div>

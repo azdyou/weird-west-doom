@@ -107,7 +107,9 @@ class UnifiedWeirdWestGame {
         stateStore: this.stateStore,
         weapons: this.weapons,
         lore: this.lore,
+        hndOptions: this.hndOptions,
       }),
+      onToggleHndOption: (k) => this._toggleHndOption(k),
       openLoreDocument: (docId) => this.openLoreDocument(docId),
       useInventoryItem: (id) => this.useInventoryItem(id),
       dropInventoryItem: (id) => this.dropInventoryItem(id),
@@ -171,7 +173,22 @@ class UnifiedWeirdWestGame {
     this.worldDrops = [];       // Physical pickable 3D drops (timber_log, ore, gold, meat, whiskey)
     this.fallingTrees = [];     // Active real Survivalism falling-tree tilt animations!
     this.playerProjectiles = [];// Boomerang, Bow Arrows, Bouncing TNT Grenades, Hat, Dark Staff Flames!
-    this.fxBursts = [];         // Animated 3D explosion bursts (fx_expl_1..3)
+    this.fxBursts = [];         // Animated 3D explosion, muzzle spark, smoke & shell-casing bursts
+    // Authentic High Noon Drifter CvarMenu-inspired gameplay & HUD preferences (persisted in localStorage)
+    this.hndOptions = {
+      hatOverlay: true,
+      reloadMarquee: true,
+      sparks: true,
+      smoke: true,
+      casings: true,
+      autoReload: false,
+      cameraRecoil: true,
+      parryFlash: true,
+    };
+    try {
+      const savedOpts = JSON.parse(localStorage.getItem('weird_west_hnd_options') || 'null');
+      if (savedOpts && typeof savedOpts === 'object') Object.assign(this.hndOptions, savedOpts);
+    } catch (_) {}
     this.activeHat = null;      // { wx, wy, wz, vx, vy, vz, landed, life }
     this.harvestTarget = null;  // Currently aimed/damaged tree or ore node for HUD meter
     this.nearestInteract = null;
@@ -236,7 +253,51 @@ class UnifiedWeirdWestGame {
     document.getElementById('btn-new-game')?.addEventListener('click', () => startGame(false));
     document.getElementById('btn-continue-game')?.addEventListener('click', () => startGame(true));
     document.getElementById('btn-toggle-controls')?.addEventListener('click', () => {
+      document.getElementById('menu-options-card')?.classList.add('hidden');
       document.getElementById('menu-controls-card')?.classList.toggle('hidden');
+    });
+    document.getElementById('btn-toggle-options')?.addEventListener('click', () => {
+      document.getElementById('menu-controls-card')?.classList.add('hidden');
+      const card = document.getElementById('menu-options-card');
+      if (card) {
+        card.classList.toggle('hidden');
+        this._renderMainMenuOptions(card);
+      }
+    });
+  }
+
+  _toggleHndOption(key) {
+    if (!(key in this.hndOptions)) return;
+    this.hndOptions[key] = !this.hndOptions[key];
+    this.weapons.whip.parryFlashEnabled = !!this.hndOptions.parryFlash;
+    try { localStorage.setItem('weird_west_hnd_options', JSON.stringify(this.hndOptions)); } catch (_) {}
+    this.audio?.playUiClick?.();
+    const card = document.getElementById('menu-options-card');
+    if (card && !card.classList.contains('hidden')) this._renderMainMenuOptions(card);
+  }
+
+  _renderMainMenuOptions(card) {
+    const items = [
+      ['hatOverlay',    "Corzo's Hat Brim HUD (HATONHUD)"],
+      ['reloadMarquee', 'Saloon ★ RELOAD ★ Marquee'],
+      ['autoReload',    'Auto-Reload on Dry Click'],
+      ['cameraRecoil',  'Firearm Camera Recoil'],
+      ['sparks',        'Muzzle Flash Sparks'],
+      ['smoke',         'Rising Gunsmoke Wisps'],
+      ['casings',       'Ejected Brass Casings'],
+      ['parryFlash',    'Whip Parry Rim Flash'],
+    ];
+    card.innerHTML = `
+      <div class="hnd-opt-grid">
+        ${items.map(([k, lbl]) => `
+          <button class="hnd-opt-toggle ${this.hndOptions[k] ? 'on' : ''}" data-menu-opt="${k}">
+            <span>${lbl}</span><b>${this.hndOptions[k] ? 'ON' : 'OFF'}</b>
+          </button>
+        `).join('')}
+      </div>
+    `;
+    card.querySelectorAll('[data-menu-opt]').forEach((b) => {
+      b.onclick = () => this._toggleHndOption(b.dataset.menuOpt);
     });
   }
 
@@ -252,6 +313,7 @@ class UnifiedWeirdWestGame {
       if (code === 'KeyI') { this._exitBuildMode(); this.hud.openTab('inventory'); return; }
       if (code === 'KeyM') { this._exitBuildMode(); this.hud.openTab('map'); return; }
       if (code === 'KeyJ') { this._exitBuildMode(); this.hud.openTab('quests'); return; }
+      if (code === 'KeyO') { this._exitBuildMode(); this.hud.openTab('options'); return; }
       if (code === 'KeyK') { this._exitBuildMode(); this.hud.openTab('crafting'); return; }
       if (code === 'KeyN') {
         this.musicDirector.musicMuted = !this.musicDirector.musicMuted;
@@ -301,6 +363,12 @@ class UnifiedWeirdWestGame {
       }
       if (code === 'KeyQ') this.weapons.toggleQuickdraw(this.audio, (m) => this.hud.toast(m));
       if (code === 'KeyV') this.weapons.spinWeapon(this.audio);
+      if (code === 'KeyZ') {
+        const z = this.weapons.toggleBowZoom(this.audio);
+        if (this.weapons.getWeaponDef().key === 'bow') {
+          this.hud.toast(z ? 'Heki Sight Scope ENGAGED' : 'Heki Sight Scope disengaged');
+        }
+      }
       if (code === 'KeyC') this._triggerSlideOrCrouch();
       if (code === 'KeyG') this._handleHatThrow();
       if (code === 'KeyH') {
@@ -419,9 +487,9 @@ class UnifiedWeirdWestGame {
       vx: dir.x * 20, vy: dir.y * 12 + 3.2, vz: dir.z * 20,
       landed: false, life: 18,
     };
-    this.weapons.hatActive = true;
+    this.weapons.triggerHatThrowAnim();
     this.audio.playReal('hnd_hat_throw', 0.72);
-    this.hud.toast('Threw Hat — nearby outlaws turn to investigate!');
+    this.hud.toast("Threw Corzo's Hat — nearby outlaws turn to investigate!");
   }
 
   _handleHammerOrQuickLoot() {
@@ -491,8 +559,12 @@ class UnifiedWeirdWestGame {
       this.hud.toast('UNBLOCKABLE ATTACK — Dodge or Slide [C]!');
     }
 
-    // Close-range whip crack melee damage (staggers light foes even without incoming strike!)
-    this._fireHitscan(eye, dir, res.dmg || DEDICATED_WHIP_DEF.dmg, 1, res.range || DEDICATED_WHIP_DEF.range, 0.04, false);
+    // Close-range Tekaiti / Bone Whip melee crack (Bone Whip steals HP on hit!)
+    const prevHits = this.director.hitMarker;
+    this._fireHitscan(eye, dir, res.dmg || DEDICATED_WHIP_DEF.damage, 1, res.range || DEDICATED_WHIP_DEF.range, 0.04, false);
+    if (res.boneLifesteal > 0 && this.director.hitMarker > prevHits) {
+      this.director.hp = Math.min(this.director.maxHp, this.director.hp + res.boneLifesteal);
+    }
     return { ok: true, parryRes: { ...parryRes, rejectedUnblockable } };
   }
 
@@ -515,7 +587,9 @@ class UnifiedWeirdWestGame {
       }
     }
 
-    const res = this.weapons.fire(this.inventory, this.audio, isAlt, (m) => this.hud.toast(m));
+    const res = this.weapons.fire(this.inventory, this.audio, isAlt, (m) => this.hud.toast(m), {
+      autoReload: !!this.hndOptions.autoReload,
+    });
     if (!res) return;
 
     const dir = this._getAimDir();
@@ -604,11 +678,46 @@ class UnifiedWeirdWestGame {
     if (mod.id === 'brimstone_choke') dmg += 12;
     this.director.addNoise(36); // Gunshots alert nearby wilderness & nighttime stalkers!
     if (!this.inDungeon) this.wildlife.notifyLoudNoise(this.player.pos.x, this.player.pos.z, 44, this.audio);
-    // Beautiful Doom + Fistful crisp retro combat VFX: ejected brass shell casing, spark & gunsmoke puff!
+    // Crisp retro gunshot VFX (BUG 1 FIXED: proper dur/size/velocity/gravity so sparks, smoke & brass casings animate & expire cleanly!)
     const rightX = -dir.z, rightZ = dir.x;
-    this.fxBursts.push({ tex: 'bd_spark',   wx: eye.x + dir.x * 1.15 + rightX * 0.22, wy: eye.y - 0.14 + dir.y * 0.7, wz: eye.z + dir.z * 1.15 + rightZ * 0.22, w: 0.45, h: 0.45, t: 0, life: 0.10 });
-    this.fxBursts.push({ tex: 'smoke_puff', wx: eye.x + dir.x * 1.35 + rightX * 0.18, wy: eye.y - 0.08 + dir.y * 0.8, wz: eye.z + dir.z * 1.35 + rightZ * 0.18, w: 0.58, h: 0.52, t: 0, life: 0.34 });
-    this.fxBursts.push({ tex: 'bd_casing',  wx: eye.x + dir.x * 0.72 + rightX * 0.46, wy: eye.y - 0.28,               wz: eye.z + dir.z * 0.72 + rightZ * 0.46, w: 0.16, h: 0.09, t: 0, life: 0.26 });
+    if (this.hndOptions.sparks) {
+      this.fxBursts.push({
+        tex: 'bd_spark',
+        wx: eye.x + dir.x * 1.15 + rightX * 0.16,
+        wy: eye.y - 0.14 + dir.y * 0.7,
+        wz: eye.z + dir.z * 1.15 + rightZ * 0.16,
+        vx: dir.x * 2.2, vy: 0.35, vz: dir.z * 2.2,
+        size: 0.28, h: 0.28, yOffset: 0.0, t: 0, dur: 0.08, shrinkFade: true,
+      });
+    }
+    if (this.hndOptions.smoke) {
+      this.fxBursts.push({
+        tex: 'smoke_puff',
+        wx: eye.x + dir.x * 1.35 + rightX * 0.14,
+        wy: eye.y - 0.08 + dir.y * 0.8,
+        wz: eye.z + dir.z * 1.35 + rightZ * 0.14,
+        vx: dir.x * 0.65 + (Math.random() - 0.5) * 0.35, vy: 1.15, vz: dir.z * 0.65 + (Math.random() - 0.5) * 0.35,
+        size: 0.36, h: 0.34, yOffset: 0.0, t: 0, dur: 0.34, growFade: true, emissive: false,
+      });
+    }
+    if (this.hndOptions.casings && res.weapon !== 'revolver') {
+      // Revolvers keep spent brass in cylinder until reload; Winchester/Coachgun/SMGs eject brass!
+      this.fxBursts.push({
+        tex: 'bd_casing',
+        wx: eye.x + dir.x * 0.68 + rightX * 0.34,
+        wy: eye.y - 0.24,
+        wz: eye.z + dir.z * 0.68 + rightZ * 0.34,
+        vx: rightX * (2.4 + Math.random() * 0.9) + dir.x * 0.5,
+        vy: 1.75 + Math.random() * 0.55,
+        vz: rightZ * (2.4 + Math.random() * 0.9) + dir.z * 0.5,
+        gravity: 9.8,
+        size: 0.14, h: 0.09, yOffset: 0.0, t: 0, dur: 0.52, shrinkFade: false, emissive: false,
+      });
+    }
+    if (this.hndOptions.cameraRecoil) {
+      const kickPitch = res.weapon === 'coachgun' ? 0.035 : (res.weapon === 'winchester' ? 0.022 : (res.isFanFire ? 0.016 : 0.012));
+      this.player.pitch = clamp(this.player.pitch + kickPitch, -1.25, 1.25);
+    }
     this._fireHitscan(eye, dir, dmg, res.pellets || 1, 75, res.spread || 0.015, res.ammoType === 'silver');
     this.rpg.skills.guns = Math.min(100, this.rpg.skills.guns + 0.15);
   }
@@ -718,6 +827,7 @@ class UnifiedWeirdWestGame {
         this.worldDrops.push({ id: `drop_${Date.now()}_${Math.random()}`, wx, wy, wz, itemId, qty, tex, rarity: rarity?.id || 'common', bob: Math.random() * 6 });
       });
       if (res) {
+        this.weapons.addQuickdrawCharge(wasBoss ? 1.5 : 0.65); // Kills charge HND's 3 Quickdraw bullets!
         this.hud.toast(res.wildlife
           ? `Hunted ${res.name} — loot dropped! [F]`
           : `Defeated ${res.name}! +$${res.gold}`);
@@ -923,7 +1033,10 @@ class UnifiedWeirdWestGame {
     }
     if (it.kind === 'dungeon_enter' || it.kind === 'dungeon_portal') {
       if (it.dungeonMode === 'obsidian_grammar') {
-        this._enterObsidianDungeon(it.dungeonSeed || 424242, 'shape_grammar', it.dungeonName || 'Procedural Frontier Delve');
+        this._enterObsidianDungeon(
+          it.dungeonSeed || 424242, 'shape_grammar', it.dungeonName || 'Procedural Frontier Delve',
+          { id: it.dungeonId, name: it.dungeonName || 'Mine', x: it.wx, z: (it.wz ?? this.player.pos.z) - 2.0, prefabId: 'mine_headframe' },
+        );
         return;
       }
       this._enterDungeon(it.dungeonId || it.locId, it.customLoc || null);
@@ -1408,15 +1521,77 @@ class UnifiedWeirdWestGame {
     }
   }
 
+  // BUG 2 FIX: Compute a guaranteed clear, OUTWARD-facing exterior exit pose so exiting
+  // any mine, cave, chapel, fort, or Obsidian delve NEVER spawns the player facing a wall!
+  _computeSafeExteriorExit(loc = null) {
+    const px = this.player.pos.x;
+    const pz = this.player.pos.z;
+    const entryYaw = this.player.yaw || 0;
+    const isSouthFacingPortal = !!(loc && (
+      loc.prefabId === 'mine_headframe' || loc.prefabId === 'smuggler_cave'
+      || loc.prefabId === 'ruined_chapel' || loc.prefabId === 'canyon_fort'
+      || loc.type === 'dungeon' || loc.dungeonType
+      || /mine|cave|chapel|fort|hollow|diablo|canyon|cross/i.test(`${loc.id || ''} ${loc.name || ''}`)
+    ));
+
+    let exitX = px;
+    let exitZ = pz;
+    let outYaw = (entryYaw + Math.PI) % (Math.PI * 2);
+
+    if (isSouthFacingPortal && typeof loc.x === 'number' && typeof loc.z === 'number') {
+      if (loc.prefabId === 'canyon_fort') {
+        exitX = loc.x;
+        exitZ = Math.min(pz - 2.6, loc.z - 6.8);
+        outYaw = 0; // canyon fort cellar opens north (-Z) away from keep wall
+      } else {
+        // Mine adits & fortified portals open DUE SOUTH (+Z): step cleanly clear of both the
+        // portal timber AND the 4.4m interact trigger radius, facing DUE SOUTH (yaw = Math.PI)!
+        exitX = loc.x;
+        exitZ = Math.max(pz + 3.2, loc.z + 6.8);
+        outYaw = Math.PI;
+      }
+    } else {
+      // Generic portal: step 3.2m backward along the opposite of entry facing!
+      exitX = px + Math.sin(outYaw) * 3.2;
+      exitZ = pz - Math.cos(outYaw) * 3.2;
+    }
+
+    const exitY = sampleWorldHeight(exitX, exitZ);
+    const cols = this.streamer.getNearbyColliders(exitX, exitZ, 24);
+
+    // Ensure exit point itself is not inside any solid collider
+    for (const c of cols) {
+      if (exitX >= c.minX - 0.6 && exitX <= c.maxX + 0.6 && exitZ >= c.minZ - 0.6 && exitZ <= c.maxZ + 0.6) {
+        exitZ = c.maxZ + 2.2;
+      }
+    }
+
+    // Verify 4.8m clear sightline ahead of outYaw — if blocked, rotate to clearest open direction!
+    const eyeY = sampleWorldHeight(exitX, exitZ) + 1.45;
+    const offsets = [0, 0.45, -0.45, 0.9, -0.9, 1.57, -1.57, Math.PI];
+    for (const off of offsets) {
+      const candYaw = outYaw + off;
+      const fx = Math.sin(candYaw), fz = -Math.cos(candYaw);
+      if (!segmentHitsSolidWall(exitX, eyeY, exitZ, exitX + fx * 4.8, eyeY, exitZ + fz * 4.8, cols)) {
+        outYaw = candYaw;
+        break;
+      }
+    }
+    return {
+      x: exitX,
+      y: sampleWorldHeight(exitX, exitZ),
+      z: exitZ,
+      yaw: ((outYaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2),
+      pitch: -0.02,
+    };
+  }
+
   _enterDungeon(locId, customLoc = null, floor = 1) {
     const loc = customLoc || FRONTIER_LOCATIONS.find((l) => l.id === locId);
     if (!loc) return;
     this._exitBuildMode();
     if (!this.inDungeon) {
-      this.savedExterior = {
-        x: this.player.pos.x, y: this.player.pos.y, z: this.player.pos.z,
-        yaw: this.player.yaw, pitch: this.player.pitch,
-      };
+      this.savedExterior = this._computeSafeExteriorExit(loc);
     }
     this.dungeonVisits[loc.id] = (this.dungeonVisits[loc.id] || 0) + 1;
     this.dungeon = new DungeonExpedition(loc, this.dungeonVisits[loc.id], floor);
@@ -1432,13 +1607,10 @@ class UnifiedWeirdWestGame {
     this.hud.toast(`${loc.name} · Floor ${floor} (${this.dungeon.rooms.length} Rooms) — ${this.dungeon.curse.name}!`);
   }
 
-  _enterObsidianDungeon(seed = 424242, mode = 'shape_grammar', name = 'Obsidian Grammar Delve') {
+  _enterObsidianDungeon(seed = 424242, mode = 'shape_grammar', name = 'Obsidian Grammar Delve', portalLoc = null) {
     this._exitBuildMode();
     if (!this.inDungeon) {
-      this.savedExterior = {
-        x: this.player.pos.x, y: this.player.pos.y, z: this.player.pos.z,
-        yaw: this.player.yaw, pitch: this.player.pitch,
-      };
+      this.savedExterior = this._computeSafeExteriorExit(portalLoc);
     }
     const inst = buildObsidianGrammarDungeon(this.renderer.gl, `obsidian_${seed}`, { seed, mode, name, floor: 1 });
     this.dungeon = inst;
@@ -1468,12 +1640,16 @@ class UnifiedWeirdWestGame {
     this.director.enemyProjectiles = [];
     this.director.spawnedIds.clear();
     if (this.savedExterior) {
-      this.player.pos = { x: this.savedExterior.x, y: this.savedExterior.y, z: this.savedExterior.z };
+      this.player.pos = {
+        x: this.savedExterior.x,
+        y: sampleWorldHeight(this.savedExterior.x, this.savedExterior.z),
+        z: this.savedExterior.z,
+      };
       this.player.yaw = this.savedExterior.yaw;
-      this.player.pitch = this.savedExterior.pitch;
+      this.player.pitch = this.savedExterior.pitch ?? -0.02;
       this.streamer.initAtWorld(this.player.pos.x, this.player.pos.z);
     }
-    this.hud.toast('Returned to the Frontier Surface!');
+    this.hud.toast('Emerged onto the Open Frontier!');
   }
 
   _formatClock() {
@@ -1708,10 +1884,10 @@ class UnifiedWeirdWestGame {
         if (shot && shot.enemy) {
           shot.enemy.lockedTarget = false;
           const idx = this.director.enemies.indexOf(shot.enemy);
-          this.weapons.recoil = 0.9;
+          this.weapons.recoil = 0.85;
           this.weapons.muzzleFlash = 1.0;
-          this.weapons.playAnim('fire', 'revolver_fire', 0.042);
-          this.audio.playReal('hnd_revolver_fire', 0.78) || this.audio.playGunshot(shot.wepKey);
+          this.weapons.playAnim('fan', 'revolver_fan', 0.030);
+          this.audio.playReal('hnd_revolver_fire2', 0.80) || this.audio.playGunshot(shot.wepKey);
           if (idx >= 0) this._damageEnemy(idx, shot.dmg, true);
         }
       }
@@ -1900,6 +2076,7 @@ class UnifiedWeirdWestGame {
         showNavDebug: this.showNavDebug,
         debugColliders,
         wildlifeCount: this.wildlife.animals.size,
+        hndOptions: this.hndOptions,
       });
     }
   }
@@ -2036,7 +2213,11 @@ class UnifiedWeirdWestGame {
           const dx = this.player.pos.x - p.wx, dy = (this.player.pos.y + 1.3) - p.wy, dz = this.player.pos.z - p.wz;
           const d = Math.hypot(dx, dy, dz) || 1;
           p.vx = (dx / d) * 28; p.vy = (dy / d) * 28; p.vz = (dz / d) * 28;
-          if (d < 1.5) { this.playerProjectiles.splice(i, 1); continue; }
+          if (d < 1.6) {
+            this.playerProjectiles.splice(i, 1);
+            this.weapons.onBoomerangCaught(this.audio);
+            continue;
+          }
         }
         // Boomerang physically retrieves frontier loot drops back to Corzo!
         for (let k = this.worldDrops.length - 1; k >= 0; k--) {
@@ -2076,10 +2257,23 @@ class UnifiedWeirdWestGame {
       }
     }
 
-    // 4. Active 3D Explosion & DOOM Infinite FX bursts
+    // 4. Active 3D Explosion, Spark, Smoke & Shell Casing FX bursts (BUG 1 FIXED: safe dur fallback + ballistic physics!)
     for (let i = this.fxBursts.length - 1; i >= 0; i--) {
-      this.fxBursts[i].t += dt;
-      if (this.fxBursts[i].t >= this.fxBursts[i].dur) this.fxBursts.splice(i, 1);
+      const b = this.fxBursts[i];
+      const dur = Math.max(0.05, Number(b.dur ?? b.life ?? 0.45));
+      b.dur = dur;
+      b.t = (b.t || 0) + dt;
+      if (b.vx) b.wx += b.vx * dt;
+      if (b.vy || b.gravity) {
+        b.vy = (b.vy || 0) - (b.gravity || 0) * dt;
+        b.wy += b.vy * dt;
+        if (b.gravity) {
+          const floorY = this.inDungeon ? 0.08 : sampleWorldHeight(b.wx, b.wz) + 0.08;
+          if (b.wy < floorY) { b.wy = floorY; b.vy = Math.abs(b.vy) * 0.35; b.vx = (b.vx || 0) * 0.6; b.vz = (b.vz || 0) * 0.6; }
+        }
+      }
+      if (b.vz) b.wz += b.vz * dt;
+      if (b.t >= dur) this.fxBursts.splice(i, 1);
     }
 
     // 4B. Authentic DOOM Infinite Subterranean Room Tracking, Floor Traps & Boss Exit Activation!
@@ -2139,9 +2333,26 @@ class UnifiedWeirdWestGame {
       list.push({ tex: ep.tex, wx: ep.wx, wy: ep.wy, wz: ep.wz, w: ep.w || 0.72, h: ep.h || 0.72, emissive: true });
     }
     for (const b of this.fxBursts) {
+      const dur = Math.max(0.05, Number(b.dur ?? b.life ?? 0.45));
+      const frac = Math.min(1, (b.t || 0) / dur);
       const frame = b.tex || (b.t < 0.22 ? 'fx_expl_1' : 'fx_expl_2');
-      const sz = Math.min(3.8, b.size || 2.8);
-      list.push({ tex: frame, wx: b.wx, wy: Math.max(0.05, b.wy - 0.35), wz: b.wz, w: sz, h: b.h || sz, emissive: true });
+      const baseW = b.size ?? b.w ?? 2.4;
+      const baseH = b.h ?? baseW;
+      const scaleMod = b.growFade
+        ? (0.75 + frac * 0.65) * (1 - frac * 0.58)
+        : (b.shrinkFade ? (1 - frac * 0.65) : 1.0);
+      const szW = Math.min(3.8, Math.max(0.05, baseW * scaleMod));
+      const szH = Math.min(3.8, Math.max(0.05, baseH * scaleMod));
+      const yOff = b.yOffset !== undefined ? b.yOffset : 0.35;
+      list.push({
+        tex: frame,
+        wx: b.wx,
+        wy: Math.max(0.05, b.wy - yOff),
+        wz: b.wz,
+        w: szW,
+        h: szH,
+        emissive: b.emissive !== undefined ? !!b.emissive : true,
+      });
     }
     for (const dr of this.worldDrops) {
       const isBag = dr.tex === 'gold_bag';

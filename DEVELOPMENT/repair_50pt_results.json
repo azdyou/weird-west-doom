@@ -25,7 +25,7 @@
       "id": "T04_buildings_persist_on_approach",
       "status": "PASS",
       "passed": true,
-      "detail": "drawCalls@approach=[220, 178, 179, 179]"
+      "detail": "drawCalls@approach=[220, 178, 179, 226]"
     },
     {
       "id": "T05_corral_fence_posts_and_colliders",
@@ -55,7 +55,7 @@
       "id": "T09_weapon_viewmodel_lower_proportioned",
       "status": "PASS",
       "passed": true,
-      "detail": "activeWeapon=Thunderhawk .45 hndFrames=171"
+      "detail": "activeWeapon=R&C Thunderhawk .45 hndFrames=266"
     },
     {
       "id": "T10_dual_smg_independent_layers",
@@ -85,7 +85,7 @@
       "id": "T14_living_town_dog_realistic_scale",
       "status": "PASS",
       "passed": true,
-      "detail": "dogs=[{'id': 'poi_dog_poi_1879_bandit_camp_2', 'w': 0.52, 'h': 0.78, 'state': 'sniff', 'seen': ['patrol', 'walk', 'sniff']}, {'id': 'dustwater_dog', 'w': 0.68, 'h': 0.76, 'state': 'idle', 'seen': ['idle', 'sniff']}, {'id': 'fort_rio_lobo_dog', 'w': 0.68, 'h': 0.76, 'state': 'idle', 'seen': ['idle', 'sniff']}]"
+      "detail": "dogs=[{'id': 'poi_dog_poi_1879_bandit_camp_2', 'w': 0.52, 'h': 0.78, 'state': 'sniff', 'seen': ['patrol', 'walk', 'sniff']}, {'id': 'dustwater_dog', 'w': 0.68, 'h': 0.76, 'state': 'sniff', 'seen': ['idle', 'sniff']}, {'id': 'fort_rio_lobo_dog', 'w': 0.68, 'h': 0.76, 'state': 'sniff', 'seen': ['idle', 'sniff']}]"
     },
     {
       "id": "T15_living_birds_staggered_takeoff_and_flight",
@@ -115,7 +115,7 @@
       "id": "T19_enemies_cannot_shoot_through_walls",
       "status": "PASS",
       "passed": true,
-      "detail": "losAcrossSaloon=False navDebug={'wallBlocks': 0, 'losBlocks': 117, 'projWallHits': 0, 'activePaths': 1}"
+      "detail": "losAcrossSaloon=False navDebug={'wallBlocks': 0, 'losBlocks': 118, 'projWallHits': 0, 'activePaths': 1}"
     },
     {
       "id": "T20_astar_pathfinding_around_obstacles",
@@ -127,7 +127,7 @@
       "id": "T21_nav_debug_overlay_f3",
       "status": "PASS",
       "passed": true,
-      "detail": "navDebug={'wallBlocks': 0, 'losBlocks': 117, 'projWallHits': 0, 'activePaths': 1}"
+      "detail": "navDebug={'wallBlocks': 0, 'losBlocks': 118, 'projWallHits': 0, 'activePaths': 1}"
     },
     {
       "id": "T22_rat_bite_plays_melee_never_gunshot",
@@ -175,7 +175,7 @@
       "id": "T29_doom_infinite_weighted_traits_and_rarity",
       "status": "PASS",
       "passed": true,
-      "detail": "eliteTrait=super"
+      "detail": "eliteTrait=fast"
     },
     {
       "id": "T30_hnd_full_arsenal_12_slots",
@@ -295,13 +295,13 @@
       "id": "T49_performance_budget_and_memory",
       "status": "PASS",
       "passed": true,
-      "detail": "drawCalls=220 consoleErrors=0 errs=[]"
+      "detail": "drawCalls=222 consoleErrors=0 errs=[]"
     },
     {
       "id": "T50_repo_size_and_clean_provenance",
       "status": "PASS",
       "passed": true,
-      "detail": "repoSizeMB=124"
+      "detail": "repoSizeMB=125"
     }
   ]
 }
