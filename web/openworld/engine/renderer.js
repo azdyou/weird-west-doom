@@ -951,10 +951,10 @@ export class FrontierRenderer {
     }
 
     const spriteBuckets = new Map(); // texKey -> array of sprite descriptors
-    const pushSprite = (tex, sx, sy, sz, w, h, tint, tilt = 0) => {
+    const pushSprite = (tex, sx, sy, sz, w, h, tint, tilt = 0, flipX = false) => {
       let arr = spriteBuckets.get(tex);
       if (!arr) { arr = []; spriteBuckets.set(tex, arr); }
-      arr.push({ sx, sy, sz, w, h, tint, tilt });
+      arr.push({ sx, sy, sz, w, h, tint, tilt, flipX });
     };
 
     const nightGlow = day.isCityLightsOn ? 1.0 : 0.15;
@@ -973,9 +973,23 @@ export class FrontierRenderer {
         this.stats.triangles += Math.floor(m.count / 3);
         this.stats.vertices += m.count;
       }
+      // DOOM Infinite Dynamic Moving Floor / Parkour Platform Meshes!
+      for (const dm of (scene.dungeonDynamicMeshes || [])) {
+        gl.uniform3f(uOff, dm.ox || 0, dm.oy || 0, dm.oz || 0);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this._resolveTex(dm.texKey));
+        gl.bindVertexArray(dm.vao);
+        gl.drawElements(gl.TRIANGLES, dm.count, gl.UNSIGNED_SHORT, 0);
+        this.stats.drawCalls++;
+        this.stats.triangles += Math.floor(dm.count / 3);
+        this.stats.vertices += dm.count;
+      }
+      gl.uniform3f(uOff, 0, 0, 0);
       if (dungeonSprites) {
         for (const sp of dungeonSprites) {
-          const tint = sp.emissive ? [1.2, 1.15, 1.0] : [0.78, 0.72, 0.68];
+          const tint = sp.tint
+            ? (sp.emissive ? sp.tint : [sp.tint[0] * 0.80, sp.tint[1] * 0.76, sp.tint[2] * 0.72])
+            : (sp.emissive ? [1.2, 1.15, 1.0] : [0.78, 0.72, 0.68]);
           pushSprite(sp.tex, sp.wx, sp.wy, sp.wz, sp.w, sp.h, tint);
         }
       }
@@ -1092,9 +1106,13 @@ export class FrontierRenderer {
       gl.enable(gl.CULL_FACE);
       gl.disable(gl.BLEND);
 
-      // Gather visible chunk sprites (distance-culled at 210m + animated flickering campfires!)
-      const sprLight = clamp(ambSky[0] + sunScale * 0.65, 0.25, 1.05);
-      const baseTint = [sprLight * 1.04, sprLight * 0.99, sprLight * 0.92];
+      // Gather visible chunk sprites (distance-culled at 210m + animated flickering campfires & elemental barrels!)
+      const sprLight = clamp(ambSky[0] + sunScale * 0.65, 0.20, 1.05);
+      const baseTint = [
+        sprLight * lerp(1.04, 0.84, nightFactor),
+        sprLight * lerp(0.99, 0.90, nightFactor),
+        sprLight * lerp(0.92, 1.14, nightFactor),
+      ];
       const firePhase = Math.floor(timeSec * 7.5) % 2 === 1;
       for (const v of visibleChunks) {
         for (const sp of v.ch.sprites) {
@@ -1102,18 +1120,52 @@ export class FrontierRenderer {
           const d2 = (p.x - camPos[0]) ** 2 + (p.z - camPos[2]) ** 2;
           if (d2 > 215 * 215) continue;
           const texKey = (sp.animAlt && firePhase) ? sp.animAlt : sp.tex;
-          const tint = sp.emissive ? [1.22, 1.12, 0.94] : baseTint;
+          const tint = sp.emissive
+            ? (sp.tint || [1.22, 1.12, 0.94])
+            : sp.tint
+              ? [sp.tint[0] * baseTint[0], sp.tint[1] * baseTint[1], sp.tint[2] * baseTint[2]]
+              : baseTint;
           pushSprite(texKey, p.x, sp.wy, p.z, sp.w, sp.h, tint);
         }
       }
     }
 
     // 3. Active Animated Enemies, Animated Friendly NPCs, Living Wildlife, Corpses & Dynamic 3D Sprites
-    const foeLight = inDungeon ? 0.96 : clamp(ambSky[0] + sunScale * 0.72, 0.35, 1.08);
+    // True Day/Dusk/Night shading + warm point-light bounce near torches/campfires (NO over-bright sprites in darkness!)
+    const foeLightBase = inDungeon ? 0.84 : clamp(ambSky[0] * 1.06 + sunScale * 0.70, 0.21, 1.06);
+    const moonR = inDungeon ? 1.0 : lerp(1.02, 0.82, nightFactor);
+    const moonG = inDungeon ? 0.96 : lerp(0.99, 0.90, nightFactor);
+    const moonB = inDungeon ? 0.92 : lerp(0.95, 1.16, nightFactor);
+    const sampleActorRgb = (sx, sy, sz) => {
+      let lr = foeLightBase * moonR;
+      let lg = foeLightBase * moonG;
+      let lb = foeLightBase * moonB;
+      for (let li = 0; li < pCount; li++) {
+        const lx = this.pointPosBuf[li * 4];
+        const ly = this.pointPosBuf[li * 4 + 1];
+        const lz = this.pointPosBuf[li * 4 + 2];
+        const range = this.pointPosBuf[li * 4 + 3];
+        const d2 = (sx - lx) ** 2 + (sy - ly) ** 2 + (sz - lz) ** 2;
+        if (d2 < range * range) {
+          const att = Math.max(0, 1.0 - Math.sqrt(d2) / range);
+          const w = att * att * 0.58;
+          lr += this.pointColBuf[li * 3] * w;
+          lg += this.pointColBuf[li * 3 + 1] * w;
+          lb += this.pointColBuf[li * 3 + 2] * w;
+        }
+      }
+      return [Math.min(1.18, lr), Math.min(1.16, lg), Math.min(1.16, lb)];
+    };
+
     for (const n of (scene.friendlyNpcs || [])) {
       const p = inDungeon ? { x: n.wx, z: n.wz } : worldToScene(n.wx, n.wz);
-      const tint = n.hurtFlash > 0 ? [1.8, 0.55, 0.45] : n.talking ? [1.14 * foeLight, 1.10 * foeLight, 0.96 * foeLight] : [foeLight, foeLight, foeLight];
-      pushSprite(n.tex, p.x, n.wy, p.z, n.w || 1.7, n.h || 2.32, tint);
+      const rgb = sampleActorRgb(p.x, n.wy + 1.0, p.z);
+      const tint = n.hurtFlash > 0
+        ? [1.75, 0.52, 0.42]
+        : n.talking
+          ? [rgb[0] * 1.10, rgb[1] * 1.08, rgb[2] * 0.98]
+          : rgb;
+      pushSprite(n.tex, p.x, n.wy, p.z, n.w || 1.7, n.h || 2.32, tint, 0, !!n.flipX);
     }
     for (const a of (scene.wildlife || [])) {
       if (inDungeon) continue;
@@ -1121,29 +1173,41 @@ export class FrontierRenderer {
       const d2 = (p.x - camPos[0]) ** 2 + (p.z - camPos[2]) ** 2;
       const maxD = a.category === 'bird' ? 68 : 165;
       if (d2 > maxD * maxD) continue;
-      const tint = a.hurtFlash > 0 ? [1.85, 0.52, 0.42] : [foeLight, foeLight, foeLight];
-      pushSprite(a.tex, p.x, a.wy, p.z, a.w, a.h, tint, a.tilt || 0);
+      const rgb = sampleActorRgb(p.x, a.wy + 0.9, p.z);
+      const tint = a.hurtFlash > 0 ? [1.75, 0.50, 0.40] : rgb;
+      pushSprite(a.tex, p.x, a.wy, p.z, a.w, a.h, tint, a.tilt || 0, !!a.flipX);
     }
     for (const e of enemies) {
       const p = inDungeon ? { x: e.wx, z: e.wz } : worldToScene(e.wx, e.wz);
-      // Preserve 100% authentic original DBP30/Fistful/Realm667 sprite RGB (ZERO pink magenta tint on elites!)
-      let tint = [foeLight, foeLight, foeLight];
-      if (e.hurtFlash > 0) tint = [1.85, 0.55, 0.45];
-      else if (e.lockedTarget) tint = [1.55, 1.38, 0.62];
-      else if (e.telegraphFlash > 0) tint = [1.45 * foeLight, 0.96 * foeLight, 0.52 * foeLight];
-      else if (e.shieldActive) tint = [0.88 * foeLight, 0.95 * foeLight, 1.12 * foeLight];
-      else if (e.boss) tint = [1.08 * foeLight, 1.03 * foeLight, 0.92 * foeLight];
-      pushSprite(e.tex, p.x, e.wy, p.z, e.w, e.h, tint, e.tilt || 0);
+      const rgb = sampleActorRgb(p.x, e.wy + 1.0, p.z);
+      let tint = rgb;
+      if (e.hurtFlash > 0) tint = [1.80, 0.52, 0.42];
+      else if (e.lockedTarget) tint = [1.50, 1.32, 0.58];
+      else if (e.statusBurn > 0) tint = [Math.min(1.45, rgb[0] * 1.55 + 0.25), rgb[1] * 0.85, rgb[2] * 0.45];
+      else if (e.statusCorrosive > 0) tint = [rgb[0] * 0.72, Math.min(1.45, rgb[1] * 1.55 + 0.20), rgb[2] * 0.65];
+      else if (e.statusShock > 0) tint = [rgb[0] * 0.75, Math.min(1.42, rgb[1] * 1.25 + 0.18), Math.min(1.55, rgb[2] * 1.65 + 0.30)];
+      else if (e.statusHex > 0) tint = [Math.min(1.42, rgb[0] * 1.35 + 0.16), rgb[1] * 0.68, Math.min(1.50, rgb[2] * 1.55 + 0.22)];
+      else if (e.telegraphFlash > 0) tint = [rgb[0] * 1.38, rgb[1] * 0.96, rgb[2] * 0.54];
+      else if (e.shieldActive) tint = [rgb[0] * 0.88, rgb[1] * 0.96, rgb[2] * 1.15];
+      else if (e.boss) tint = [rgb[0] * 1.06, rgb[1] * 1.02, rgb[2] * 0.94];
+      pushSprite(e.tex, p.x, e.wy, p.z, e.w, e.h, tint, e.tilt || 0, !!e.flipX);
     }
     for (const c of corpses) {
       const p = inDungeon ? { x: c.wx, z: c.wz } : worldToScene(c.wx, c.wz);
-      pushSprite(c.tex, p.x, c.wy, p.z, c.w || 1.7, c.h || 0.95, [0.78 * foeLight, 0.72 * foeLight, 0.68 * foeLight]);
+      const rgb = sampleActorRgb(p.x, c.wy + 0.3, p.z);
+      pushSprite(c.tex, p.x, c.wy, p.z, c.w || 1.7, c.h || 0.95, [0.76 * rgb[0], 0.72 * rgb[1], 0.68 * rgb[2]]);
     }
     const extraSprites = scene.dynamicSprites || [];
     for (const ds of extraSprites) {
       const p = inDungeon ? { x: ds.wx, z: ds.wz } : worldToScene(ds.wx, ds.wz);
-      const tint = ds.tint || (ds.emissive ? [1.35, 1.25, 1.05] : [foeLight, foeLight, foeLight]);
-      pushSprite(ds.tex, p.x, ds.wy, p.z, ds.w, ds.h, tint, ds.tilt || 0);
+      const rgb = sampleActorRgb(p.x, ds.wy + 0.6, p.z);
+      // Non-emissive custom tints MUST still respect day/night ambient lighting so Duelists & props never glow in the dark!
+      const tint = ds.emissive
+        ? (ds.tint || [1.32, 1.22, 1.02])
+        : ds.tint
+          ? [ds.tint[0] * rgb[0], ds.tint[1] * rgb[1], ds.tint[2] * rgb[2]]
+          : rgb;
+      pushSprite(ds.tex, p.x, ds.wy, p.z, ds.w, ds.h, tint, ds.tilt || 0, !!ds.flipX);
     }
 
     // 4. Batched Retro Billboard Sprite Pass (Opaque Cutout FIRST, then Blended/Additive FX!)
@@ -1188,7 +1252,7 @@ export class FrontierRenderer {
             this.spriteVertBuf[p++] = cy;
             this.spriteVertBuf[p++] = s.w;
             this.spriteVertBuf[p++] = s.h;
-            this.spriteVertBuf[p++] = cr[2];
+            this.spriteVertBuf[p++] = s.flipX ? (1.0 - cr[2]) : cr[2];
             this.spriteVertBuf[p++] = cr[3];
             this.spriteVertBuf[p++] = s.tint[0];
             this.spriteVertBuf[p++] = s.tint[1];

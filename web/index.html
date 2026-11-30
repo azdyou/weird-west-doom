@@ -451,6 +451,208 @@
       background: #163344; color: #e2f8ff; border: 1px solid #33e6ff;
     }
 
+    /* ===== AUTHENTIC HIGH NOON DRIFTER HUD + MAPMO LIQUID-FILLING NEEDS ===== */
+    #hud-vitals.hnd-leather-plate, #hud-weapon-plate.hnd-leather-plate {
+      background:
+        linear-gradient(180deg, rgba(36, 21, 11, 0.92), rgba(16, 9, 5, 0.95)),
+        url('/openworld/assets/ui/hnd_hud_left.png') center/cover no-repeat;
+      border: 2px solid #b5803c;
+      box-shadow: 0 8px 22px rgba(0,0,0,0.72), inset 0 0 0 1px rgba(247, 208, 128, 0.24);
+    }
+    .hnd-gem-hdr {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 11px; letter-spacing: 1.3px; text-transform: uppercase;
+      color: #f0c975; border-bottom: 1px solid rgba(181,128,60,0.42);
+      padding-bottom: 4px; margin-bottom: 6px;
+    }
+    .hnd-gem-cap { width: 12px; height: 12px; object-fit: contain; image-rendering: pixelated; }
+    .hnd-core-row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px;
+    }
+    .hnd-medallion {
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(12, 7, 4, 0.72); border: 1px solid rgba(181,128,60,0.48);
+      border-radius: 3px; padding: 4px 7px;
+    }
+    .hnd-medallion img { width: 20px; height: 20px; object-fit: contain; image-rendering: pixelated; flex-shrink: 0; }
+    .hnd-med-val { font-size: 17px; font-weight: bold; color: #fff0d0; line-height: 1; text-shadow: 0 1px 3px #000; }
+    .hnd-med-sub { font-size: 10.5px; color: #c7a97a; letter-spacing: 0.4px; }
+    /* MAPMO-Style Liquid-Filling Silhouette Needs (NO heavy horizontal bars!) */
+    .mapmo-needs-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 4px 6px; background: rgba(11, 6, 3, 0.66);
+      border: 1px solid rgba(168,118,57,0.34); border-radius: 3px;
+    }
+    .mapmo-need {
+      display: flex; align-items: center; gap: 4px; transition: opacity 0.2s;
+    }
+    .mapmo-need.calm { opacity: 0.78; }
+    .mapmo-need.warn { opacity: 1; filter: drop-shadow(0 0 4px rgba(255, 175, 58, 0.55)); }
+    .mapmo-need.crit { opacity: 1; filter: drop-shadow(0 0 5px rgba(255, 68, 52, 0.8)); }
+    .mapmo-svg { width: 20px; height: 20px; flex-shrink: 0; }
+    .mapmo-pct { font-size: 11px; font-weight: bold; color: #ebd7b3; min-width: 26px; }
+
+    /* ===== AUTHENTIC HND ILLUSTRATED ICON-GRID SATCHEL ===== */
+    .hnd-satchel-wrap {
+      display: grid; grid-template-columns: 1.25fr 0.95fr; gap: 14px; align-items: start;
+    }
+    .hnd-icon-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 7px;
+      max-height: 310px; overflow-y: auto; padding: 6px;
+      background: rgba(14, 8, 4, 0.78); border: 1px solid #8a5f2d; border-radius: 3px;
+    }
+    .hnd-slot-tile {
+      position: relative; aspect-ratio: 1; cursor: pointer;
+      background: url('/openworld/assets/ui/hnd_arti_box.png') center/100% 100% no-repeat, #1c1108;
+      image-rendering: pixelated; border: 1px solid rgba(181,128,60,0.45); border-radius: 3px;
+      display: flex; align-items: center; justify-content: center; padding: 7px;
+      transition: transform 0.08s, border-color 0.12s;
+    }
+    .hnd-slot-tile:hover { transform: translateY(-1px); border-color: #f3ca74; }
+    .hnd-slot-tile.selected {
+      background: url('/openworld/assets/ui/hnd_select_box.png') center/100% 100% no-repeat, #2e1c0d;
+      border-color: #ffe38f; box-shadow: 0 0 10px rgba(243, 202, 116, 0.45);
+    }
+    .hnd-slot-tile img {
+      max-width: 44px; max-height: 44px; object-fit: contain; image-rendering: pixelated;
+    }
+    .hnd-slot-qty {
+      position: absolute; right: 3px; bottom: 2px; font-size: 11px; font-weight: bold;
+      color: #fff3d2; background: rgba(14, 8, 4, 0.85); padding: 0 4px; border-radius: 2px;
+      border: 1px solid rgba(181,128,60,0.5);
+    }
+    .hnd-inspector-card {
+      background: linear-gradient(180deg, rgba(34, 21, 12, 0.95), rgba(18, 11, 6, 0.96));
+      border: 2px solid #b5803c; border-radius: 3px; padding: 12px 14px; margin-bottom: 10px;
+      box-shadow: inset 0 0 0 1px rgba(245, 206, 128, 0.18);
+    }
+    .hnd-role-badge {
+      display: inline-block; font-size: 10.5px; font-weight: bold; letter-spacing: 0.7px;
+      padding: 1px 6px; border-radius: 2px; margin-left: 5px; text-transform: uppercase;
+    }
+    .hnd-role-badge.offensive { background: rgba(165, 36, 26, 0.85); color: #ffd4c4; border: 1px solid #f06e54; }
+    .hnd-role-badge.defensive { background: rgba(24, 72, 112, 0.88); color: #cdeeff; border: 1px solid #5eb8eb; }
+    .hnd-role-badge.balanced  { background: rgba(74, 58, 28, 0.88); color: #f4dfab; border: 1px solid #c69a4b; }
+    .hnd-res-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; font-size: 11px; color: #d8c29e; }
+    .hnd-res-chip { background: rgba(10,6,3,0.75); border: 1px solid rgba(168,118,57,0.4); padding: 1px 5px; border-radius: 2px; }
+
+    /* ===== PATHOLOGIC 1 CLASSIC HD CINEMATIC LETTERBOX DIALOGUE ===== */
+    #frontier-ledger.p1-dialogue-mode {
+      background: transparent !important;
+      padding: 0 !important;
+      display: block !important;
+      pointer-events: none;
+    }
+    #frontier-ledger.p1-dialogue-mode .ledger-window {
+      width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important;
+      background: transparent !important; border: none !important; box-shadow: none !important;
+      display: flex !important; flex-direction: column !important; padding: 0 !important;
+    }
+    #frontier-ledger.p1-dialogue-mode .ledger-header { display: none !important; }
+    #frontier-ledger.p1-dialogue-mode #ledger-body {
+      flex: 1; display: flex; flex-direction: column; padding: 0 !important; overflow: hidden !important;
+    }
+    .p1-shell {
+      width: 100vw !important; max-width: none !important; margin: 0 !important;
+      height: 100%; display: flex; flex-direction: column; justify-content: space-between;
+      background: transparent !important; border: none !important; padding: 0 !important; box-shadow: none !important;
+    }
+    .p1-top-bar {
+      background: #060504; border-bottom: 1px solid #6b5230;
+      padding: 10px 28px; min-height: 76px; max-height: 14vh; overflow-y: auto;
+      pointer-events: auto; font-size: 12.5px; color: #a89980;
+    }
+    .p1-log-line { display: grid; grid-template-columns: 165px 1fr; gap: 16px; margin-bottom: 4px; line-height: 1.4; }
+    .p1-log-spk { color: #d4b278; font-weight: bold; text-transform: uppercase; letter-spacing: 0.7px; font-size: 11.5px; }
+    .p1-open-stage { flex: 1; pointer-events: none; background: transparent !important; }
+    .p1-bottom-bar {
+      background: #060504; border-top: 2px solid #8a6939;
+      box-shadow: 0 -10px 30px rgba(0,0,0,0.85);
+      min-height: 28vh; max-height: 36vh; pointer-events: auto;
+      display: grid; grid-template-columns: 205px 1fr; overflow: hidden;
+    }
+    .p1-portrait-col {
+      border-right: 1px solid rgba(138, 105, 57, 0.48);
+      padding: 14px 16px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 38%, rgba(44, 30, 18, 0.65), #050403 82%);
+    }
+    .p1-portrait-frame {
+      width: 118px; height: 118px; border: 1px solid #8c6d3e;
+      background: #120e0a; display: flex; align-items: center; justify-content: center;
+      overflow: hidden; margin-bottom: 8px; box-shadow: inset 0 0 18px rgba(0,0,0,0.9);
+    }
+    .p1-portrait-frame img {
+      max-width: 104px; max-height: 110px; object-fit: contain; image-rendering: pixelated;
+      filter: sepia(0.55) contrast(1.18) brightness(0.95);
+    }
+    .p1-npc-name { font-size: 13.5px; font-weight: bold; color: #e8cfa0; text-align: center; letter-spacing: 0.5px; }
+    .p1-npc-role { font-size: 11px; color: #9c8868; text-align: center; margin-top: 2px; }
+    .p1-dialog-col {
+      padding: 14px 26px 14px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+    }
+    .p1-speech {
+      font-size: 15px; line-height: 1.55; color: #efe0c4;
+      border-bottom: 1px solid rgba(138,105,57,0.32); padding-bottom: 10px;
+    }
+    .p1-choices { display: flex; flex-direction: column; gap: 5px; }
+    .p1-choice {
+      text-align: left; background: transparent; border: none; padding: 5px 8px; cursor: pointer;
+      font-family: Georgia, serif; font-size: 13.5px; color: #c7b18c; line-height: 1.38;
+      border-left: 2px solid transparent; transition: color 0.12s, border-color 0.12s, background 0.12s;
+    }
+    .p1-choice:hover {
+      color: #ffe39b; border-left-color: #e6b655; background: rgba(230, 182, 85, 0.08);
+    }
+    .p1-choice .p1-num { color: #a88044; margin-right: 7px; font-weight: bold; }
+
+    /* ===== PATHOLOGIC 2 INTERACTIVE "THOUGHTS" MIND MAP ===== */
+    .p2-layout {
+      display: grid; grid-template-columns: 200px 1fr 270px; gap: 12px; min-height: 440px;
+    }
+    .p2-sidebar {
+      background: rgba(11, 8, 6, 0.88); border: 1px solid rgba(158,110,53,0.45); padding: 10px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .p2-act-btn {
+      text-align: left; padding: 9px 10px; cursor: pointer; font-family: Georgia, serif;
+      background: rgba(22, 15, 10, 0.82); border: 1px solid rgba(158,110,53,0.34); color: #ccb897;
+    }
+    .p2-act-btn.active { border-color: #f0c36d; color: #fff1d4; background: rgba(52, 34, 18, 0.92); }
+    .p2-act-btn .p2-roman { color: #e5b55c; font-weight: bold; margin-right: 6px; }
+    .p2-stage {
+      position: relative; min-height: 440px; overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, rgba(34, 24, 16, 0.88), rgba(9, 7, 6, 0.96));
+      border: 1px solid rgba(181, 128, 60, 0.55); border-radius: 3px;
+    }
+    .p2-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .p2-node {
+      position: absolute; transform: translate(-50%, -50%);
+      width: 58px; height: 58px; border-radius: 50%; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: rgba(14, 10, 8, 0.92); color: #efe0c4; font-family: Georgia, serif;
+      transition: transform 0.14s, box-shadow 0.14s;
+    }
+    .p2-node:hover { transform: translate(-50%, -50%) scale(1.1); }
+    .p2-node.hinted   { border: 1.5px dashed rgba(196, 174, 138, 0.52); color: #9c8a70; }
+    .p2-node.known    { border: 2px solid #e6dbc7; box-shadow: 0 0 12px rgba(230, 219, 199, 0.25); }
+    .p2-node.urgent   { border: 2px solid #e25142; color: #ffd4ce; box-shadow: 0 0 16px rgba(226, 81, 66, 0.52); }
+    .p2-node.resolved { border: 2px solid #f2c45a; color: #ffebad; box-shadow: 0 0 16px rgba(242, 196, 90, 0.45); }
+    .p2-node.selected { transform: translate(-50%, -50%) scale(1.15); outline: 2px solid #fff0c2; outline-offset: 4px; }
+    .p2-node-ico { font-size: 20px; line-height: 1; }
+    .p2-node-lbl {
+      position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%);
+      white-space: nowrap; font-size: 11px; color: #dfd0b5; text-shadow: 0 1px 4px #000;
+      background: rgba(10, 7, 5, 0.78); padding: 1px 6px; border-radius: 2px;
+    }
+    .p2-detail {
+      background: rgba(12, 8, 6, 0.92); border: 1px solid rgba(181,128,60,0.52); padding: 14px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .p2-detail-state { font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; font-weight: bold; }
+    .p2-detail-title { font-size: 16px; color: #f5d286; font-weight: bold; }
+    .p2-detail-sum { font-size: 12.5px; color: #e8d9be; line-height: 1.48; font-style: italic; }
+    .p2-detail-body { font-size: 12px; color: #cbb694; line-height: 1.52; }
+
     .hidden { display: none !important; }
   </style>
 </head>
@@ -491,8 +693,8 @@
           <div>
             <b>Move / Sprint / Slide / Crouch:</b> WASD · Shift · C (move=Slide, still=Stealth) · Space<br>
             <b>High Noon Drifter Arsenal:</b> Start with <b>R&amp;C Thunderhawk [1]</b> (rapid-click to <b>Fan-the-Hammer</b>!); discover Cintia 1901, Montaraz 1899, M-12 Grasa x2, Nimurdal, Heki, V45 Grenades, Gate of Anthrakia &amp; Mask of Basilissa.<br>
-            <b>Tekaiti Bullwhip &amp; Specials:</b> <b>[F / RMB]</b> Quick-Melee Whip &amp; 220ms Timed Parry · <b>[Q]</b> Dead Man's Holster Quickdraw (3 Charges) · <b>[G]</b> Throw Corzo's Hat · <b>[V]</b> Gun Spin · <b>[X]</b> Lead/Silver/Salt · <b>[Z]</b> Heki Bow Sight<br>
-            <b>Frontier Survival &amp; Ledger:</b> <b>[H]</b> Bandage Bleeding · <b>[B]</b> 3D Camp Build · <b>[E]</b> Interact/Bounty/Mine · <b>[I/K/M/J/O]</b> Satchel / Craft / Atlas / Quests / Options · <b>F5/F9</b> Save/Load
+            <b>Tekaiti Bullwhip &amp; Specials:</b> <b>[F / V / RMB]</b> Quick-Melee Whip &amp; 220ms Timed Parry · <b>[Q]</b> Dead Man's Holster Quickdraw (3 Charges) · <b>[G]</b> Throw Corzo's Hat · <b>[X]</b> Lead/Silver/Salt · <b>[Z]</b> Heki Bow Sight<br>
+            <b>Frontier Survival &amp; Ledger:</b> <b>[H]</b> Bandage Bleeding · <b>[B]</b> 3D Camp Build · <b>[E]</b> Interact/Bounty/Mine · <b>[I/K/M/J/L/O]</b> Satchel / Craft / Atlas / Quests / Thoughts Mind Map / Options · <b>F5/F9</b> Save/Load
           </div>
         </div>
       </div>
@@ -523,6 +725,7 @@
           <button data-ledger-tab="crafting">Craft &amp; Build [K]</button>
           <button data-ledger-tab="map">Atlas [M]</button>
           <button data-ledger-tab="quests">Quests [J]</button>
+          <button data-ledger-tab="mindmap">Thoughts [L]</button>
           <button data-ledger-tab="bounties">Bounties</button>
           <button data-ledger-tab="options">Options [O]</button>
           <button id="ledger-close">Resume [Esc]</button>

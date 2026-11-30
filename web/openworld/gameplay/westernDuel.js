@@ -65,19 +65,31 @@ export class WesternDuelManager {
     return !!this.active && this.active.phase !== 'resolved';
   }
 
+  // Hide static duelist NPC whenever he has stepped into a live duel, is still fighting, or was defeated!
+  isChallengerHidden(challengerId, enemies = []) {
+    if (this.completed.has(challengerId)) return true;
+    if (this.active && this.active.challenger?.id === challengerId && this.active.phase !== 'resolved') return true;
+    if (Array.isArray(enemies) && enemies.some((e) => e.duelChallengerId === challengerId && e.hp > 0)) return true;
+    return false;
+  }
+
   startDuel(challengerId, spawnEnemyFn, playerPos, audio, toastFn) {
     const ch = DUEL_CHALLENGERS.find((c) => c.id === challengerId) || DUEL_CHALLENGERS[0];
     if (!ch) return null;
 
-    // Position opponent cleanly 11m directly in front of or at their duel spot
-    const dx = ch.wx - playerPos.x;
-    const dz = ch.wz - playerPos.z;
+    // The Challenger HIMSELF steps forward at his exact duel position (ZERO twin clone!),
+    // while the player takes 11 paces back down the street facing him!
+    const ox = ch.wx;
+    const oz = ch.wz;
+    const dx = playerPos.x - ox;
+    const dz = playerPos.z - oz;
     const dist = Math.hypot(dx, dz);
-    let ox = ch.wx, oz = ch.wz;
-    if (dist < 6 || dist > 26) {
-      ox = playerPos.x;
-      oz = playerPos.z - 11.5;
-    }
+    const dirX = dist > 0.25 ? dx / dist : 0;
+    const dirZ = dist > 0.25 ? dz / dist : 1;
+    const standoff = 11.0;
+    const playerTargetX = dist < 8.5 ? ox + dirX * standoff : playerPos.x;
+    const playerTargetZ = dist < 8.5 ? oz + dirZ * standoff : playerPos.z;
+    const playerYaw = Math.atan2(ox - playerTargetX, -(oz - playerTargetZ));
 
     const foe = spawnEnemyFn ? spawnEnemyFn(ch.enemyKind, ox, oz, true, ch.name) : null;
     if (foe) {
@@ -91,6 +103,9 @@ export class WesternDuelManager {
       enemyId: foe ? foe.id : null,
       enemy: foe,
       ox, oz,
+      playerTargetX,
+      playerTargetZ,
+      playerYaw,
       phase: 'staredown',
       elapsed: 0,
       staredownSec: ch.staredownSec,

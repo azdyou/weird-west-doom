@@ -154,9 +154,9 @@ export const ATTACK_DEFS = Object.freeze({
   },
   dynamite_lob: {
     id: 'dynamite_lob', kind: 'lob_arc', anim: 'atk', damageKind: 'explosion',
-    damage: 20, range: 24, aoeRadius: 4.4, projSpeed: 15.5, lobUpSpeed: 8.4, projTex: 'proj_grenade',
-    windup: 0.48, cooldown: 4.2, recovery: 0.44,
-    sfx: 'dynamite_throw', windupSfx: 'fuse_hiss', counterplay: 'UNPARRYABLE arcing dynamite — sprint or slide [C/Shift] out of the blast zone!',
+    damage: 18, range: 24, minRange: 9.5, aoeRadius: 4.2, projSpeed: 15.0, lobUpSpeed: 8.6, projTex: 'proj_grenade',
+    windup: 0.62, cooldown: 9.5, recovery: 0.50,
+    sfx: 'dynamite_throw', windupSfx: 'fuse_hiss', counterplay: 'Resourceful sapper dynamite — flushes cover! Sprint or slide [C/Shift] clear of the fuse!',
     parryable: false, reflectable: false, interruptible: true, unblockable: true, isAoE: true, isContact: false, parryFlash: 'blue',
   },
   deadeye_snipe: {
@@ -256,19 +256,19 @@ export const ENEMY_ARCHETYPE_MAP = Object.freeze({
   dbp_outlaw:       { archetype: 'ranged_shooter',   attacks: ['fan_fire_burst', 'deadeye_snipe', 'dash_evade_shot', 'revolver_shot'], clearance: 0.62 },
   dbp_deputy:       { archetype: 'defender',         attacks: ['shield_bash', 'buckshot_blast', 'deadeye_snipe', 'revolver_shot'], clearance: 0.65 },
   dbp_desperado:    { archetype: 'ambusher',         attacks: ['buckshot_blast', 'dash_evade_shot', 'fan_fire_burst', 'claw_swipe'], clearance: 0.62 },
-  dbp_gatling:      { archetype: 'ranged_shooter',   attacks: ['gatling_volley', 'dynamite_lob', 'fan_fire_burst'], clearance: 0.70 },
+  dbp_gatling:      { archetype: 'ranged_shooter',   attacks: ['gatling_volley', 'fan_fire_burst', 'revolver_shot'], clearance: 0.70 },
   dbp_demon:        { archetype: 'heavy_bruiser',    attacks: ['heavy_stomp', 'seismic_fissure', 'di_hellfire_spread', 'claw_swipe'], clearance: 0.85 },
   dbp_cannonier:    { archetype: 'heavy_bruiser',    attacks: ['dynamite_lob', 'seismic_fissure', 'di_cluster_barrage', 'gatling_volley'], clearance: 1.05 },
   dbp_cursed:       { archetype: 'teleporter',       attacks: ['void_blink_strike', 'hellfire_spiral', 'di_nightmare_salvo'], clearance: 0.62 },
   dbp_burt:         { archetype: 'heavy_bruiser',    attacks: ['gatling_volley', 'dynamite_lob', 'seismic_fissure', 'di_cluster_barrage', 'heavy_stomp'], clearance: 1.05 },
-  fist_bandito:     { archetype: 'trapper',          attacks: ['dynamite_lob', 'lay_hex_trap', 'fan_fire_burst', 'revolver_shot'], clearance: 0.62 },
-  fist_rowdy:       { archetype: 'ambusher',         attacks: ['buckshot_blast', 'dash_evade_shot', 'dynamite_lob', 'claw_swipe'], clearance: 0.62 },
+  fist_bandito:     { archetype: 'trapper',          attacks: ['lay_hex_trap', 'dynamite_lob', 'fan_fire_burst', 'revolver_shot'], clearance: 0.62 },
+  fist_rowdy:       { archetype: 'ambusher',         attacks: ['buckshot_blast', 'dash_evade_shot', 'fan_fire_burst', 'claw_swipe'], clearance: 0.62 },
   fist_gunslinger:  { archetype: 'ranged_shooter',   attacks: ['deadeye_snipe', 'fan_fire_burst', 'dash_evade_shot', 'revolver_shot'], clearance: 0.62 },
-  fist_zeke:        { archetype: 'exploder',         attacks: ['dynamite_lob', 'tnt_fuse_blast', 'revolver_shot'], clearance: 0.62 },
+  fist_zeke:        { archetype: 'exploder',         attacks: ['tnt_fuse_blast', 'dynamite_lob', 'revolver_shot'], clearance: 0.62 },
   fist_wraith:      { archetype: 'aerial_attacker',  attacks: ['aerial_swoop', 'hellfire_spiral', 'di_nightmare_salvo'], clearance: 0.55 },
   fist_maulotaur:   { archetype: 'heavy_bruiser',    attacks: ['seismic_fissure', 'heavy_stomp', 'di_hellfire_spread', 'sound_lunge'], clearance: 1.15 },
   r667_cultist:     { archetype: 'support',          attacks: ['ally_heal_chant', 'hellfire_spiral', 'di_hellfire_spread'], clearance: 0.62 },
-  r667_shadow:      { archetype: 'teleporter',       attacks: ['void_blink_strike', 'hellfire_spiral', 'di_nightmare_salvo'], clearance: 0.58 },
+  r667_shadow:      { archetype: 'teleporter',       attacks: ['void_blink_strike', 'hellfire_spiral', 'di_nightmare_salvo'], clearance: 0.58, gazeTriggered: true },
   r667_priest:      { archetype: 'summoner',         attacks: ['summon_vermin', 'hellfire_spiral', 'preacher_censer_hex', 'ally_heal_chant'], clearance: 0.64 },
   r667_incarnate:   { archetype: 'stalker',          attacks: ['sound_lunge', 'seismic_fissure', 'di_cluster_barrage', 'void_blink_strike'], clearance: 0.95 },
   // Authentic BLOOM (Monolith Blood + DOOM) Cosmic Horrors & Bosses!
@@ -277,9 +277,9 @@ export const ENEMY_ARCHETYPE_MAP = Object.freeze({
   bloom_gargoyle:   { archetype: 'aerial_attacker',  attacks: ['aerial_swoop', 'di_hellfire_spread', 'hellfire_spiral'], clearance: 0.72, displayName: 'Abyssal Stone Gargoyle' },
   bloom_tchernobog: { archetype: 'heavy_bruiser',    attacks: ['leviathan_star_maw', 'seismic_fissure', 'hellfire_spiral', 'di_cluster_barrage', 'preacher_censer_hex'], clearance: 1.25, displayName: 'Tchernobog, The Dark God' },
   // NEW BLOOM Hybrid Monsters (GhostRevs + Cacoyles) & Ashes 2063 Wasteland Raider (RIP2)!
-  bloom_reaper:     { archetype: 'teleporter',       attacks: ['void_blink_strike', 'preacher_censer_hex', 'wendigo_rend'], clearance: 0.68, displayName: 'Scythe Reaper (BLOOM Hybrid)' },
+  bloom_reaper:     { archetype: 'teleporter',       attacks: ['void_blink_strike', 'preacher_censer_hex', 'wendigo_rend'], clearance: 0.68, gazeTriggered: true, displayName: 'Scythe Reaper (Gaze Stalker)' },
   bloom_cacoyle:    { archetype: 'aerial_attacker',  attacks: ['aerial_swoop', 'hellfire_spiral', 'di_nightmare_salvo'], clearance: 0.78, displayName: 'Horned Cacoyle (BLOOM Hybrid)' },
-  ashes_raider:     { archetype: 'ranged_shooter',   attacks: ['buckshot_blast', 'dynamite_lob', 'fan_fire_burst', 'gatling_volley'], clearance: 0.62, displayName: 'Wasteland Raider (Ashes 2063)' },
+  ashes_raider:     { archetype: 'ranged_shooter',   attacks: ['buckshot_blast', 'dash_evade_shot', 'fan_fire_burst', 'gatling_volley'], clearance: 0.62, displayName: 'Wasteland Raider (Ashes 2063)' },
 });
 
 // Authentic DOOM Infinite Monster Traits ported directly from ZSCRIPT/zConstants.zsc (MTRAIT_*)!
@@ -336,22 +336,39 @@ export function chooseEnemyAttack(enemy, dist, hasLos, alliesNeedingHeal, active
     'blitz_nova', 'burst_sequence', 'lob_arc', 'sniper_shot', 'spiral_ring', 'ground_wave',
   ]);
 
+  const desperate = (enemy.hp / Math.max(1, enemy.maxHp)) < 0.36;
   for (const id of list) {
     const def = ATTACK_DEFS[id];
     if (!def) continue;
     if ((enemy.attackCds?.[id] || 0) > 0) continue;
     if (dist > def.range) continue;
+    if (def.minRange && dist < def.minRange) continue;
+
+    // Resourceful Dynamite Logic: ONLY throw dynamite to flush player behind cover OR at tactical mid-long range!
+    if (def.kind === 'lob_arc') {
+      if (dist < 9.5) continue;
+      const wLob = !hasLos ? 2.8 : 0.45;
+      ready.push({ def, w: wLob });
+      continue;
+    }
 
     if (meleeKinds.has(def.kind)) {
-      if (def.kind !== 'close_blast' || hasLos) ready.push({ def, w: dist <= 7.5 ? 2.4 : 1.0 });
+      if (def.kind !== 'close_blast' || hasLos) {
+        // DOOM Infinite AttackCloseRange bias when player closes distance!
+        ready.push({ def, w: dist <= 7.0 ? 2.8 : 0.9 });
+      }
     } else if (gapKinds.has(def.kind)) {
       if (def.kind === 'strafe_dash' && !hasLos) continue;
-      ready.push({ def, w: 1.65 });
+      ready.push({ def, w: desperate ? 2.2 : 1.55 });
     } else if (rangedKinds.has(def.kind)) {
-      if (!hasLos && def.kind !== 'lob_arc' && def.kind !== 'ground_wave') continue;
-      // Favor signature / tactical specials over generic single revolver_shot!
-      const sigBonus = def.id === 'revolver_shot' ? 0.65 : 1.75;
-      ready.push({ def, w: sigBonus });
+      if (!hasLos && def.kind !== 'ground_wave') continue;
+      // DOOM Infinite AttackLongRange & AttackDesperation weighting!
+      let w = def.id === 'revolver_shot' ? 0.65 : 1.65;
+      if (def.kind === 'sniper_shot' && dist >= 14) w = 2.4;
+      if (desperate && (def.kind === 'blitz_nova' || def.kind === 'spiral_ring' || def.kind === 'cluster_bomb' || def.kind === 'burst_sequence')) {
+        w *= 1.6;
+      }
+      ready.push({ def, w });
     }
   }
 

@@ -18,28 +18,28 @@ export const RARITY_IDENTITY = Object.freeze({
 
 export const ARMOR_CATALOG = Object.freeze({
   none: {
-    id: 'none', name: 'Drifter Canvas Coat', rarity: 'standard', setId: 'drifter',
+    id: 'none', name: 'Drifter Canvas Coat', rarity: 'standard', role: 'balanced', setId: 'drifter',
     maxDurability: 60, moveMult: 1.04,
     resist: { ballistic: 0.08, melee: 0.08, fire: 0.05, occult: 0.05, explosion: 0.0 },
     tradeoff: 'Light & fast (+4% speed), minimal heavy-fire protection.',
     activeAbility: null,
   },
   marshal_cuirass: {
-    id: 'marshal_cuirass', name: 'Marshal Ironclad Cuirass', rarity: 'exotic', setId: 'marshal', iconSpr: 'drla_armor_blue',
+    id: 'marshal_cuirass', name: 'Marshal Ironclad Cuirass', rarity: 'exotic', role: 'defensive', setId: 'marshal', iconSpr: 'drla_armor_blue',
     maxDurability: 140, moveMult: 0.92,
     resist: { ballistic: 0.38, melee: 0.25, fire: 0.15, occult: 0.10, explosion: 0.28 },
     tradeoff: 'Heavy forged steel plate (-8% sprint speed, absorbs 38% gunfire!).',
     activeAbility: { id: 'brace', name: 'Iron Brace', cooldown: 18, duration: 4.5, dmgReduction: 0.45, desc: 'Halves incoming gunfire & prevents knockback for 4.5s.' },
   },
   brimstone_duster: {
-    id: 'brimstone_duster', name: 'Brimstone Ward Duster', rarity: 'unique', setId: 'inquisitor',
+    id: 'brimstone_duster', name: 'Brimstone Ward Duster', rarity: 'unique', role: 'defensive', setId: 'inquisitor',
     maxDurability: 110, moveMult: 1.00,
     resist: { ballistic: 0.16, melee: 0.14, fire: 0.52, occult: 0.45, explosion: 0.22 },
     tradeoff: 'Charred wards dampen occult & hellfire (-45%), thin vs steel shot.',
     activeAbility: { id: 'ward_purge', name: 'Ward Purge', cooldown: 20, duration: 5.0, purgePressure: 25, desc: 'Purges 25 Supernatural Pressure & reflects 30% occult damage.' },
   },
   prospector_rig: {
-    id: 'prospector_rig', name: 'Silverton Prospector Rig', rarity: 'superior', setId: 'prospector', iconSpr: 'drla_armor_green',
+    id: 'prospector_rig', name: 'Silverton Prospector Rig', rarity: 'superior', role: 'defensive', setId: 'prospector', iconSpr: 'drla_armor_green',
     maxDurability: 125, moveMult: 0.96,
     resist: { ballistic: 0.22, melee: 0.34, fire: 0.28, occult: 0.18, explosion: 0.38 },
     tradeoff: 'Reinforced blast apron (-38% TNT & trap damage, +25% ore yield).',
@@ -47,26 +47,55 @@ export const ARMOR_CATALOG = Object.freeze({
     activeAbility: { id: 'flare_shield', name: 'Lantern Surge', cooldown: 16, duration: 6.0, desc: 'Illuminates dark shafts & grants +25% melee stagger resistance.' },
   },
   blood_shroud: {
-    id: 'blood_shroud', name: 'Hollow Sun Blood Shroud', rarity: 'demonic', setId: 'inquisitor',
-    maxDurability: 95, moveMult: 1.06,
+    id: 'blood_shroud', name: 'Hollow Sun Blood Shroud', rarity: 'demonic', role: 'offensive', setId: 'inquisitor',
+    maxDurability: 95, moveMult: 1.06, dmgMult: 1.12,
     resist: { ballistic: 0.14, melee: 0.18, fire: 0.35, occult: 0.55, explosion: 0.10 },
-    tradeoff: 'Fast (+6% speed) & heals +6 HP on kill, but raises Occult Pressure slowly.',
+    tradeoff: 'Fast (+6% speed), +12% weapon damage & heals +6 HP on kill.',
     healOnKill: 6,
     activeAbility: { id: 'crimson_step', name: 'Crimson Dash', cooldown: 14, duration: 3.5, desc: 'Momentary phase momentum (+25% move speed & rapid stamina regen).' },
   },
   ashes_scavenger_mail: {
-    id: 'ashes_scavenger_mail', name: 'Ashes Wasteland Leather Mail', rarity: 'superior', setId: 'drifter', iconSpr: 'ashes_armor',
+    id: 'ashes_scavenger_mail', name: 'Ashes Wasteland Leather Mail', rarity: 'superior', role: 'balanced', setId: 'drifter', iconSpr: 'ashes_armor',
     maxDurability: 118, moveMult: 1.02,
     resist: { ballistic: 0.24, melee: 0.28, fire: 0.22, occult: 0.15, explosion: 0.20 },
     tradeoff: 'Scavenged road armor from Ashes 2063 — balanced protection with zero speed penalty.',
     activeAbility: { id: 'scav_patch', name: 'Field Patch', cooldown: 20, duration: 4.0, desc: 'Reinforces plates & resists bleeding trauma for 4s.' },
   },
   hd_tactical_cuirass: {
-    id: 'hd_tactical_cuirass', name: 'HD Tactical Iron Vest', rarity: 'exotic', setId: 'marshal', iconSpr: 'hd_tactical_vest',
+    id: 'hd_tactical_cuirass', name: 'HD Tactical Iron Vest', rarity: 'exotic', role: 'defensive', setId: 'marshal', iconSpr: 'hd_tactical_vest',
     maxDurability: 155, moveMult: 0.94,
     resist: { ballistic: 0.44, melee: 0.22, fire: 0.14, occult: 0.12, explosion: 0.32 },
     tradeoff: 'Hideous Destructor ballistic plate vest — stops heavy gunfire & reduces bleeding chance.',
     activeAbility: { id: 'brace', name: 'Ballistic Stance', cooldown: 18, duration: 4.5, dmgReduction: 0.45, desc: 'Absorbs heavy gunfire impacts for 4.5s.' },
+  },
+  // ---- DOOM INFINITE & DOOMRL ARSENAL OFFENSIVE / DEFENSIVE CROSSOVER ARMORS ----
+  di_retaliation_plate: {
+    id: 'di_retaliation_plate', name: 'DOOM Infinite Retaliation Plate', rarity: 'unique', role: 'offensive', setId: 'marshal', iconSpr: 'drla_armor_blue',
+    maxDurability: 150, moveMult: 0.96, dmgMult: 1.15, retaliateDmg: 28,
+    resist: { ballistic: 0.32, melee: 0.36, fire: 0.25, occult: 0.20, explosion: 0.24 },
+    tradeoff: 'OFFENSIVE: Taking a hit unleashes a retaliatory shockwave (28 dmg + stagger) & +15% weapon power!',
+    activeAbility: { id: 'retaliation_nova', name: 'Thorns Nova', cooldown: 16, duration: 5.0, desc: 'Doubles retaliatory shockwave blast & boosts firepower for 5s.' },
+  },
+  drla_power_cuirass: {
+    id: 'drla_power_cuirass', name: 'DRLA Commando Power Armor', rarity: 'exotic', role: 'offensive', setId: 'drifter', iconSpr: 'drla_armor_green',
+    maxDurability: 135, moveMult: 1.00, dmgMult: 1.22, rateMult: 0.92,
+    resist: { ballistic: 0.26, melee: 0.28, fire: 0.38, occult: 0.16, explosion: 0.30 },
+    tradeoff: 'OFFENSIVE: Servo-assisted DRLA rig — +22% firearm & whip damage, +8% fire cadence, -38% fire.',
+    activeAbility: { id: 'overdrive', name: 'Overdrive Surge', cooldown: 18, duration: 6.5, desc: '+30% weapon fire rate & +20% damage for 6.5s.' },
+  },
+  di_flesh_carapace: {
+    id: 'di_flesh_carapace', name: 'DOOM Infinite Flesh Carapace', rarity: 'demonic', role: 'offensive', setId: 'inquisitor', iconSpr: 'ashes_armor',
+    maxDurability: 120, moveMult: 1.05, meleeBonus: 1.28, healOnKill: 4, armorOnKill: 8,
+    resist: { ballistic: 0.18, melee: 0.34, fire: 0.28, occult: 0.42, explosion: 0.14 },
+    tradeoff: 'OFFENSIVE: Living gore-weave regrows +8 Armor & +4 HP every kill; +28% Tekaiti Whip damage!',
+    activeAbility: { id: 'blood_frenzy', name: 'Blood Carapace', cooldown: 16, duration: 5.0, desc: 'Doubles kill-regen and grants fierce melee lifesteal for 5s.' },
+  },
+  di_survival_aegis: {
+    id: 'di_survival_aegis', name: 'DOOM Infinite Survival Aegis', rarity: 'relic', role: 'defensive', setId: 'prospector', iconSpr: 'hd_tactical_vest',
+    maxDurability: 175, moveMult: 0.95, cheatDeath: true,
+    resist: { ballistic: 0.36, melee: 0.36, fire: 0.36, occult: 0.36, explosion: 0.42 },
+    tradeoff: 'DEFENSIVE: Fatal-Hit Save (survive a lethal blow once per 45s at 28 HP + shockwave clear!).',
+    activeAbility: { id: 'aegis_dome', name: 'Aegis Ward', cooldown: 22, duration: 5.0, dmgReduction: 0.55, desc: 'Heavy damage dampening across all elements for 5s.' },
   },
 });
 
@@ -257,9 +286,11 @@ export class EquipmentAndModManager {
     }
     const set = this.getActiveSetBonus();
     if (set?.id === 'marshal' && key === 'ballistic') resist += 0.12;
-    if (this.abilityActiveId === 'brace' && this.abilityActiveTimer > 0) resist += 0.35;
+    if ((this.abilityActiveId === 'brace' || this.abilityActiveId === 'aegis_dome') && this.abilityActiveTimer > 0) {
+      resist += this.abilityActiveId === 'aegis_dome' ? 0.45 : 0.35;
+    }
     if (damageKind === 'hazard') resist = Math.max(resist, b.hazardResist || 0);
-    return Math.min(0.80, Math.max(0, resist));
+    return Math.min(0.82, Math.max(0, resist));
   }
 
   absorbArmorDamage(rawDmg, damageKind = 'gunfire') {
@@ -269,6 +300,30 @@ export class EquipmentAndModManager {
       this.armorDurability = Math.max(0, this.armorDurability - Math.max(1, Math.round(absorbed * 0.65)));
     }
     return Math.max(1, Math.round(rawDmg - absorbed));
+  }
+
+  // DOOM Infinite Survival Aegis fatal-hit cheat-death save + Flesh Carapace kill-regen!
+  trySurvivalSave() {
+    const a = this.getArmor();
+    if (!a.cheatDeath || (this.survivalSaveCd || 0) > 0) return false;
+    this.survivalSaveCd = 45.0;
+    this.armorDurability = Math.max(25, Math.round(a.maxDurability * 0.45));
+    return true;
+  }
+
+  onEnemyKilled() {
+    const a = this.getArmor();
+    if (a.armorOnKill && this.armorDurability < a.maxDurability) {
+      const mult = (this.abilityActiveId === 'blood_frenzy' && this.abilityActiveTimer > 0) ? 2 : 1;
+      this.armorDurability = Math.min(a.maxDurability, this.armorDurability + a.armorOnKill * mult);
+    }
+  }
+
+  getRetaliationDamage() {
+    const a = this.getArmor();
+    if (!a.retaliateDmg || this.armorDurability <= 0) return 0;
+    const mult = (this.abilityActiveId === 'retaliation_nova' && this.abilityActiveTimer > 0) ? 2.0 : 1.0;
+    return Math.round(a.retaliateDmg * mult);
   }
 
   triggerArmorAbility(director, audio) {
@@ -292,6 +347,7 @@ export class EquipmentAndModManager {
 
   update(dt) {
     this.abilityCd = Math.max(0, this.abilityCd - dt);
+    this.survivalSaveCd = Math.max(0, (this.survivalSaveCd || 0) - dt);
     if (this.abilityActiveTimer > 0) {
       this.abilityActiveTimer = Math.max(0, this.abilityActiveTimer - dt);
       if (this.abilityActiveTimer <= 0) this.abilityActiveId = null;
@@ -340,34 +396,46 @@ export class EquipmentAndModManager {
   getWeaponModifiers(weaponId) {
     const entry = this.weaponMods[weaponId];
     const out = { dmgMult: 1.0, occultMult: 1.0, spreadMult: 1.0, rateMult: 1.0, critMult: 1.0, magAdd: 0, pelletsAdd: 0, assemblyName: null, codes: [] };
-    if (!entry) return out;
-    out.codes = [...entry.codes];
-    for (const code of entry.codes) {
-      const m = Object.values(MODPACK_DEFS).find((d) => d.code === code);
-      if (!m) continue;
-      if (m.dmgMult) out.dmgMult *= m.dmgMult;
-      if (m.occultMult) out.occultMult *= m.occultMult;
-      if (m.spreadMult) out.spreadMult *= m.spreadMult;
-      if (m.rateMult) out.rateMult *= m.rateMult;
-      if (m.critMult) out.critMult *= m.critMult;
-      if (m.magAdd) out.magAdd += m.magAdd;
-      if (m.pelletsAdd) out.pelletsAdd += m.pelletsAdd;
-    }
-    if (entry.assemblyId) {
-      const asm = WEAPON_ASSEMBLIES.find((a) => a.id === entry.assemblyId);
-      if (asm) {
-        out.assemblyName = asm.name;
-        if (asm.mods.dmgMult) out.dmgMult *= asm.mods.dmgMult;
-        if (asm.mods.occultMult) out.occultMult *= asm.mods.occultMult;
-        if (asm.mods.spreadMult) out.spreadMult *= asm.mods.spreadMult;
-        if (asm.mods.rateMult) out.rateMult *= asm.mods.rateMult;
-        if (asm.mods.critMult) out.critMult *= asm.mods.critMult;
-        if (asm.mods.magAdd) out.magAdd += asm.mods.magAdd;
-        if (asm.mods.pelletsAdd) out.pelletsAdd += asm.mods.pelletsAdd;
+    if (entry) {
+      out.codes = [...entry.codes];
+      for (const code of entry.codes) {
+        const m = Object.values(MODPACK_DEFS).find((d) => d.code === code);
+        if (!m) continue;
+        if (m.dmgMult) out.dmgMult *= m.dmgMult;
+        if (m.occultMult) out.occultMult *= m.occultMult;
+        if (m.spreadMult) out.spreadMult *= m.spreadMult;
+        if (m.rateMult) out.rateMult *= m.rateMult;
+        if (m.critMult) out.critMult *= m.critMult;
+        if (m.magAdd) out.magAdd += m.magAdd;
+        if (m.pelletsAdd) out.pelletsAdd += m.pelletsAdd;
+      }
+      if (entry.assemblyId) {
+        const asm = WEAPON_ASSEMBLIES.find((a) => a.id === entry.assemblyId);
+        if (asm) {
+          out.assemblyName = asm.name;
+          if (asm.mods.dmgMult) out.dmgMult *= asm.mods.dmgMult;
+          if (asm.mods.occultMult) out.occultMult *= asm.mods.occultMult;
+          if (asm.mods.spreadMult) out.spreadMult *= asm.mods.spreadMult;
+          if (asm.mods.rateMult) out.rateMult *= asm.mods.rateMult;
+          if (asm.mods.critMult) out.critMult *= asm.mods.critMult;
+          if (asm.mods.magAdd) out.magAdd += asm.mods.magAdd;
+          if (asm.mods.pelletsAdd) out.pelletsAdd += asm.mods.pelletsAdd;
+        }
       }
     }
     const set = this.getActiveSetBonus();
     if (set?.id === 'inquisitor') out.occultMult *= 1.30;
+    const armor = this.getArmor();
+    if (this.armorDurability > 0) {
+      if (armor.dmgMult) out.dmgMult *= armor.dmgMult;
+      if (armor.rateMult) out.rateMult *= armor.rateMult;
+    }
+    if (this.abilityActiveId === 'overdrive' && this.abilityActiveTimer > 0) {
+      out.dmgMult *= 1.20;
+      out.rateMult *= 0.72;
+    } else if (this.abilityActiveId === 'retaliation_nova' && this.abilityActiveTimer > 0) {
+      out.dmgMult *= 1.18;
+    }
     const boots = this.getBoots();
     if (boots.spreadMult) out.spreadMult *= boots.spreadMult;
     return out;

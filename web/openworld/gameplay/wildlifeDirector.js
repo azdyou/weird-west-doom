@@ -237,14 +237,21 @@ export class WildlifeDirector {
     a.stateTimer -= dt;
     const base = a.kind; // horse_bay or horse_pinto
 
-    // React if player rushes very close to a wild horse!
-    if (!a.corralBounds && distP < 6.5 && a.state !== 'flee') {
+    // React if player rushes close to a wild horse — turn AWAY from player showing rear/rump!
+    if (!a.corralBounds && distP < 8.0 && a.state !== 'flee') {
       a.state = 'flee';
-      a.stateTimer = 3.6 + Math.random() * 2.0;
-      a.yaw = Math.atan2(a.wz - playerPos.z, a.wx - playerPos.x) + (Math.random() - 0.5) * 0.45;
+      a.stateTimer = 3.8 + Math.random() * 2.0;
+      a.yaw = Math.atan2(a.wz - playerPos.z, a.wx - playerPos.x) + (Math.random() - 0.5) * 0.25;
       a.historyStates.add('flee');
       a.historyStates.add('gallop');
       if (a.soundCd <= 0) { audio?.playAttackSfx('horse_whinny', 0.42); a.soundCd = 6; }
+    } else if (a.state === 'flee' && distP < 18.0 && !a.corralBounds) {
+      // Continuously steer cleanly away from player so fleeing horses NEVER crab-walk sideways!
+      const awayYaw = Math.atan2(a.wz - playerPos.z, a.wx - playerPos.x);
+      let turn = awayYaw - a.yaw;
+      while (turn > Math.PI) turn -= Math.PI * 2;
+      while (turn < -Math.PI) turn += Math.PI * 2;
+      a.yaw += turn * Math.min(1, dt * 4.5);
     }
 
     if (a.stateTimer <= 0) {
@@ -284,25 +291,65 @@ export class WildlifeDirector {
 
     this._moveGrounded(a, targetSpd, dt, cols);
 
-    // Speed-matched animation frames (NEVER slides with stationary legs!)
+    // Speed-matched + TRUE 8-DIRECTION Camera-Relative Angle Sprites (from Fistful 3D MD3 models!)
     const strideRate = a.speed > 5.0 ? 11.5 : a.speed > 2.5 ? 7.8 : a.speed > 0.3 ? 4.8 : 1.6;
     a.animTime += dt * strideRate;
     const stepIdx = Math.floor(a.animTime) % 2;
 
-    if (a.state === 'graze') {
+    const angToPlayer = Math.atan2(playerPos.z - a.wz, playerPos.x - a.wx);
+    let rel = a.yaw - angToPlayer;
+    while (rel > Math.PI) rel -= Math.PI * 2;
+    while (rel < -Math.PI) rel += Math.PI * 2;
+    const absRel = Math.abs(rel);
+    // Screen-left/right sign: when rel > 0 horse moves to camera's LEFT; flipX mirrors right-facing textures cleanly
+    const moveRight = rel < 0;
+
+    if (a.state === 'graze' && absRel >= 0.85 && absRel <= 2.30) {
       a.tex = `${base}_graze`;
+      a.w = 2.35; a.h = 2.10;
+      a.flipX = moveRight;
       a.tilt = 0;
-    } else if (a.speed > 5.0) {
-      a.tex = stepIdx === 0 ? `${base}_gallop1` : `${base}_gallop2`;
-      a.tilt = stepIdx === 0 ? 0.04 : -0.04;
-    } else if (a.speed > 0.35) {
-      a.tex = stepIdx === 0 ? `${base}_walk1` : `${base}_walk2`;
+    } else if (absRel >= 2.58) {
+      // Facing straight AWAY from player -> authentic 3D-rendered rear rump & swishing tail!
+      a.tex = a.speed > 0.45
+        ? (stepIdx === 0 ? `${base}_back_run1` : `${base}_back_run2`)
+        : `${base}_back`;
+      a.w = 0.96; a.h = 2.02;
+      a.flipX = false;
+      a.tilt = a.speed > 4.5 ? (stepIdx === 0 ? 0.035 : -0.035) : 0;
+    } else if (absRel >= 1.98) {
+      // Rear-quarter 3/4 view turning away from player (hindquarters & tail facing camera!)
+      a.tex = (a.speed > 0.45 && stepIdx === 1) ? `${base}_back_q_run1` : `${base}_back_q`;
+      a.w = 2.05; a.h = 2.02;
+      a.flipX = !moveRight;
+      a.tilt = a.speed > 4.5 ? (stepIdx === 0 ? 0.03 : -0.03) : 0;
+    } else if (absRel <= 0.44) {
+      // Facing directly AT player -> authentic 3D-rendered front chest & head!
+      a.tex = `${base}_front`;
+      a.w = 0.88; a.h = 2.12;
+      a.flipX = false;
+      a.tilt = a.speed > 4.5 ? (stepIdx === 0 ? 0.03 : -0.03) : 0;
+    } else if (absRel <= 1.02) {
+      // Front-quarter 3/4 view angling toward player!
+      a.tex = `${base}_front_q`;
+      a.w = 1.76; a.h = 2.10;
+      a.flipX = !moveRight;
       a.tilt = 0;
     } else {
-      // Idle breathing, ear/head & tail sway cycling real HRS1A0..D0!
-      const idleIdx = (Math.floor(a.animTime) % 4) + 1;
-      a.tex = `${base}_${idleIdx}`;
-      a.tilt = 0;
+      // True broadside profile (parallel to camera!)
+      a.w = 2.35; a.h = 2.10;
+      a.flipX = moveRight;
+      if (a.speed > 5.0) {
+        a.tex = stepIdx === 0 ? `${base}_gallop1` : `${base}_gallop2`;
+        a.tilt = stepIdx === 0 ? 0.04 : -0.04;
+      } else if (a.speed > 0.35) {
+        a.tex = stepIdx === 0 ? `${base}_walk1` : `${base}_walk2`;
+        a.tilt = 0;
+      } else {
+        const idleIdx = (Math.floor(a.animTime) % 4) + 1;
+        a.tex = `${base}_${idleIdx}`;
+        a.tilt = 0;
+      }
     }
   }
 

@@ -17,44 +17,50 @@ import { generateObsidianGrammarLayout } from './obsidianGrammarDungeon.js';
 export const DUNGEON_ARCHETYPES = Object.freeze({
   mine_tunnel: {
     id: 'mine_tunnel', label: 'Silver Mine Depths',
-    wallTex: 'di_stone_wall', altWallTex: 'cave_rock', floorTex: 'di_flat_stone', ceilTex: 'di_flat_ceil',
-    trimTex: 'di_hell_trim', accentTex: 'di_tech_wall',
-    wallH: 5.0, lightCol: [0.92, 0.64, 0.32], foeRegion: 'black_hollow_mine', bossKind: 'r667_incarnate',
+    wallTex: 'cave_rock', altWallTex: 'dark_timber', floorTex: 'di_flat_stone', ceilTex: 'dark_timber',
+    trimTex: 'dark_timber', accentTex: 'ore_silver',
+    wallH: 4.8, lightCol: [1.0, 0.74, 0.34], fogTint: [0.11, 0.08, 0.04], landmarkLabel: 'Timbered Ore Shafts',
+    foeRegion: 'black_hollow_mine', bossKind: 'r667_incarnate',
     hasRails: true, hasOre: true, hasCells: false, hasPillars: false, hasRift: false,
   },
   natural_cave: {
     id: 'natural_cave', label: 'Crimson Cavern Rift',
-    wallTex: 'di_brick_wall', altWallTex: 'mesa_rock', floorTex: 'di_flat_stone', ceilTex: 'cave_rock',
-    trimTex: 'di_stone_wall', accentTex: 'di_hell_trim',
-    wallH: 5.8, lightCol: [0.76, 0.72, 0.60], foeRegion: 'chaco_canyon', bossKind: 'dbp_cursed',
+    wallTex: 'mesa_rock', altWallTex: 'di_brick_wall', floorTex: 'di_flat_stone', ceilTex: 'cave_rock',
+    trimTex: 'mesa_rock', accentTex: 'di_hell_trim',
+    wallH: 5.9, lightCol: [0.96, 0.56, 0.38], fogTint: [0.13, 0.06, 0.04], landmarkLabel: 'Red Sandstone Grotto',
+    foeRegion: 'chaco_canyon', bossKind: 'dbp_cursed',
     hasRails: false, hasOre: true, hasWaterPool: true, hasStalagmites: true,
   },
   occult_crypt: {
     id: 'occult_crypt', label: 'DOOM Infinite Hell Crypt',
     wallTex: 'di_hell_wall', altWallTex: 'di_stone_wall', floorTex: 'di_flat_marble', ceilTex: 'di_flat_ceil',
     trimTex: 'di_hell_trim', accentTex: 'di_cursed_wall',
-    wallH: 6.0, lightCol: [0.90, 0.56, 0.28], foeRegion: 'tempio_diablo', bossKind: 'dbp_demon',
+    wallH: 6.1, lightCol: [1.0, 0.42, 0.22], fogTint: [0.14, 0.04, 0.03], landmarkLabel: 'Brimstone Catacomb',
+    foeRegion: 'tempio_diablo', bossKind: 'dbp_demon',
     hasPillars: true, hasShrines: true, hasTnt: true,
   },
   ancient_ruins: {
     id: 'ancient_ruins', label: 'Eschaton Marble Sanctum',
-    wallTex: 'dfu_dungeon_stone', altWallTex: 'di_hell_wall', floorTex: 'di_flat_marble', ceilTex: 'di_flat_ceil',
-    trimTex: 'di_hell_trim', accentTex: 'bloom_occult_arch',
-    wallH: 5.6, lightCol: [0.92, 0.72, 0.42], foeRegion: 'eschaton_monolith', bossKind: 'fist_maulotaur',
+    wallTex: 'dfu_dungeon_stone', altWallTex: 'di_flat_marble', floorTex: 'di_flat_marble', ceilTex: 'di_flat_ceil',
+    trimTex: 'bank_stone', accentTex: 'bloom_occult_arch',
+    wallH: 5.8, lightCol: [0.56, 0.94, 0.86], fogTint: [0.04, 0.10, 0.09], landmarkLabel: 'Jade Marble Temple',
+    foeRegion: 'eschaton_monolith', bossKind: 'fist_maulotaur',
     hasPillars: true, hasShrines: true, hasOre: false,
   },
   fort_basement: {
     id: 'fort_basement', label: 'Iron Tech-Cellar & Gaol',
-    wallTex: 'dfu_dungeon_stone', altWallTex: 'di_tech_wall', floorTex: 'di_flat_metal', ceilTex: 'di_flat_tech',
-    trimTex: 'di_stone_wall', accentTex: 'dbp30_vault_safe',
-    wallH: 4.9, lightCol: [0.88, 0.64, 0.34], foeRegion: 'corbucci_fort', bossKind: 'dbp_burt',
+    wallTex: 'di_tech_wall', altWallTex: 'dfu_dungeon_stone', floorTex: 'di_flat_metal', ceilTex: 'di_flat_tech',
+    trimTex: 'di_flat_metal', accentTex: 'dbp30_vault_safe',
+    wallH: 4.9, lightCol: [0.60, 0.82, 1.0], fogTint: [0.05, 0.07, 0.12], landmarkLabel: 'Riveted Iron Vault',
+    foeRegion: 'corbucci_fort', bossKind: 'dbp_burt',
     hasCells: true, hasTnt: true, hasCrates: true,
   },
   supernatural_sanctum: {
     id: 'supernatural_sanctum', label: 'Cursed Infinity Sanctum',
     wallTex: 'di_cursed_wall', altWallTex: 'di_hell_wall', floorTex: 'di_cursed_floor', ceilTex: 'di_flat_ceil',
     trimTex: 'di_hell_trim', accentTex: 'di_stone_wall',
-    wallH: 6.4, lightCol: [0.76, 0.60, 0.40], foeRegion: 'weeping_cross', bossKind: 'r667_priest',
+    wallH: 6.5, lightCol: [0.84, 0.56, 1.0], fogTint: [0.08, 0.05, 0.13], landmarkLabel: 'Astral Rift Cathedral',
+    foeRegion: 'weeping_cross', bossKind: 'r667_priest',
     hasRift: true, hasPillars: true, hasShrines: true,
   },
 });
@@ -147,6 +153,8 @@ export class DungeonExpedition {
     this.discoveredRooms = new Set(['0,0']);
     this.ambushTriggers = []; // { id, fired, spawns: [...] }
     this.pickups = [];       // Floating key/token/relic pickups synced cleanly with sprites!
+    this.tntBarrels = [];    // Borderlands-style elemental explosive barrels inside dungeons!
+    this.dynamicPlatforms = []; // DOOM Infinite oscillating vertical moving platforms (zGeometryManager style!)
 
     this._generateRandomizedDoomGraph();
     this._setupMechanicsAndContent();
@@ -594,6 +602,117 @@ export class DungeonExpedition {
         wx: bossDoor.wx, wy: 1.6, wz: bossDoor.wz, radius: 3.8,
       });
     }
+
+    // ---- WAYFINDING LANDMARKS: Return-to-Exit Blue Lanterns & Deeper-Path Warm Trail Beacons! ----
+    // Breadcrumbs ensure players NEVER get lost in look-alike shafts or corridors!
+    for (const r of this.rooms) {
+      const cx = r.gx * cs, cz = r.gz * cs;
+      for (const nk of r.edges) {
+        const nb = this.roomMap.get(nk);
+        if (!nb) continue;
+        const dx = nb.gx - r.gx, dz = nb.gz - r.gz;
+        // Mark the doorway heading BACK toward Entrance (depth - 1) with a crisp cool-blue Return Lantern!
+        if (nb.depth < r.depth) {
+          const lx = cx + dx * (hw - 1.15) - dz * 2.55;
+          const lz = cz + dz * (hw - 1.15) + dx * 2.55;
+          this.sprites.push({
+            id: `wf_ret_${r.gx}_${r.gz}`, tex: 'bd_torch_blue',
+            wx: lx, wy: 0.0, wz: lz, w: 0.56, h: 1.78, emissive: true,
+          });
+          this.lights.push({ wx: lx, wy: 1.8, wz: lz, color: [0.35, 0.78, 1.0], radius: 6.5 });
+        }
+      }
+
+      // ---- DOOM INFINITE MOVING VERTICAL PARKOUR PLATFORMS (zGeometryManager FloorMoveToValue!) ----
+      // Placed in arena rooms, entry/first gallery, and the Boss Sanctum for dynamic vertical gunplay!
+      if (r.kind === 'vault' || r.style === 'arena' || r.key === '0,-1') {
+        const platTex = arch.id === 'fort_basement' ? 'di_flat_metal'
+          : arch.id === 'ancient_ruins' ? 'di_flat_marble'
+          : arch.id === 'mine_tunnel' ? 'dark_timber' : 'di_stone_wall';
+        const defs = r.kind === 'vault'
+          ? [
+              { ox: -3.2, oz: 0.0, sx: 2.3, sz: 2.3, baseY: 0.95, amp: 0.85, freq: 1.15, phase: 0.0 },
+              { ox:  3.2, oz: 0.0, sx: 2.3, sz: 2.3, baseY: 0.95, amp: 0.85, freq: 1.15, phase: Math.PI },
+            ]
+          : [
+              { ox:  0.0, oz: 0.0, sx: 2.5, sz: 2.5, baseY: 0.85, amp: 0.75, freq: 1.05, phase: (r.gx + r.gz) * 1.2 },
+            ];
+        for (let pi = 0; pi < defs.length; pi++) {
+          const pd = defs[pi];
+          const px = cx + pd.ox, pz = cz + pd.oz;
+          this.dynamicPlatforms.push({
+            id: `di_plat_${r.gx}_${r.gz}_${pi}`,
+            roomKey: r.key,
+            x0: px - pd.sx * 0.5, x1: px + pd.sx * 0.5,
+            z0: pz - pd.sz * 0.5, z1: pz + pd.sz * 0.5,
+            cx: px, cz: pz,
+            baseY: pd.baseY, amp: pd.amp, freq: pd.freq, phase: pd.phase,
+            curY: pd.baseY,
+            tex: platTex,
+          });
+        }
+      }
+    }
+
+    // ---- BORDERLANDS-STYLE ELEMENTAL EXPLOSIVE BARRELS INSIDE DUNGEONS ----
+    const EL_PROFILES = {
+      fire:      { tint: [1.35, 0.60, 0.42], label: 'Incendiary Fuel Drum' },
+      corrosive: { tint: [0.56, 1.40, 0.46], label: 'Corrosive Acid Vat' },
+      shock:     { tint: [0.46, 1.08, 1.50], label: 'Storm Coil Canister' },
+      hex:       { tint: [1.20, 0.56, 1.48], label: 'Brimstone Hex Cask' },
+    };
+    const elKeys = ['fire', 'corrosive', 'shock', 'hex'];
+    let elIdx = 0;
+    for (const sp of this.sprites) {
+      if (sp.tex !== 'tnt_barrel' && sp.tex !== 'ashes_barrel' && sp.tex !== 'fist_tnt_box') continue;
+      const el = elKeys[(elIdx++) % elKeys.length];
+      const prof = EL_PROFILES[el];
+      sp.element = el;
+      sp.tint = prof.tint;
+      this.tntBarrels.push({
+        id: sp.id, wx: sp.wx, wy: sp.wy, wz: sp.wz,
+        element: el, label: prof.label, tex: sp.tex, exploded: false,
+      });
+    }
+  }
+
+  // Update DOOM Infinite moving floor/elevator platforms every frame!
+  updateDynamicPlatforms(elapsedSec) {
+    for (const p of this.dynamicPlatforms) {
+      p.curY = Math.max(0.12, p.baseY + Math.sin(elapsedSec * p.freq + p.phase) * p.amp);
+    }
+  }
+
+  // Query live dungeon floor Y (returns elevated platform top when standing on a moving platform!)
+  getFloorHeightAt(wx, wz, playerFeetY = 0) {
+    let bestY = 0;
+    for (const p of this.dynamicPlatforms) {
+      if (wx >= p.x0 - 0.35 && wx <= p.x1 + 0.35 && wz >= p.z0 - 0.35 && wz <= p.z1 + 0.35) {
+        if (playerFeetY >= p.curY - 0.85) {
+          bestY = Math.max(bestY, p.curY);
+        }
+      }
+    }
+    return bestY;
+  }
+
+  // Build reusable WebGL2 dynamic platform mesh definitions for renderer.js (`scene.dungeonDynamicMeshes`)!
+  buildDynamicPlatformMeshes(renderer) {
+    const out = [];
+    for (const p of this.dynamicPlatforms) {
+      const b = new BoxBatchBuilder();
+      // Thick beveled moving stone/iron platform slab (top sits at y=0 in local space, moved to oy = p.curY!)
+      b.addBox(p.tex, p.x0, -1.6, p.z0, p.x1, 0.0, p.z1, 0.45);
+      b.addBox('di_hell_trim', p.x0 - 0.06, -0.14, p.z0 - 0.06, p.x1 + 0.06, 0.02, p.z1 + 0.06, 0.6);
+      const meshes = [];
+      for (const [texKey, batch] of b.buckets.entries()) {
+        if (batch.indices.length > 0) {
+          meshes.push(renderer.createBuildingMesh(new Float32Array(batch.verts), new Uint16Array(batch.indices), texKey));
+        }
+      }
+      out.push({ plat: p, meshes });
+    }
+    return out;
   }
 
   // Rebuild 3D geometry & colliders cleanly (called initially + live whenever a switch/door opens!)

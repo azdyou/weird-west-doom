@@ -197,8 +197,8 @@ export class MusicAmbienceDirector {
         } catch (_) {}
       }
       if (!el.paused) {
-        if (el.volume < tgt) el.volume = Math.min(tgt, el.volume + dt * 0.18);
-        else el.volume = Math.max(tgt, el.volume - dt * 0.22);
+        if (el.volume < tgt) el.volume = Math.max(0, Math.min(1, Math.min(tgt, el.volume + dt * 0.18)));
+        else el.volume = Math.max(0, Math.min(1, Math.max(tgt, el.volume - dt * 0.22)));
         if (el.volume <= 0.002 && tgt <= 0.002) {
           try { el.pause(); } catch (_) {}
         }

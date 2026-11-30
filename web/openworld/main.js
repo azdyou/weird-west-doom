@@ -50,6 +50,7 @@ import { FrontierWeatherManager, WEATHER_PROFILES } from './engine/weatherManage
 import { WorldQaInspector } from './engine/worldQaInspector.js';
 import { WesternDuelManager, DUEL_CHALLENGERS } from './gameplay/westernDuel.js';
 import { LoreDocumentManager, LORE_DOCUMENTS } from './gameplay/loreDocuments.js';
+import { MindMapManager } from './gameplay/mindMap.js';
 import { WesternHud } from './ui/westernHud.js';
 
 const SAVE_KEY = 'weird_west_unified_save_v2';
@@ -78,6 +79,8 @@ class UnifiedWeirdWestGame {
     this.weatherManager = new FrontierWeatherManager();
     this.duel = new WesternDuelManager();
     this.lore = new LoreDocumentManager();
+    this.mindMap = new MindMapManager();
+    this.dungeonPlatformMeshes = [];
     this.qa = new WorldQaInspector(this);
     this.furnaceFuelTimer = 180; // Town smelter starts warm & ready; player furnaces can be stoked with timber!
     this.recoilPitchOffset = 0;  // Spring-damped camera recoil kick (returns cleanly to aim!)
@@ -112,7 +115,9 @@ class UnifiedWeirdWestGame {
         stateStore: this.stateStore,
         weapons: this.weapons,
         lore: this.lore,
+        mindMap: this.mindMap,
         hndOptions: this.hndOptions,
+        inDungeon: this.inDungeon,
       }),
       onToggleHndOption: (k) => this._toggleHndOption(k),
       openLoreDocument: (docId) => this.openLoreDocument(docId),
@@ -285,7 +290,7 @@ class UnifiedWeirdWestGame {
       if (menuEl) menuEl.classList.add('hidden');
       document.getElementById('hud-root')?.classList.remove('hidden');
       this.canvas.requestPointerLock?.();
-      this.hud.toast(loadSaved ? 'Welcome back to the Weird West!' : 'Welcome to Dustwater Crossing — explore, build [B], chop timber, parry & hunt the Syndicate!');
+      this.hud.toast(loadSaved ? 'Returned to the Weird West.' : 'Dustwater Crossing — High Noon');
     };
 
     document.getElementById('btn-new-game')?.addEventListener('click', () => startGame(false));
@@ -353,6 +358,7 @@ class UnifiedWeirdWestGame {
       if (code === 'KeyJ') { this._exitBuildMode(); this.hud.openTab('quests'); return; }
       if (code === 'KeyO') { this._exitBuildMode(); this.hud.openTab('options'); return; }
       if (code === 'KeyK') { this._exitBuildMode(); this.hud.openTab('crafting'); return; }
+      if (code === 'KeyL') { this._exitBuildMode(); this.hud.openTab('mindmap'); return; }
       if (code === 'KeyN') {
         this.musicDirector.musicMuted = !this.musicDirector.musicMuted;
         this.hud.toast(this.musicDirector.musicMuted ? 'Music & Foley Muted [N]' : 'Music & Frontier Foley ON [N]');
@@ -403,7 +409,10 @@ class UnifiedWeirdWestGame {
         }
       }
       if (code === 'KeyQ') this.weapons.toggleQuickdraw(this.audio, (m) => this.hud.toast(m), this.director.enemies);
-      if (code === 'KeyV') this.weapons.spinWeapon(this.audio);
+      if (code === 'KeyV') {
+        // [V] triggers Tekaiti Whip Parry / Strike (matches player muscle memory alongside [F] & [RMB]!)
+        if (!e.repeat) this._triggerWhipQuickMelee(true);
+      }
       if (code === 'KeyZ') {
         const z = this.weapons.toggleBowZoom(this.audio);
         if (this.weapons.getWeaponDef().key === 'bow') {
@@ -443,7 +452,7 @@ class UnifiedWeirdWestGame {
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
       if (e.code === 'ControlLeft') this.player.crouching = false;
-      if (e.code === 'KeyF') this.weapons.releaseWhipKey();
+      if (e.code === 'KeyF' || e.code === 'KeyV') this.weapons.releaseWhipKey();
     });
 
     window.addEventListener('wheel', (e) => {
@@ -505,11 +514,9 @@ class UnifiedWeirdWestGame {
       if (this.weapons.startCombatSlide(sx, sz, this.audio)) {
         this.director.stamina -= 16;
         this.director.addNoise(14);
-        this.hud.toast('ULTRAKILL Combat Slide! (Press Space to Slide-Jump!)');
       }
     } else {
       this.player.crouching = !this.player.crouching;
-      this.hud.toast(this.player.crouching ? 'Blood West Stealth Crouch ON' : 'Standing');
     }
   }
 
@@ -554,7 +561,6 @@ class UnifiedWeirdWestGame {
     // 2. Otherwise cock the Guns of Eschaton Thunderhawk Revolver hammer!
     if (this.weapons.getWeaponDef().key === 'revolver') {
       this.weapons.cockHammer(this.audio);
-      this.hud.toast('Thunderhawk Hammer Cocked!');
     }
   }
 
@@ -1041,7 +1047,11 @@ class UnifiedWeirdWestGame {
     if ((e.staggerTimer || 0) > 0 && (e.counterMult || 1.0) > 1.0) {
       mult *= e.counterMult * (eqWepStats?.critMult || 1.0);
     }
-    // Shield Defender reduces frontal non-silver firearm hits unless staggered/flanked!
+    // Borderlands Elemental Vulnerability Multipliers (Corrosive melts armor +35%, Hex/Slag +50%!)
+    if ((e.statusCorrosive || 0) > 0) mult *= 1.35;
+    if ((e.statusHex || 0) > 0) mult *= 1.50;
+
+    // Shield Defender reduces frontal non-silver firearm hits unless staggered/flanked/corroded!
     if (e.shieldActive && !effectiveSilver && !e.windup && (e.staggerTimer || 0) <= 0) {
       mult *= 0.48;
       this.audio.playAttackSfx('shield_clang', 0.45);
@@ -1091,14 +1101,17 @@ class UnifiedWeirdWestGame {
   }
 
   _raycastTntBarrel(eye, rx, ry, rz, maxRange) {
-    for (const ch of this.streamer.chunks.values()) {
-      for (const b of (ch.tntBarrels || [])) {
+    const pools = this.inDungeon && this.dungeon
+      ? [{ barrels: this.dungeon.tntBarrels || [], container: this.dungeon }]
+      : [...this.streamer.chunks.values()].map((ch) => ({ barrels: ch.tntBarrels || [], container: ch }));
+    for (const { barrels, container } of pools) {
+      for (const b of barrels) {
         if (b.exploded) continue;
-        const bx = b.wx - eye.x, by = (b.wy + 0.7) - eye.y, bz = b.wz - eye.z;
+        const bx = b.wx - eye.x, by = (b.wy + 0.68) - eye.y, bz = b.wz - eye.z;
         const proj = bx * rx + by * ry + bz * rz;
         if (proj < 0.5 || proj > maxRange) continue;
-        if (Math.hypot(bx - rx * proj, bz - rz * proj) < 0.9 && Math.abs(by - ry * proj) < 1.0) {
-          return { barrel: b, chunk: ch };
+        if (Math.hypot(bx - rx * proj, bz - rz * proj) < 1.05 && Math.abs(by - ry * proj) < 1.15) {
+          return { barrel: b, chunk: container };
         }
       }
     }
@@ -1106,19 +1119,41 @@ class UnifiedWeirdWestGame {
   }
 
   _detonateBarrel({ barrel, chunk }) {
+    if (!barrel || barrel.exploded) return;
     barrel.exploded = true;
-    const sIdx = chunk.sprites.findIndex((s) => s.id === barrel.id);
-    if (sIdx >= 0) chunk.sprites.splice(sIdx, 1);
-    this._triggerExplosion(barrel.wx, barrel.wy + 0.8, barrel.wz, 9.5, 95);
+    if (chunk?.sprites) {
+      const sIdx = chunk.sprites.findIndex((s) => s.id === barrel.id);
+      if (sIdx >= 0) chunk.sprites.splice(sIdx, 1);
+    }
+    if (chunk?.interactables) {
+      const iIdx = chunk.interactables.findIndex((it) => it.barrelId === barrel.id);
+      if (iIdx >= 0) chunk.interactables.splice(iIdx, 1);
+    }
+    const el = barrel.element || 'fire';
+    const radius = el === 'shock' ? 11.2 : 9.8;
+    const dmg = el === 'fire' ? 115 : el === 'corrosive' ? 98 : el === 'shock' ? 90 : 96;
+    this._triggerExplosion(barrel.wx, barrel.wy + 0.8, barrel.wz, radius, dmg, el);
+    this.director.metrics.barrelsDetonated = (this.director.metrics.barrelsDetonated || 0) + 1;
+    if (this.mindMap) this.mindMap.unlock('occult_barrels', 'resolved');
   }
 
-  _triggerExplosion(wx, wy, wz, radius, dmg) {
+  _triggerExplosion(wx, wy, wz, radius, dmg, element = 'fire') {
     this.audio.playEvent('weapon.grenade.explode', { force: true });
-    this.fxBursts.push({ wx, wy, wz, t: 0, dur: 0.45, size: 3.4 });
+    const burstTex = element === 'corrosive' ? 'fx_poison_puff'
+      : element === 'shock' ? 'bd_spark'
+      : element === 'hex' ? 'di_nightmare_orb' : 'di_expl_burst';
+    this.fxBursts.push({ tex: burstTex, wx, wy, wz, t: 0, dur: 0.52, size: element === 'shock' ? 4.0 : 3.5 });
     for (let i = this.director.enemies.length - 1; i >= 0; i--) {
       const e = this.director.enemies[i];
       const d = Math.hypot(e.wx - wx, e.wz - wz);
-      if (d <= radius) this._damageEnemy(i, Math.round(dmg * (1 - d / (radius * 1.25))), false);
+      if (d <= radius) {
+        // Apply Borderlands Elemental Barrel Status Effect before damage!
+        if (element === 'fire') e.statusBurn = Math.max(e.statusBurn || 0, 6.0);
+        else if (element === 'corrosive') { e.statusCorrosive = Math.max(e.statusCorrosive || 0, 8.0); e.shieldActive = false; }
+        else if (element === 'shock') { e.statusShock = Math.max(e.statusShock || 0, 4.5); e.staggerTimer = Math.max(e.staggerTimer || 0, 2.2); }
+        else if (element === 'hex') e.statusHex = Math.max(e.statusHex || 0, 9.0);
+        this._damageEnemy(i, Math.round(dmg * (1 - d / (radius * 1.25))), element === 'hex');
+      }
     }
     if (!this.inDungeon) {
       for (const a of this.wildlife.animals.values()) {
@@ -1127,11 +1162,14 @@ class UnifiedWeirdWestGame {
         if (d <= radius) this.wildlife.damageAnimal(a, Math.round(dmg * (1 - d / (radius * 1.25))), this.audio);
       }
     }
-    // Chain-react nearby TNT barrels!
-    for (const ch of this.streamer.chunks.values()) {
-      for (const b of (ch.tntBarrels || [])) {
+    // Chain-react nearby TNT & elemental barrels (both Overworld AND Dungeons)!
+    const pools = this.inDungeon && this.dungeon
+      ? [{ barrels: this.dungeon.tntBarrels || [], container: this.dungeon }]
+      : [...this.streamer.chunks.values()].map((ch) => ({ barrels: ch.tntBarrels || [], container: ch }));
+    for (const { barrels, container } of pools) {
+      for (const b of barrels) {
         if (!b.exploded && Math.hypot(b.wx - wx, b.wz - wz) <= radius) {
-          this._detonateBarrel({ barrel: b, chunk: ch });
+          this._detonateBarrel({ barrel: b, chunk: container });
         }
       }
     }
@@ -1431,6 +1469,36 @@ class UnifiedWeirdWestGame {
     }
     if (it.kind === 'lore_doc') {
       this.openLoreDocument(it.docId);
+      return;
+    }
+    if (it.kind === 'salvage_barrel') {
+      // Salvage intact frontier gas can / elemental canister for real supplies!
+      for (const ch of this.streamer.chunks.values()) {
+        const b = (ch.tntBarrels || []).find((x) => x.id === it.barrelId && !x.exploded);
+        if (b) {
+          b.exploded = true;
+          const si = ch.sprites.findIndex((s) => s.id === b.id);
+          if (si >= 0) ch.sprites.splice(si, 1);
+          const ii = ch.interactables.findIndex((x) => x.id === it.id);
+          if (ii >= 0) ch.interactables.splice(ii, 1);
+          break;
+        }
+      }
+      const el = it.element || 'fire';
+      if (el === 'hex') {
+        this.inventory.add('ammo_silver', 6);
+        this.hud.toast('Salvaged Brimstone Hex Cask: +6 Silver Rounds!');
+      } else if (el === 'shock') {
+        this.inventory.add('ammo_shell', 4);
+        this.director.stamina = this.director.maxStamina;
+        this.hud.toast('Salvaged Storm Canister: +4 Shells & Stamina Surge!');
+      } else {
+        this.inventory.add('coal', 2);
+        this.inventory.add('ammo_dynamite', 1);
+        this.hud.toast('Salvaged Fuel Drum: +1 Dynamite Bundle & +2 Coal!');
+      }
+      this.audio.playEvent('loot.pickup');
+      if (this.mindMap) this.mindMap.unlock('occult_barrels', 'resolved');
       return;
     }
     if (it.kind === 'duel_challenger') {
@@ -1758,6 +1826,11 @@ class UnifiedWeirdWestGame {
     if (this.dungeonMeshes) {
       for (const m of this.dungeonMeshes) this.renderer.disposeMesh(m);
     }
+    if (this.dungeonPlatformMeshes) {
+      for (const pm of this.dungeonPlatformMeshes) {
+        for (const m of (pm.meshes || [])) this.renderer.disposeMesh(m);
+      }
+    }
     this.dungeon.rebuildGeometry();
     this.dungeonMeshes = [];
     for (const [texKey, batch] of this.dungeon.builder.buckets.entries()) {
@@ -1767,6 +1840,10 @@ class UnifiedWeirdWestGame {
         );
       }
     }
+    // Build DOOM Infinite oscillating vertical parkour platform meshes!
+    this.dungeonPlatformMeshes = typeof this.dungeon.buildDynamicPlatformMeshes === 'function'
+      ? this.dungeon.buildDynamicPlatformMeshes(this.renderer)
+      : [];
   }
 
   // BUG 2 FIX: Compute a guaranteed clear, OUTWARD-facing exterior exit pose so exiting
@@ -1852,6 +1929,8 @@ class UnifiedWeirdWestGame {
     this.player.pos = { ...this.dungeon.spawnPos };
     this.player.yaw = 0;
     this.director.syncSpawnsFromChunks(this.streamer.chunks, this.player.pos, this.stateStore, true, this.dungeon.spawnPoints);
+    this.duel.active = null;
+    this._updateDuelBanner();
     this.hud.toast(`${loc.name} · Floor ${floor} (${this.dungeon.rooms.length} Rooms) — ${this.dungeon.curse.name}!`);
   }
 
@@ -1881,6 +1960,12 @@ class UnifiedWeirdWestGame {
     if (this.dungeonMeshes) {
       for (const m of this.dungeonMeshes) this.renderer.disposeMesh(m);
       this.dungeonMeshes = [];
+    }
+    if (this.dungeonPlatformMeshes) {
+      for (const pm of this.dungeonPlatformMeshes) {
+        for (const m of (pm.meshes || [])) this.renderer.disposeMesh(m);
+      }
+      this.dungeonPlatformMeshes = [];
     }
     this.dungeon = null;
     this.director.enemies = [];
@@ -2214,6 +2299,8 @@ class UnifiedWeirdWestGame {
     this.director.update(dt, this.player.pos, sprinting, this.inDungeon, this.audio, {
       timeScale,
       crouching: this.player.crouching,
+      camFwdX: fwdX,
+      camFwdZ: fwdZ,
       hatPos: this.activeHat,
       getCollidersAt: (wx, wz) => this.inDungeon ? (this.dungeon?.colliders || []) : this.streamer.getNearbyColliders(wx, wz, 34),
       spawnFx: (tex, wx, wy, wz, w, h, dur = 0.48) => {
@@ -2258,7 +2345,7 @@ class UnifiedWeirdWestGame {
 
   _loop(now) {
     requestAnimationFrame((t) => this._loop(t));
-    const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+    const dt = Math.max(0, Math.min(0.05, (now - this.lastTime) / 1000));
     this.lastTime = now;
     if (!this.ready) return;
 
@@ -2344,6 +2431,22 @@ class UnifiedWeirdWestGame {
       }
     }
 
+    // Update DOOM Infinite oscillating vertical dungeon platforms & Pathologic 2 Mind Map state!
+    if (this.inDungeon && this.dungeon?.updateDynamicPlatforms) {
+      this.dungeon.updateDynamicPlatforms(now * 0.001);
+    }
+    this.mindMap?.syncFromWorld({
+      rpg: this.rpg, director: this.director, duel: this.duel,
+      equipment: this.equipment, inv: this.inventory, dungeonActive: this.inDungeon,
+    });
+    const dungeonDynamicMeshes = [];
+    if (this.inDungeon && this.dungeonPlatformMeshes) {
+      for (const pm of this.dungeonPlatformMeshes) {
+        const oy = pm.plat?.curY || 0;
+        for (const m of (pm.meshes || [])) dungeonDynamicMeshes.push({ mesh: m, ox: 0, oy, oz: 0 });
+      }
+    }
+
     this.renderer.renderFrame({
       camPos: [camScene.x, eyeY, camScene.z],
       yaw: this.player.yaw,
@@ -2355,9 +2458,10 @@ class UnifiedWeirdWestGame {
       pressureTier,
       inDungeon: this.inDungeon,
       dungeonMeshes: this.dungeonMeshes || [],
+      dungeonDynamicMeshes,
       dungeonSprites: this.dungeon ? this.dungeon.getLiveSprites() : null,
       dungeonLights: this.dungeon?.lights || null,
-      dungeonFogTint: this.dungeon?.mutations[0]?.fogTint || null,
+      dungeonFogTint: this.dungeon?.archetype?.fogTint || this.dungeon?.mutations?.[0]?.fogTint || null,
       streamer: this.streamer,
       enemies: this.director.enemies,
       friendlyNpcs: this.inDungeon ? [] : Array.from(this.friendlyNpcs.values()),
@@ -2465,7 +2569,9 @@ class UnifiedWeirdWestGame {
     this.player.vel.y -= 20 * dt;
     this.player.pos.y += this.player.vel.y * dt;
 
-    let floorY = this.inDungeon ? 0 : sampleWorldHeight(this.player.pos.x, this.player.pos.z);
+    let floorY = this.inDungeon
+      ? (this.dungeon?.getFloorHeightAt ? this.dungeon.getFloorHeightAt(this.player.pos.x, this.player.pos.z, this.player.pos.y) : 0)
+      : sampleWorldHeight(this.player.pos.x, this.player.pos.z);
     let onWoodFloor = false;
     if (!this.inDungeon) {
       // Smooth interior hardwood plank floor elevation when walking inside enterable Western buildings!
@@ -2716,13 +2822,13 @@ class UnifiedWeirdWestGame {
         const wy = sampleWorldHeight(doc.wx, doc.wz);
         list.push({ tex: 'loot_satchel', wx: doc.wx, wy: wy + 0.02, wz: doc.wz, w: 0.72, h: 0.68, tint: [1.18, 1.05, 0.72] });
       }
-      if (!this.duel.isActive()) {
-        for (const ch of DUEL_CHALLENGERS) {
-          if (this.duel.completed.has(ch.id)) continue;
-          if ((ch.wx - this.player.pos.x) ** 2 + (ch.wz - this.player.pos.z) ** 2 > 110 * 110) continue;
-          const wy = sampleWorldHeight(ch.wx, ch.wz);
-          list.push({ tex: `${ch.enemyKind}_w1`, wx: ch.wx, wy, wz: ch.wz, w: 1.68, h: 2.24, tint: [1.15, 0.98, 0.82] });
-        }
+      for (const ch of DUEL_CHALLENGERS) {
+        // Hide static NPC cleanly whenever he is fighting live, in staredown, or defeated (ZERO twin clone!)
+        if (this.duel.isChallengerHidden(ch.id, this.director.enemies)) continue;
+        if ((ch.wx - this.player.pos.x) ** 2 + (ch.wz - this.player.pos.z) ** 2 > 110 * 110) continue;
+        const wy = sampleWorldHeight(ch.wx, ch.wz);
+        // Natural neutral tint so the duelist shades cleanly with dusk/moonlight (NO nighttime over-glow!)
+        list.push({ tex: `${ch.enemyKind}_w1`, wx: ch.wx, wy, wz: ch.wz, w: 1.68, h: 2.24, tint: [1.0, 0.96, 0.90] });
       }
     }
     // Authentic HND Shrinking Gold Quickdraw Lock Reticle (`hnd_qd_target` / TRGTA0!) over marked foes
@@ -2762,17 +2868,15 @@ class UnifiedWeirdWestGame {
           wx: doc.wx, wy: wy + 0.8, wz: doc.wz, radius: 4.2,
         });
       }
-      // Guns of Eschaton Western Duel Challengers
-      if (!this.duel.isActive()) {
-        for (const ch of DUEL_CHALLENGERS) {
-          if (this.duel.completed.has(ch.id)) continue;
-          const wy = sampleWorldHeight(ch.wx, ch.wz);
-          arr.push({
-            id: ch.id, kind: 'duel_challenger', challengerId: ch.id,
-            label: `Challenge ${ch.name} (${ch.title}) to a Western Duel`,
-            wx: ch.wx, wy: wy + 1.4, wz: ch.wz, radius: 9.5,
-          });
-        }
+      // Guns of Eschaton Western Duel Challengers (hidden if already fighting or defeated!)
+      for (const ch of DUEL_CHALLENGERS) {
+        if (this.duel.isChallengerHidden(ch.id, this.director.enemies)) continue;
+        const wy = sampleWorldHeight(ch.wx, ch.wz);
+        arr.push({
+          id: ch.id, kind: 'duel_challenger', challengerId: ch.id,
+          label: `Challenge ${ch.name} (${ch.title}) to a Western Duel`,
+          wx: ch.wx, wy: wy + 1.4, wz: ch.wz, radius: 9.5,
+        });
       }
       return arr;
     })();
@@ -2822,9 +2926,14 @@ class UnifiedWeirdWestGame {
       (m) => this.hud.toast(m),
     );
     if (act) {
-      // Ready the drifter's iron cleanly for the High Noon draw
+      // Ready the drifter's iron cleanly & step back to proper 11-pace High Noon standoff facing HIM!
       this.weapons.cooldown = 0;
       this.weapons.animState = 'idle';
+      if (typeof act.playerTargetX === 'number' && typeof act.playerTargetZ === 'number') {
+        this.player.pos.x = act.playerTargetX;
+        this.player.pos.z = act.playerTargetZ;
+        this.player.pos.y = sampleWorldHeight(this.player.pos.x, this.player.pos.z);
+      }
       const dx = act.ox - this.player.pos.x;
       const dz = act.oz - this.player.pos.z;
       this.player.yaw = Math.atan2(dx, -dz);
@@ -3190,6 +3299,7 @@ class UnifiedWeirdWestGame {
         return out;
       },
       closeLedger: () => this.hud.closeLedger(),
+      openMindMap: () => this.hud.openTab('mindmap'),
       openDialogue: (npcId) => this.hud.openDialogue(npcId),
       craftRecipe: (id) => this.craftRecipe(id),
       buildStructure: (id, immediate = true) => this.buildStructure(id, immediate),

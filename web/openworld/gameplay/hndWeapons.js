@@ -380,17 +380,19 @@ export class HndWeaponController {
     return { fn, img, meta, seq, frameIdx: idx, frameCount: list.length };
   }
 
-  // Independent Dedicated Whip Overlay Sprite Info (renders cleanly over ANY equipped firearm!)
+  // Independent Dedicated Whip Overlay Sprite Info (renders cleanly with firearm dropped below viewport!)
   getWhipOverlayDrawInfo() {
     if (!this.whip.active && this.whipOverlayTimer <= 0) return null;
-    const seq = this.manifest?.seqs?.[this.whip.seq] || this.manifest?.seqs?.whip_left || this.manifest?.seqs?.whip_right;
-    if (!seq || seq.length === 0) return null;
-    const idx = Math.min(seq.length - 1, Math.max(0, this.whip.frame));
+    const rawSeq = this.manifest?.seqs?.[this.whip.seq] || this.manifest?.seqs?.whip_left || this.manifest?.seqs?.whip_right;
+    if (!rawSeq || rawSeq.length === 0) return null;
+    const isRightSwing = this.whip.seq.includes('right');
+    // Skip floating cropped windup frames (whpla0/b0) on left swing so EVERY rendered frame anchors flush to edge!
+    const seq = (!isRightSwing && rawSeq.length >= 4) ? rawSeq.slice(2) : rawSeq;
+    const idx = Math.min(seq.length - 1, Math.max(0, Math.floor((this.whip.frame / Math.max(1, rawSeq.length)) * seq.length)));
     const fn = seq[idx];
     const img = this.images.get(fn);
     const meta = this.manifest?.frames?.[fn];
     if (!img || !meta) return null;
-    const isRightSwing = this.whip.seq.includes('right');
     return {
       fn, img, w: meta.w, h: meta.h, xoff: meta.xoff || 0, yoff: meta.yoff || 0,
       yAdjust: DEDICATED_WHIP_DEF.yAdjust,

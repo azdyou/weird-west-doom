@@ -12,6 +12,38 @@ import { ITEM_DEFS } from '../gameplay/unifiedInventory.js';
 import { FACTIONS, CRAFTING_RECIPES, BUILD_STRUCTURES, BARTER_STOCK, NPC_DIALOGUES } from '../gameplay/rpgSystems.js';
 import { OMEN_DECK } from '../gameplay/corruptionOmens.js';
 import { ARMOR_CATALOG, BOOTS_CATALOG, MODPACK_DEFS, WEAPON_ASSEMBLIES, RARITY_IDENTITY } from '../gameplay/equipmentAndMods.js';
+import { MIND_ACTS } from '../gameplay/mindMap.js';
+
+// MAPMO-Style Liquid-Filling Silhouette Need Icon (FNV MAPMO v6.4 inspired — NO bar clutter!)
+function renderMapmoNeedSvg(uid, kind, pct, invertWarn = false) {
+  const p = Math.max(0, Math.min(100, Math.round(pct)));
+  // For Stamina & Hunger: high % = good/gold-green, low % = amber/crimson.
+  // For Omen/Pressure (invertWarn): low % = calm, high % = amber/crimson!
+  const stress = invertWarn ? p : (100 - p);
+  const fillCol = stress >= 70 ? '#e3493b' : stress >= 40 ? '#e69d3b' : (kind === 'hunger' ? '#85c458' : kind === 'stamina' ? '#f0c454' : '#b26ae6');
+  const cls = stress >= 70 ? 'crit' : stress >= 40 ? 'warn' : 'calm';
+  // Bottom-to-top liquid fill gradient stop
+  const paths = {
+    stamina: 'M13 2L4 13h6l-1 9 9-11h-6l1-9z',
+    hunger:  'M7 2v7a2 2 0 0 1-2 2v11h2V11a2 2 0 0 1-2-2V2h2zm3 0v7a1 1 0 0 0 2 0V2h-2zm6 0c-1.8 0-3 2.2-3 5.5 0 2.1.7 3.7 2 4.3V22h2V2h-1z',
+    omen:    'M15.5 3.2A8.5 8.5 0 1 0 20.8 15 6.8 6.8 0 0 1 15.5 3.2z',
+  };
+  const d = paths[kind] || paths.stamina;
+  const title = kind === 'stamina' ? `Stamina ${p}%` : kind === 'hunger' ? `Hunger ${p}%` : `Omen ${p}%`;
+  return `
+    <div class="mapmo-need ${cls}" title="${title}">
+      <svg class="mapmo-svg" viewBox="0 0 24 24" aria-label="${title}">
+        <defs>
+          <linearGradient id="mp_${uid}" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="${p}%" stop-color="${fillCol}"/>
+            <stop offset="${p}%" stop-color="rgba(34,22,13,0.88)"/>
+          </linearGradient>
+        </defs>
+        <path d="${d}" fill="url(#mp_${uid})" stroke="#d9b26a" stroke-width="1.25" stroke-linejoin="round"/>
+      </svg>
+      <span class="mapmo-pct">${p}%</span>
+    </div>`;
+}
 
 function itemSpriteUrl(id) {
   const map = {
@@ -82,10 +114,12 @@ export class WesternHud {
     this.ctx = this.canvas.getContext('2d');
     this.toastText = '';
     this.toastTimer = 0;
-    this.activeTab = null; // null | 'inventory' | 'crafting' | 'map' | 'quests' | 'dialogue'
+    this.activeTab = null; // null | 'inventory' | 'crafting' | 'map' | 'quests' | 'mindmap' | 'dialogue'
     this.invCategory = 'all';
-    this.activeDialogue = null; // { npcId, nodeId, shopMode }
+    this.selectedInvId = null;
+    this.activeDialogue = null; // { npcId, nodeId, shopMode, history }
     this.waypointId = 'corbucci_fort'; // Default trail compass marker (physical travel!)
+    this.customPin = null; // Optional Mind Map compass pin { x, z, label }
     this.particles2d = []; // Wood chips, ore sparks, muzzle sparks!
 
     this.ledgerEl = document.getElementById('frontier-ledger');
@@ -158,7 +192,7 @@ export class WesternHud {
     if (this.activeTab === tab) { this.closeLedger(); return; }
     this.activeTab = tab;
     this.activeDialogue = null;
-    this.ledgerEl.classList.remove('hidden');
+    this.ledgerEl.classList.remove('hidden', 'p1-dialogue-mode');
     if (document.pointerLockElement) document.exitPointerLock();
     document.querySelectorAll('[data-ledger-tab]').forEach((b) => {
       b.classList.toggle('active', b.dataset.ledgerTab === tab);
@@ -168,8 +202,9 @@ export class WesternHud {
 
   openDialogue(npcId) {
     this.activeTab = 'dialogue';
-    this.activeDialogue = { npcId, nodeId: 'root', shopMode: false, replyText: null, turns: 0 };
+    this.activeDialogue = { npcId, nodeId: 'root', shopMode: false, replyText: null, turns: 0, history: [] };
     this.ledgerEl.classList.remove('hidden');
+    this.ledgerEl.classList.add('p1-dialogue-mode');
     if (document.pointerLockElement) document.exitPointerLock();
     document.querySelectorAll('[data-ledger-tab]').forEach((b) => b.classList.remove('active'));
     this.refreshLedger();
@@ -178,7 +213,7 @@ export class WesternHud {
   openBountyBoard() {
     this.activeTab = 'bounties';
     this.activeDialogue = null;
-    this.ledgerEl.classList.remove('hidden');
+    this.ledgerEl.classList.remove('hidden', 'p1-dialogue-mode');
     if (document.pointerLockElement) document.exitPointerLock();
     document.querySelectorAll('[data-ledger-tab]').forEach((b) => {
       b.classList.toggle('active', b.dataset.ledgerTab === 'bounties');
@@ -190,6 +225,9 @@ export class WesternHud {
     this.activeTab = null;
     this.activeDialogue = null;
     this.ledgerEl.classList.add('hidden');
+    this.ledgerEl.classList.remove('p1-dialogue-mode');
+    const hr = document.getElementById('hud-root');
+    if (hr) hr.classList.remove('hidden');
   }
 
   isModalOpen() { return this.activeTab !== null; }
@@ -197,13 +235,18 @@ export class WesternHud {
   refreshLedger() {
     if (!this.activeTab) return;
     const snap = this.cb.getSnapshot();
+    const inP1Dialogue = this.activeTab === 'dialogue' && !this.activeDialogue?.shopMode;
+    this.ledgerEl.classList.toggle('p1-dialogue-mode', inP1Dialogue);
+    const hr = document.getElementById('hud-root');
+    if (hr) hr.classList.toggle('hidden', inP1Dialogue);
     const titles = {
-      inventory: 'Frontier Satchel & Shared Stash (Deus Ex + New Vegas)',
+      inventory: 'High Noon Drifter Satchel & Frontier Gear',
       crafting: 'Camp Workbench, Construction, Modpacks & Occult Relics',
-      map: 'Unified Frontier Atlas — 16 Connected Regions (Physical Travel)',
-      quests: 'Bounties, Quests & Kenshi Frontier World States',
+      map: 'Unified Frontier Atlas — 16 Connected Regions',
+      quests: 'Bounties, Quests & Frontier World States',
+      mindmap: 'Thoughts — Frontier Deduction Mind Map',
       bounties: 'Frontier Bounty Board',
-      options: "High Noon Drifter Options & Field Guide",
+      options: 'High Noon Drifter Options & Field Guide',
       dialogue: 'Frontier Parley & Barter Ledger',
     };
     this.ledgerTitleEl.textContent = titles[this.activeTab] || 'Frontier Ledger';
@@ -211,6 +254,7 @@ export class WesternHud {
     else if (this.activeTab === 'crafting') this._renderCrafting(snap);
     else if (this.activeTab === 'map') this._renderWorldMap(snap);
     else if (this.activeTab === 'quests') this._renderQuestsFactions(snap);
+    else if (this.activeTab === 'mindmap') this._renderMindMap(snap);
     else if (this.activeTab === 'bounties') this._renderBountyBoard(snap);
     else if (this.activeTab === 'options') this._renderOptionsGuide(snap);
     else if (this.activeTab === 'dialogue') this._renderDialogue(snap);
@@ -336,48 +380,66 @@ export class WesternHud {
     ];
     const items = inv.getFilteredItems(this.invCategory);
     const stashItems = inv.stash;
+    if (!this.selectedInvId || !items.some((s) => s.id === this.selectedInvId)) {
+      this.selectedInvId = items[0]?.id || null;
+    }
+    const selStack = items.find((s) => s.id === this.selectedInvId) || null;
+    const selDef = selStack ? ITEM_DEFS[selStack.id] : null;
+    const selActLabel = selDef
+      ? ((selDef.cat === 'weapons' || selDef.cat === 'tools' || selDef.cat === 'relics') ? 'Equip'
+        : selDef.cat === 'consumables' ? 'Use' : null)
+      : null;
 
     this.ledgerBodyEl.innerHTML = `
       <div class="ledger-summary-bar">
-        <span>Satchel Slots: <b>${inv.usedSlots()}/${inv.maxSlots}</b></span>
-        <span>Weight: <b>${inv.totalWeight().toFixed(1)}/${inv.maxWeight} lb</b></span>
-        <span>Gold: <b>$${dir.gold}</b></span>
-        <span>HP: <b>${Math.round(dir.hp)}/${dir.maxHp}</b></span>
-        <span>Hunger: <b>${Math.round(dir.hunger)}%</b></span>
+        <img src="/openworld/assets/ui/hnd_inv_geml.png" class="hnd-gem-cap" alt="">
+        <span>Slots <b>${inv.usedSlots()}/${inv.maxSlots}</b></span>
+        <span>Weight <b>${inv.totalWeight().toFixed(1)}/${inv.maxWeight} lb</b></span>
+        <span>Purse <b>$${dir.gold}</b></span>
+        <span>HP <b>${Math.round(dir.hp)}/${dir.maxHp}</b></span>
         <button class="ww-btn-sm" id="btn-sort-inv">Sort</button>
-        <button class="ww-btn-sm" id="btn-stash-mats">Stash All Materials</button>
+        <button class="ww-btn-sm" id="btn-stash-mats">Stash Materials</button>
         <button class="ww-btn-sm" id="btn-take-similar">Take Similar</button>
+        <img src="/openworld/assets/ui/hnd_inv_gemr.png" class="hnd-gem-cap" alt="">
       </div>
       <div class="inv-cat-row">
         ${cats.map(([k, l]) => `<button class="ww-tab-mini ${this.invCategory === k ? 'active' : ''}" data-inv-cat="${k}">${l}</button>`).join('')}
       </div>
-      <div class="ledger-split-2">
+      <div class="hnd-satchel-wrap">
         <div class="ledger-col">
           <h4>Drifter Satchel (${items.length} stacks)</h4>
-          <div class="inv-list">
-            ${items.length === 0 ? '<div class="empty-note">No items in this category.</div>' : items.map((s) => {
+          <div class="hnd-icon-grid" id="hnd-satchel-grid">
+            ${items.length === 0 ? '<div class="empty-note" style="grid-column:1/-1;padding:12px;">No items in this category.</div>' : items.map((s) => {
               const def = ITEM_DEFS[s.id];
               if (!def) return '';
-              const actLabel = (def.cat === 'weapons' || def.cat === 'tools' || def.cat === 'relics') ? 'Equip'
-                : def.cat === 'consumables' ? 'Use' : null;
-              const wt = ((def.slots || 1) * 0.45 * Math.min(10, s.qty)).toFixed(1);
+              const isSel = s.id === this.selectedInvId;
               return `
-                <div class="inv-row">
-                  <img class="inv-thumb" src="${itemSpriteUrl(s.id)}" alt="" style="width:34px;height:34px;object-fit:contain;image-rendering:pixelated;background:rgba(12,8,5,0.75);border:1px solid #8a6230;border-radius:3px;padding:2px;margin-right:8px;flex-shrink:0;" />
-                  <div class="inv-main">
-                    <span class="inv-name">${def.name} ${s.qty > 1 ? `×${s.qty}` : ''}</span>
-                    <span class="inv-meta">${def.slots || 1} slot · ${wt} lb · $${def.value}</span>
-                    <div class="inv-desc">${def.desc}</div>
-                  </div>
-                  <div class="inv-actions">
-                    ${actLabel ? `<button class="ww-btn-sm" data-inv-use="${s.id}">${actLabel}</button>` : ''}
-                    ${s.qty > 1 ? `<button class="ww-btn-sm" data-inv-split="${s.id}">Split</button>` : ''}
-                    <button class="ww-btn-sm" data-inv-stash="${s.id}">Stash</button>
-                    <button class="ww-btn-sm danger" data-inv-drop="${s.id}">Drop</button>
-                  </div>
-                </div>`;
+                <button class="hnd-slot-tile ${isSel ? 'selected' : ''}" data-inv-select="${s.id}" title="${def.name}${s.qty > 1 ? ` ×${s.qty}` : ''}">
+                  <img src="${itemSpriteUrl(s.id)}" alt="${def.name}" />
+                  ${s.qty > 1 ? `<span class="hnd-slot-qty">${s.qty}</span>` : ''}
+                </button>`;
             }).join('')}
           </div>
+          ${selStack && selDef ? `
+            <div class="hnd-inspector-card" style="margin-top:10px;">
+              <div style="display:flex;gap:12px;align-items:center;">
+                <div class="hnd-slot-tile selected" style="width:62px;height:62px;flex-shrink:0;cursor:default;">
+                  <img src="${itemSpriteUrl(selStack.id)}" alt="${selDef.name}" />
+                </div>
+                <div style="flex:1;min-width:0;">
+                  <div class="inv-name" style="font-size:14.5px;color:#f7d484;">${selDef.name} ${selStack.qty > 1 ? `×${selStack.qty}` : ''}</div>
+                  <div class="inv-meta">${selDef.slots || 1} slot · ${((selDef.slots || 1) * 0.45 * Math.min(10, selStack.qty)).toFixed(1)} lb · $${selDef.value}</div>
+                  <div class="inv-desc" style="margin-top:4px;">${selDef.desc}</div>
+                </div>
+              </div>
+              <div class="inv-actions" style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;">
+                ${selActLabel ? `<button class="ww-btn-sm" data-inv-use="${selStack.id}">${selActLabel}</button>` : ''}
+                ${selStack.qty > 1 ? `<button class="ww-btn-sm" data-inv-split="${selStack.id}">Split</button>` : ''}
+                <button class="ww-btn-sm" data-inv-stash="${selStack.id}">Move to Stash</button>
+                <button class="ww-btn-sm danger" data-inv-drop="${selStack.id}">Drop</button>
+              </div>
+            </div>
+          ` : ''}
         </div>
         <div class="ledger-col">
           ${(() => {
@@ -393,12 +455,20 @@ export class WesternHud {
               if (!a) return '';
               const active = eq.equippedArmorId === aId;
               const rCol = RARITY_IDENTITY[a.rarity]?.color || '#dcdcdc';
+              const role = a.role || 'balanced';
               const spr = a.iconSpr ? `/openworld/assets/spr/${a.iconSpr}.png` : '/openworld/assets/spr/drla_armor_green.png';
+              const r = a.resist || {};
               return `<div class="inv-row ${active ? 'active-card' : ''}">
-                <img class="inv-thumb" src="${spr}" alt="" style="width:30px;height:30px;object-fit:contain;image-rendering:pixelated;background:rgba(12,8,5,0.75);border:1px solid ${rCol};border-radius:3px;padding:2px;margin-right:8px;flex-shrink:0;" />
+                <img class="inv-thumb" src="${spr}" alt="" style="width:32px;height:32px;object-fit:contain;image-rendering:pixelated;background:rgba(12,8,5,0.75);border:1px solid ${rCol};border-radius:3px;padding:2px;margin-right:8px;flex-shrink:0;" />
                 <div class="inv-main">
-                  <span class="inv-name" style="color:${rCol}">${a.name} ${active ? '[WORN]' : ''}</span>
+                  <span class="inv-name" style="color:${rCol}">${a.name} ${active ? '[WORN]' : ''}<span class="hnd-role-badge ${role}">${role}</span></span>
                   <div class="inv-desc">${a.tradeoff}</div>
+                  <div class="hnd-res-row">
+                    <span class="hnd-res-chip">BAL ${Math.round((r.ballistic||0)*100)}%</span>
+                    <span class="hnd-res-chip">MEL ${Math.round((r.melee||0)*100)}%</span>
+                    <span class="hnd-res-chip">FIR ${Math.round((r.fire||0)*100)}%</span>
+                    <span class="hnd-res-chip">OCC ${Math.round((r.occult||0)*100)}%</span>
+                  </div>
                 </div>
                 <button class="ww-btn-sm" data-equip-armor="${aId}" ${active ? 'disabled' : ''}>${active ? 'Equipped' : 'Equip'}</button>
               </div>`;
@@ -419,27 +489,27 @@ export class WesternHud {
               </div>`;
             }).join('');
             return `
-              <h4>DoomRL Arsenal Armor &amp; Boots (${eq.ownedArmors.length} Armor · ${eq.ownedBoots.length} Boots)</h4>
+              <h4>DoomRL Arsenal Armor &amp; DOOM Infinite Gear (${eq.ownedArmors.length} Armor · ${eq.ownedBoots.length} Boots)</h4>
               <div class="inv-row active-card" style="margin-bottom:8px;">
                 <div class="inv-main">
-                  <span class="inv-name">Armor: ${curArmor.name} (Dur ${Math.round(eq.armorDurability)}/${curArmor.maxDurability})</span>
+                  <span class="inv-name">${curArmor.name} <span class="hnd-role-badge ${curArmor.role || 'balanced'}">${curArmor.role || 'balanced'}</span> · ${Math.round(eq.armorDurability)}/${curArmor.maxDurability}</span>
                   <span class="inv-meta">Boots: ${curBoots.name} · Move ${(eq.getMoveSpeedMultiplier() * 100).toFixed(0)}%</span>
-                  <div class="inv-desc" style="color:${setB ? '#ffd966' : '#c8b290'}">${setB ? `★ SET BONUS ACTIVE — ${setB.name}: ${setB.desc}` : 'Pair matching Armor + Boots sets (Drifter / Marshal / Prospector / Inquisitor) for Set Bonuses!'}</div>
+                  <div class="inv-desc" style="color:${setB ? '#ffd966' : '#c8b290'}">${setB ? `★ SET BONUS — ${setB.name}: ${setB.desc}` : 'Pair matching Armor + Boots for Set Bonuses.'}</div>
                 </div>
                 ${ab ? `<button class="ww-btn-sm" id="btn-armor-active" ${abReady ? '' : 'disabled'}>${abReady ? `[U] ${ab.name}` : `${Math.ceil(eq.abilityCd)}s`}</button>` : ''}
               </div>
-              <div class="inv-list" style="max-height:210px;overflow-y:auto;margin-bottom:10px;">
+              <div class="inv-list" style="max-height:220px;overflow-y:auto;margin-bottom:10px;">
                 ${armRows}${bootRows}
               </div>`;
           })()}
 
-          <h4>Blood West Shared Frontier Stash (${stashItems.length} stacks)</h4>
-          <div class="inv-note">Accessible across every safe camp & town stash. Crafting pulls from satchel + stash!</div>
-          <div class="inv-list">
+          <h4>Shared Frontier Stash (${stashItems.length} stacks)</h4>
+          <div class="inv-list" style="max-height:150px;overflow-y:auto;">
             ${stashItems.length === 0 ? '<div class="empty-note">Shared Stash is empty.</div>' : stashItems.map((s) => {
               const def = ITEM_DEFS[s.id];
               return `
                 <div class="inv-row">
+                  <img class="inv-thumb" src="${itemSpriteUrl(s.id)}" alt="" style="width:26px;height:26px;object-fit:contain;image-rendering:pixelated;margin-right:7px;" />
                   <div class="inv-main">
                     <span class="inv-name">${def.name} ×${s.qty}</span>
                     <span class="inv-meta">${def.cat} · $${def.value}</span>
@@ -454,6 +524,9 @@ export class WesternHud {
       </div>
     `;
 
+    this.ledgerBodyEl.querySelectorAll('[data-inv-select]').forEach((b) => {
+      b.onclick = () => { this.selectedInvId = b.dataset.invSelect; this.refreshLedger(); };
+    });
     this.ledgerBodyEl.querySelectorAll('[data-inv-cat]').forEach((b) => {
       b.onclick = () => { this.invCategory = b.dataset.invCat; this.refreshLedger(); };
     });
@@ -837,6 +910,96 @@ export class WesternHud {
   }
 
   // ---- TAB 5: FALLOUT: NEW VEGAS DIALOGUE & BARTER ----
+  // ---- PATHOLOGIC 2 INTERACTIVE "THOUGHTS" MIND MAP ----
+  _renderMindMap(snap) {
+    const mm = snap.mindMap;
+    if (!mm) {
+      this.ledgerBodyEl.innerHTML = '<div class="empty-note">Mind Map unavailable.</div>';
+      return;
+    }
+    const nodes = mm.getNodesForAct(mm.activeAct);
+    if (!nodes.some((n) => n.id === mm.selectedId)) {
+      mm.selectedId = nodes[0]?.id || null;
+    }
+    const sel = nodes.find((n) => n.id === mm.selectedId) || nodes[0];
+    const counts = mm.getSummaryCounts();
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+
+    // Build SVG gossamer threads connecting nodes inside the active act
+    const lines = [];
+    for (const n of nodes) {
+      for (const tid of (n.links || [])) {
+        const target = byId.get(tid);
+        if (!target) continue;
+        const activeEdge = sel && (sel.id === n.id || sel.id === target.id);
+        const bothResolved = n.state === 'resolved' && target.state === 'resolved';
+        const stroke = activeEdge ? '#f5cf78' : bothResolved ? 'rgba(242,196,90,0.55)' : 'rgba(220,204,176,0.34)';
+        const dash = (n.state === 'hinted' || target.state === 'hinted') ? 'stroke-dasharray="5 5"' : '';
+        lines.push(`<line x1="${n.x}" y1="${n.y}" x2="${target.x}" y2="${target.y}" stroke="${stroke}" stroke-width="${activeEdge ? 2.0 : 1.25}" vector-effect="non-scaling-stroke" ${dash} />`);
+      }
+    }
+
+    const stCol = sel?.state === 'resolved' ? '#f2c45a' : sel?.state === 'urgent' ? '#ff6f61' : sel?.state === 'known' ? '#f0e2c6' : '#9c8a70';
+    const stLbl = sel?.state === 'resolved' ? 'RESOLVED DEDUCTION' : sel?.state === 'urgent' ? 'URGENT OMEN' : sel?.state === 'known' ? 'ACTIVE THOUGHT' : 'UNEXPLORED LEAD';
+
+    this.ledgerBodyEl.innerHTML = `
+      <div class="p2-layout" id="p2-mindmap-root">
+        <div class="p2-sidebar">
+          <div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#d6b06b;border-bottom:1px solid rgba(158,110,53,0.4);padding-bottom:5px;">Acts &amp; Threads</div>
+          ${MIND_ACTS.map((a) => `
+            <button class="p2-act-btn ${mm.activeAct === a.id ? 'active' : ''}" data-mm-act="${a.id}">
+              <div><span class="p2-roman">${a.roman}.</span><b>${a.title}</b></div>
+              <div style="font-size:11px;opacity:.76;margin-top:2px;">${a.subtitle}</div>
+            </button>
+          `).join('')}
+          <div style="margin-top:auto;padding-top:8px;border-top:1px solid rgba(158,110,53,0.35);font-size:11.5px;color:#cbb592;line-height:1.5;">
+            <div>Resolved: <b style="color:#f2c45a">${counts.resolved}</b> / ${counts.total}</div>
+            <div>Urgent: <b style="color:#ff7b6b">${counts.urgent}</b></div>
+            <div>Active: <b>${counts.known}</b></div>
+          </div>
+        </div>
+        <div class="p2-stage">
+          <svg class="p2-svg" viewBox="0 0 100 100" preserveAspectRatio="none">${lines.join('')}</svg>
+          ${nodes.map((n) => `
+            <button class="p2-node ${n.state} ${sel?.id === n.id ? 'selected' : ''}" data-mm-node="${n.id}" style="left:${n.x}%;top:${n.y}%;" title="${n.title}">
+              <span class="p2-node-ico">${n.icon}</span>
+              <span class="p2-node-lbl">${n.title}</span>
+            </button>
+          `).join('')}
+        </div>
+        <div class="p2-detail">
+          ${sel ? `
+            <div class="p2-detail-state" style="color:${stCol}">${stLbl}</div>
+            <div class="p2-detail-title">${sel.title}</div>
+            <div class="p2-detail-sum">"${sel.summary}"</div>
+            <div class="p2-detail-body">${sel.detail}</div>
+            ${sel.pin ? `
+              <button class="ww-btn-sm" id="btn-mm-pin" style="margin-top:8px;">
+                ${mm.pinnedId === sel.id ? '★ Pinned on Compass' : `Pin "${sel.pin.label}" to Compass`}
+              </button>
+            ` : ''}
+          ` : '<div class="empty-note">Select a thought node.</div>'}
+        </div>
+      </div>
+    `;
+
+    this.ledgerBodyEl.querySelectorAll('[data-mm-act]').forEach((b) => {
+      b.onclick = () => { mm.activeAct = b.dataset.mmAct; this.refreshLedger(); };
+    });
+    this.ledgerBodyEl.querySelectorAll('[data-mm-node]').forEach((b) => {
+      b.onclick = () => { mm.selectedId = b.dataset.mmNode; this.refreshLedger(); };
+    });
+    const pinBtn = this.ledgerBodyEl.querySelector('#btn-mm-pin');
+    if (pinBtn && sel?.pin) {
+      pinBtn.onclick = () => {
+        mm.pinnedId = sel.id;
+        this.customPin = { ...sel.pin };
+        this.toast(`Compass pinned: ${sel.pin.label}`);
+        this.refreshLedger();
+      };
+    }
+  }
+
   _renderDialogue(snap) {
     const { npcId, shopMode, replyText } = this.activeDialogue;
     const rpg = snap.rpg;
@@ -900,6 +1063,7 @@ export class WesternHud {
       return;
     }
 
+    // AUTHENTIC PATHOLOGIC 1 CLASSIC HD CINEMATIC LETTERBOX DIALOGUE!
     const nodeId = this.activeDialogue.nodeId || 'root';
     const node = (npc.nodes && (npc.nodes[nodeId] || npc.nodes.root)) || { text: npc.greeting, options: npc.options };
     const nodeOpts = node.options || [];
@@ -907,29 +1071,42 @@ export class WesternHud {
     const bodyText = replyText || baseText;
     const hasBarterOpt = nodeOpts.some((o) => o.openBarter);
     const hasCloseOpt = nodeOpts.some((o) => o.close);
+    const hist = this.activeDialogue.history || [];
+    const logLines = hist.slice(-3);
+
     this.ledgerBodyEl.innerHTML = `
-      <div class="dlg-box" data-dlg-node="${nodeId}" data-dlg-turns="${this.activeDialogue.turns || 0}">
-        <div style="display:flex;gap:14px;align-items:flex-start;margin-bottom:10px;">
-          <div style="width:82px;height:96px;flex-shrink:0;background:radial-gradient(circle at 50% 35%, #3a2617, #160d07);border:2px solid #b58038;border-radius:4px;display:flex;align-items:center;justify-content:center;overflow:hidden;">
-            <img src="${npcPortraitUrl(npcId)}" alt="${npc.name}" style="max-width:74px;max-height:90px;image-rendering:pixelated;object-fit:contain;" />
-          </div>
-          <div style="flex:1;">
-            <div class="dlg-header"><b>${npc.name}</b> — <span>${npc.role}</span> <span style="opacity:.65;font-size:11px">[Topic: ${nodeId}]</span></div>
-            <p class="dlg-text">"${bodyText}"</p>
-          </div>
+      <div class="p1-shell dlg-box" data-dlg-node="${nodeId}" data-dlg-turns="${this.activeDialogue.turns || 0}">
+        <div class="p1-top-bar">
+          ${logLines.length === 0
+            ? `<div class="p1-log-line"><span class="p1-log-spk">${npc.name}</span><span>${npc.role} — Parley underway.</span></div>`
+            : logLines.map((l) => `<div class="p1-log-line"><span class="p1-log-spk">${l.speaker}</span><span>${l.text}</span></div>`).join('')}
         </div>
-        <div class="dlg-choices">
-          ${nodeOpts.map((opt, idx) => {
-            const sc = opt.skillCheck;
-            const tag = sc ? `[${sc.skill.toUpperCase()} ${Math.round(rpg.skills[sc.skill])}/${sc.req}] ` : '';
-            const cleanLbl = sc ? opt.label.replace(/^\[[^\]]+\]\s*/, '') : opt.label;
-            return `<button class="dlg-choice-btn" data-choice="${idx}" data-opt-id="${opt.id}">${tag}${cleanLbl}</button>`;
-          }).join('')}
-          ${hasBarterOpt ? '' : '<button class="dlg-choice-btn" id="btn-open-barter">[Barter] Let\'s trade frontier supplies &amp; ammunition.</button>'}
-          ${hasCloseOpt ? '' : '<button class="dlg-choice-btn" id="btn-close-dlg">Take care out there. [Leave]</button>'}
+        <div class="p1-open-stage"></div>
+        <div class="p1-bottom-bar">
+          <div class="p1-portrait-col">
+            <div class="p1-portrait-frame">
+              <img src="${npcPortraitUrl(npcId)}" alt="${npc.name}" />
+            </div>
+            <div class="p1-npc-name">${npc.name}</div>
+            <div class="p1-npc-role">${npc.role}</div>
+          </div>
+          <div class="p1-dialog-col">
+            <div class="p1-speech dlg-text">"${bodyText}"</div>
+            <div class="p1-choices dlg-choices">
+              ${nodeOpts.map((opt, idx) => {
+                const sc = opt.skillCheck;
+                const tag = sc ? `[${sc.skill.toUpperCase()} ${Math.round(rpg.skills[sc.skill])}/${sc.req}] ` : '';
+                const cleanLbl = sc ? opt.label.replace(/^\[[^\]]+\]\s*/, '') : opt.label;
+                return `<button class="p1-choice dlg-choice-btn" data-choice="${idx}" data-opt-id="${opt.id}"><span class="p1-num">${idx + 1}.</span>${tag}${cleanLbl}</button>`;
+              }).join('')}
+              ${hasBarterOpt ? '' : `<button class="p1-choice dlg-choice-btn" id="btn-open-barter"><span class="p1-num">${nodeOpts.length + 1}.</span>[Barter] Show me your frontier stock.</button>`}
+              ${hasCloseOpt ? '' : `<button class="p1-choice dlg-choice-btn" id="btn-close-dlg"><span class="p1-num">${nodeOpts.length + (hasBarterOpt ? 1 : 2)}.</span>I should be riding on. [Leave]</button>`}
+            </div>
+          </div>
         </div>
       </div>
     `;
+
     this.ledgerBodyEl.querySelectorAll('[data-choice]').forEach((b) => {
       b.onclick = () => {
         const opt = nodeOpts[Number(b.dataset.choice)];
@@ -941,6 +1118,13 @@ export class WesternHud {
         let customReply = null;
         if (typeof opt.effect === 'function') {
           customReply = opt.effect(rpg, inv, passed, dir);
+        }
+        this.activeDialogue.history = this.activeDialogue.history || [];
+        this.activeDialogue.history.push({ speaker: 'Drifter', text: opt.label.replace(/^\[[^\]]+\]\s*/, '') });
+        if (customReply) this.activeDialogue.history.push({ speaker: npc.name, text: customReply });
+        if (npcId.includes('sheriff') || npcId.includes('vance')) {
+          rpg.worldStates = rpg.worldStates || {};
+          rpg.worldStates.talkedMarshal = true;
         }
         this.activeDialogue.turns = (this.activeDialogue.turns || 0) + 1;
         if (opt.nextNode && npc.nodes && npc.nodes[opt.nextNode]) {
@@ -1046,7 +1230,8 @@ export class WesternHud {
     const dualDraw = weapons.getDualDrawInfo ? weapons.getDualDrawInfo() : null;
     const draw = dualDraw ? null : weapons.getDrawInfo();
     const whipDraw = weapons.getWhipOverlayDrawInfo ? weapons.getWhipOverlayDrawInfo() : null;
-    const whipDipY = whipDraw ? Math.round(H * 0.085) : 0; // Dip primary firearm while bullwhip lashes across center!
+    // Drop primary firearm COMPLETELY below viewport during whip lash so it NEVER clips behind the whip!
+    const whipDipY = whipDraw ? Math.round(H * 0.62) : 0;
 
     const slideRoll = weapons.slideTimer > 0 ? -0.14 : 0;
     const psScale = (H / 200) * 0.86; // Faithful HND GZDoom scale (vs compact 0.62 tool/dual fallback)
@@ -1117,33 +1302,33 @@ export class WesternHud {
       ctx.restore();
     }
 
-    // 2A. Dedicated Quick-Melee Tekaiti Bullwhip (+ Bone Whip!) — Dramatic Center-Screen Lash Sweep!
+    // 2A. Dedicated Quick-Melee Tekaiti Bullwhip (+ Bone Whip!) — Edge-Anchored Flush Sweep (ZERO cut edges!)
     if (whipDraw && whipDraw.img) {
       ctx.save();
       const prog = Math.max(0, Math.min(1, whipDraw.progress ?? 0.5));
-      // Calibrated scale fits full wide-arc whip sprites cleanly inside viewport without bottom-right clipping!
-      const whipScale = Math.min((H / 225) * 0.88, (W / 440) * 0.95);
+      // Full-frame HND proportions anchored FLUSH to bottom & outer side edge so the leather wrist/forearm
+      // emerges naturally off-screen with ZERO visible floating crop outline!
+      const whipScale = Math.max((H / 185) * 0.94, (W / 380) * 0.82);
       const dw = whipDraw.w * whipScale;
       const dh = whipDraw.h * whipScale;
-      // Sweep cleanly across screen center: Left->Right on whip_left, Right->Left on whip_right!
-      const sweepDir = whipDraw.isRightSwing ? -1 : 1;
-      const sweepOffset = (prog - 0.5) * W * 0.34 * sweepDir;
-      const arcLift = Math.sin(prog * Math.PI) * H * 0.06;
-      const dx = Math.max(-dw * 0.16, Math.min(W - dw * 0.84, (W - dw) * 0.5 + sweepOffset + bobX * 0.3));
-      const dy = Math.max(H * 0.24, H - dh + Math.round(H * 0.03) - arcLift);
+      // Anchor flush to viewport outer border (left-bottom on left swing, right-bottom on right swing!)
+      const dx = whipDraw.isRightSwing
+        ? Math.round(W - dw + Math.max(8, dw * 0.03) - Math.sin(prog * Math.PI) * W * 0.06)
+        : Math.round(-Math.max(8, dw * 0.03) + Math.sin(prog * Math.PI) * W * 0.06);
+      const dy = Math.round(H - dh + Math.max(10, dh * 0.04));
 
       // Crisp golden/crimson lash motion arc across crosshair during strike frames!
-      if (prog > 0.18 && prog < 0.82) {
-        const arcAlpha = Math.sin(((prog - 0.18) / 0.64) * Math.PI) * (whipDraw.parried ? 0.85 : 0.45);
+      if (prog > 0.16 && prog < 0.84) {
+        const arcAlpha = Math.sin(((prog - 0.16) / 0.68) * Math.PI) * (whipDraw.parried ? 0.85 : 0.48);
         ctx.strokeStyle = whipDraw.boneMode
           ? `rgba(255, 92, 68, ${arcAlpha.toFixed(3)})`
           : `rgba(255, 214, 110, ${arcAlpha.toFixed(3)})`;
         ctx.lineWidth = whipDraw.parried ? 5.5 : 3.2;
         ctx.beginPath();
-        const xStart = whipDraw.isRightSwing ? W * 0.76 : W * 0.24;
-        const xEnd = whipDraw.isRightSwing ? W * 0.24 : W * 0.76;
-        ctx.moveTo(xStart, H * 0.62);
-        ctx.quadraticCurveTo(W * 0.5, H * 0.42, xEnd, H * 0.54);
+        const xStart = whipDraw.isRightSwing ? W * 0.82 : W * 0.18;
+        const xEnd = whipDraw.isRightSwing ? W * 0.20 : W * 0.80;
+        ctx.moveTo(xStart, H * 0.68);
+        ctx.quadraticCurveTo(W * 0.5, H * 0.44, xEnd, H * 0.52);
         ctx.stroke();
       }
 
@@ -1364,23 +1549,40 @@ export class WesternHud {
     }
 
     if (this.hudVitalsEl) {
-      const pt = director.getPressureTier();
+      this.hudVitalsEl.classList.add('hnd-leather-plate');
+      const eqArmor = state.equipment?.getArmor?.();
+      const armCur = Math.round(state.equipment?.armorDurability ?? 0);
+      const armMax = eqArmor?.maxDurability ?? 60;
       const bleedRow = (director.bleedRate || 0) > 0.05
-        ? `<div class="v-meta" style="color:#ff7b6b;font-weight:bold;border-top:1px solid rgba(220,70,55,0.45);padding-top:3px;margin-top:2px;"><span>🩸 BLEEDING</span><span>[H] Bandage (${director.bandages ?? 0})</span></div>`
+        ? `<div class="v-meta" style="color:#ff7b6b;font-weight:bold;border-top:1px solid rgba(220,70,55,0.45);padding-top:3px;margin-top:3px;"><span>🩸 BLEEDING</span><span>${director.bandages ?? 0} Bandages</span></div>`
         : '';
       this.hudVitalsEl.innerHTML = `
-        <div class="v-hdr"><span class="hnd-hdr-tag"><img src="/openworld/assets/ui/hnd_skull.png" class="hnd-skull-sm" alt=""> DRIFTER CORES</span><span>Lv.${director.level}</span></div>
-        <div class="v-row"><img src="/openworld/assets/ui/hnd_lifegem.png" class="hnd-gem-ico" alt=""><span class="v-lbl">HP</span><div class="v-bar"><div style="width:${(director.hp/director.maxHp)*100}%;background:linear-gradient(90deg,#992018,#e04838)"></div></div><b>${Math.round(director.hp)}</b></div>
-        <div class="v-row"><span class="v-ico" style="color:#f0be4f">⚡</span><span class="v-lbl">STM</span><div class="v-bar"><div style="width:${director.stamina}%;background:linear-gradient(90deg,#9e701e,#ebb848)"></div></div><b>${Math.round(director.stamina)}</b></div>
-        <div class="v-row"><span class="v-ico" style="color:#8bc75a">✦</span><span class="v-lbl">HGR</span><div class="v-bar"><div style="width:${director.hunger}%;background:linear-gradient(90deg,#4c782b,#8ac457)"></div></div><b>${Math.round(director.hunger)}</b></div>
-        <div class="v-row"><span class="v-ico" style="color:#c26ee6">☾</span><span class="v-lbl">OMN</span><div class="v-bar"><div style="width:${director.pressure}%;background:linear-gradient(90deg,#5e257a,#ba5ce0)"></div></div><b>${pt.name.split(' ')[0]}</b></div>
-        <div class="hnd-rope-rule"></div>
-        <div class="v-meta"><span>Purse <b>$${director.gold}</b></span><span>Souls <b>${director.soulShards || 0}</b></span><span>${weapons.hatActive ? 'Hat Out' : '[G] Hat'}</span></div>
+        <div class="hnd-gem-hdr">
+          <span class="hnd-hdr-tag"><img src="/openworld/assets/ui/hnd_inv_geml.png" class="hnd-gem-cap" alt=""> <img src="/openworld/assets/ui/hnd_skull.png" class="hnd-skull-sm" alt="">DRIFTER</span>
+          <span>Lv.${director.level} <img src="/openworld/assets/ui/hnd_inv_gemr.png" class="hnd-gem-cap" alt=""></span>
+        </div>
+        <div class="hnd-core-row">
+          <div class="hnd-medallion" title="Health">
+            <img src="/openworld/assets/ui/hnd_ico_hlt.png" alt="HP">
+            <div><div class="hnd-med-val">${Math.round(director.hp)}</div><div class="hnd-med-sub">/${director.maxHp} HP</div></div>
+          </div>
+          <div class="hnd-medallion" title="${eqArmor?.name || 'Armor'}">
+            <img src="/openworld/assets/ui/hnd_ico_arm.png" alt="ARM">
+            <div><div class="hnd-med-val">${armCur}</div><div class="hnd-med-sub">/${armMax} ARM</div></div>
+          </div>
+        </div>
+        <div class="mapmo-needs-strip">
+          ${renderMapmoNeedSvg('stm', 'stamina', director.stamina, false)}
+          ${renderMapmoNeedSvg('hgr', 'hunger', director.hunger, false)}
+          ${renderMapmoNeedSvg('omn', 'omen', director.pressure, true)}
+        </div>
+        <div class="v-meta"><span>Purse <b>$${director.gold}</b></span><span>Souls <b>${director.soulShards || 0}</b></span><span>${weapons.hatActive ? 'Hat Out' : 'Hat On'}</span></div>
         ${bleedRow}
       `;
     }
 
     if (this.hudWeaponEl) {
+      this.hudWeaponEl.classList.add('hnd-leather-plate');
       const def = weapons.getWeaponDef();
       const ammoReserve = def.ammoItem ? state.inventory.count(def.ammoItem) : '∞';
       // 3 Authentic High Noon Drifter Golden Quickdraw Bullet Charges (QDCHARG0/1/2)!
@@ -1409,14 +1611,14 @@ export class WesternHud {
         }).join('');
         cylSvg = `<svg class="wp-cyl-svg" viewBox="0 0 42 42" aria-label="Revolver Cylinder"><circle cx="21" cy="21" r="19" fill="#291a0e" stroke="#b8843f" stroke-width="2"/><circle cx="21" cy="21" r="4.2" fill="#8f632c" stroke="#f0c36d" stroke-width="0.9"/>${chambers}</svg>`;
         const ammoInfo = AMMO_TYPES[weapons.selectedAmmoType];
-        cylHtml = `<div class="cyl-row">${dots} <span class="cyl-tag">${ammoInfo.label} [X] · ${weapons.isFanning ? 'FAN-FIRE!' : (weapons.revolverCocked ? 'COCKED' : 'HAMMER [V]')}</span></div>`;
+        cylHtml = `<div class="cyl-row">${dots} <span class="cyl-tag">${ammoInfo.label}${weapons.isFanning ? ' · FAN-FIRE' : (weapons.revolverCocked ? ' · COCKED' : '')}</span></div>`;
       }
       const eqWepMods = state.equipment?.getWeaponModifiers?.(def.key);
       const displayWepName = eqWepMods?.assemblyName
         ? `★ ${eqWepMods.assemblyName}`
         : (eqWepMods?.codes?.length ? `${def.name} [${eqWepMods.codes.join('')}]` : def.name);
       const relicBadge = state.inventory.has('wep_drla_hells_reign') ? '<span style="color:#6ef0a4;font-size:11px;margin-left:5px;">★ HELL\'S REIGN</span>' : '';
-      const stLabel = weapons.quickdrawActive ? 'QUICKDRAW' : (weapons.basilissaActive ? 'BASILISSA' : (weapons.isFanning ? 'FAN-FIRE' : weapons.state.toUpperCase()));
+      const stLabel = weapons.quickdrawActive ? 'DEADEYE' : (weapons.basilissaActive ? 'BASILISSA' : (weapons.isFanning ? 'FAN-FIRE' : weapons.state.toUpperCase()));
       const showReloadMarquee = !!(opts.reloadMarquee && weapons.needsReload && weapons.needsReload(state.inventory));
       const rIdx = (Math.floor(performance.now() / 170) % 3) + 1;
       const reloadMarqueeHtml = showReloadMarquee
@@ -1425,7 +1627,7 @@ export class WesternHud {
       this.hudWeaponEl.innerHTML = `
         ${reloadMarqueeHtml}
         <div class="wp-qd-bar">
-          <span class="wp-qd-lbl">[Q] QUICKDRAW</span>
+          <span class="wp-qd-lbl">DEADEYE</span>
           <span class="wp-qd-pips">${qdPipsHtml}</span>
         </div>
         <div class="wp-top-row">
@@ -1436,8 +1638,6 @@ export class WesternHud {
           </div>
         </div>
         ${cylHtml}
-        <div class="hnd-rope-rule"></div>
-        <div class="wp-hints">[F/RMB] Tekaiti Whip · [R] Reload · [Q] Deadeye · [I] Gear · [K] Modpacks</div>
       `;
     }
 

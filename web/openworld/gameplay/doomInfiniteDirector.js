@@ -274,13 +274,37 @@ export class DoomInfiniteDirector {
 
   applyPlayerDamage(dmg, srcX, srcZ, damageKind = 'gunfire', audio = null) {
     let rawAmt = Math.max(1, Math.round(dmg));
-    // Wire DRLA Armor & Boots damage mitigation directly into combat!
+    // Wire DRLA & DOOM Infinite Armor & Boots damage mitigation directly into combat!
     if (this.equipmentRef && typeof this.equipmentRef.absorbArmorDamage === 'function') {
       const mKind = damageKind === 'bullet' ? 'gunfire' : damageKind;
       rawAmt = Math.max(1, Math.round(this.equipmentRef.absorbArmorDamage(rawAmt, mKind)));
     }
     const amount = rawAmt;
+    // DOOM Infinite Survival Aegis Fatal-Hit Save (cheat-death once per 45s!)
+    if (this.hp - amount <= 1 && this.equipmentRef?.trySurvivalSave?.()) {
+      this.hp = Math.max(this.hp, 28);
+      this.bleedRate = 0;
+      this.lastEncounterMsg = 'SURVIVAL AEGIS TRIGGERED: Fatal blow deflected!';
+      audio?.playEvent('ui.powerup');
+      for (const e of this.enemies) {
+        const d = Math.hypot(e.wx - (srcX ?? e.wx), e.wz - (srcZ ?? e.wz));
+        if (d < 9.0) { e.staggerTimer = Math.max(e.staggerTimer || 0, 1.8); e.hurtFlash = 1; }
+      }
+      return;
+    }
     this.hp = Math.max(1, this.hp - amount);
+    // DOOM Infinite Retaliation Plate: taking a hit blasts nearby attackers with retaliatory shockwave!
+    const retDmg = this.equipmentRef?.getRetaliationDamage?.() || 0;
+    if (retDmg > 0 && typeof srcX === 'number' && typeof srcZ === 'number') {
+      for (const e of this.enemies) {
+        const d = Math.hypot(e.wx - srcX, e.wz - srcZ);
+        if (d < 7.0 && e.hp > 0) {
+          e.hp = Math.max(1, e.hp - retDmg);
+          e.hurtFlash = 1.0;
+          e.staggerTimer = Math.max(e.staggerTimer || 0, 0.75);
+        }
+      }
+    }
     // Hideous Destructor Trauma: heavy ballistic/melee hits can open a bleeding wound (press [H] to bandage!)
     if (amount >= 10 && (damageKind === 'gunfire' || damageKind === 'melee')) {
       this.bleedRate = Math.min(3.0, (this.bleedRate || 0) + (amount >= 16 ? 1.1 : 0.55));
@@ -344,6 +368,12 @@ export class DoomInfiniteDirector {
     enemy.flyAltitude = arch.flyAltitude || 0;
     enemy.shieldActive = !!arch.hasShield;
     enemy.soundSensitive = !!arch.soundSensitive || trait?.id === 'warden';
+    enemy.gazeTriggered = !!map.gazeTriggered;
+    enemy.gazeEnraged = false;
+    enemy.statusBurn = 0;
+    enemy.statusCorrosive = 0;
+    enemy.statusShock = 0;
+    enemy.statusHex = 0;
     enemy.trait = trait;
     if (trait) {
       enemy.hp = Math.round(enemy.hp * (trait.hpMult || 1));
@@ -1115,6 +1145,24 @@ export class DoomInfiniteDirector {
         if (e.attackCds[k] > 0) e.attackCds[k] = Math.max(0, e.attackCds[k] - simDt);
       }
 
+      // Borderlands-Style Elemental Barrel Status Ticks (Burn / Corrosive / Shock / Hex)!
+      if (e.statusBurn > 0) {
+        e.statusBurn = Math.max(0, e.statusBurn - simDt);
+        e.hp = Math.max(1, e.hp - 13 * simDt);
+      }
+      if (e.statusCorrosive > 0) {
+        e.statusCorrosive = Math.max(0, e.statusCorrosive - simDt);
+        e.shieldActive = false; // Acid melts enemy shields!
+        e.hp = Math.max(1, e.hp - 9.5 * simDt);
+      }
+      if (e.statusShock > 0) {
+        e.statusShock = Math.max(0, e.statusShock - simDt);
+        e.staggerTimer = Math.max(e.staggerTimer || 0, 0.25); // Tesla arcs lock down target!
+      }
+      if (e.statusHex > 0) {
+        e.statusHex = Math.max(0, e.statusHex - simDt); // +50% incoming dmg (Slag/Hex)!
+      }
+
       const dxP = playerPos.x - e.wx;
       const dzP = playerPos.z - e.wz;
       const dist = Math.hypot(dxP, dzP);
@@ -1152,6 +1200,33 @@ export class DoomInfiniteDirector {
           if (!inDungeon) e.wy = sampleWorldHeight(e.wx, e.wz);
         }
         continue;
+      }
+
+      // Minecraft ENDERMAN-Style Gaze-Triggered Void Stalker (`bloom_reaper`, `r667_shadow`):
+      // Remains eerily still unless you stare straight into its eyes (or hurt it / step right beside it)!
+      if (e.gazeTriggered && !e.gazeEnraged) {
+        const fx = opts.camFwdX || 0, fz = opts.camFwdZ || -1;
+        const toEx = (e.wx - playerPos.x) / Math.max(0.01, dist);
+        const toEz = (e.wz - playerPos.z) / Math.max(0.01, dist);
+        const stareDot = toEx * fx + toEz * fz;
+        if ((stareDot > 0.962 && dist < 34 && los) || dist < 4.5 || e.hp < e.maxHp) {
+          e.gazeEnraged = true;
+          e.alerted = true;
+          e.hurtFlash = 0.85;
+          audio?.playAttackSfx('occult_chant', 0.65);
+          // Immediate void-blink flank!
+          const blinkAng = Math.atan2(dzP, dxP) + (Math.random() < 0.5 ? 1.35 : -1.35);
+          const bx = playerPos.x - Math.cos(blinkAng) * 6.5;
+          const bz = playerPos.z - Math.sin(blinkAng) * 6.5;
+          if (!inTown) {
+            const mv = resolveMovementWithColliders(e.wx, e.wz, bx, bz, e.clearance, colliders);
+            e.wx = mv.x; e.wz = mv.z;
+            if (!inDungeon) e.wy = sampleWorldHeight(e.wx, e.wz);
+          }
+          this.metrics.gazeTriggers = (this.metrics.gazeTriggers || 0) + 1;
+        } else {
+          continue; // Stays hauntingly passive until looked at!
+        }
       }
 
       // Detection: Visual LOS OR Sound-Hunting Stalker hearing gunfire/sprinting!
@@ -1552,11 +1627,14 @@ export class DoomInfiniteDirector {
       }
     }
 
-    // DRLA Armor / Set Bonus Heal-on-Kill (e.g. Blood Shroud)
-    if (this.equipmentRef) {
+    // DRLA & DOOM Infinite Armor Kill-Hooks (Blood Shroud HP-on-kill, Flesh Carapace Armor-on-kill!)
+    if (this.equipmentRef && !e.wildlife) {
       const arm = this.equipmentRef.getArmor();
-      if (arm?.healOnKill && !e.wildlife) {
+      if (arm?.healOnKill) {
         this.hp = Math.min(this.maxHp, this.hp + arm.healOnKill);
+      }
+      if (typeof this.equipmentRef.onEnemyKilled === 'function') {
+        this.equipmentRef.onEnemyKilled();
       }
     }
 
@@ -1568,7 +1646,7 @@ export class DoomInfiniteDirector {
       const qty = (lootItem.startsWith('ammo_') ? 6 : 1) + rarity.bonusQty;
       spawnDropFn(e.wx, e.wy, e.wz, lootItem, qty, spr, rarity);
 
-      // Authentic DoomRL Arsenal World Loot Drops (Modpacks [P/B/A/T/S], Armors, Boots, Rare Meds & Weapons!)
+      // Authentic DoomRL Arsenal & DOOM Infinite World Loot Drops (Modpacks [P/B/A/T/S], Armors, Boots, Rare Meds & Weapons!)
       if (!e.wildlife) {
         const drlaChance = e.boss ? 1.0 : e.elite ? 1.0 : (0.38 + this.curseRank * 0.05);
         if (Math.random() < drlaChance) {
@@ -1580,12 +1658,16 @@ export class DoomInfiniteDirector {
             { id: 'mod_silver',  spr: 'drla_mod_exotic',  label: 'Silver Modpack [S]',  tier: 'unique' },
           ];
           const ARMOR_POOL = [
-            { id: 'armor:prospector_rig',       spr: 'drla_armor_green', label: 'Silverton Prospector Rig (DRLA Armor)',   tier: 'rare' },
-            { id: 'armor:ashes_scavenger_mail', spr: 'ashes_armor',      label: 'Ashes Wasteland Leather Mail (DRLA)',     tier: 'rare' },
-            { id: 'armor:marshal_cuirass',      spr: 'drla_armor_blue',  label: 'Marshal Ironclad Cuirass (DRLA Armor)',   tier: 'exotic' },
-            { id: 'armor:hd_tactical_cuirass',  spr: 'hd_tactical_vest', label: 'HD Tactical Iron Vest (DRLA Armor)',      tier: 'exotic' },
-            { id: 'armor:blood_shroud',         spr: 'ashes_armor',      label: 'Hollow Sun Blood Shroud (DEMONIC)',       tier: 'exotic' },
-            { id: 'armor:brimstone_duster',     spr: 'hd_tactical_vest', label: 'Brimstone Ward Duster (UNIQUE)',          tier: 'unique' },
+            { id: 'armor:prospector_rig',       spr: 'drla_armor_green', label: 'Silverton Prospector Rig (DRLA Armor)',     tier: 'rare' },
+            { id: 'armor:ashes_scavenger_mail', spr: 'ashes_armor',      label: 'Ashes Wasteland Leather Mail (DRLA)',       tier: 'rare' },
+            { id: 'armor:marshal_cuirass',      spr: 'drla_armor_blue',  label: 'Marshal Ironclad Cuirass (DRLA Armor)',     tier: 'exotic' },
+            { id: 'armor:hd_tactical_cuirass',  spr: 'hd_tactical_vest', label: 'HD Tactical Iron Vest (DRLA Armor)',        tier: 'exotic' },
+            { id: 'armor:drla_power_cuirass',   spr: 'drla_armor_green', label: 'DRLA Commando Power Armor (OFFENSIVE)',     tier: 'exotic' },
+            { id: 'armor:di_retaliation_plate', spr: 'drla_armor_blue',  label: 'DOOM Infinite Retaliation Plate (OFFENSIVE)', tier: 'unique' },
+            { id: 'armor:di_flesh_carapace',    spr: 'ashes_armor',      label: 'DOOM Infinite Flesh Carapace (DEMONIC)',    tier: 'exotic' },
+            { id: 'armor:di_survival_aegis',    spr: 'hd_tactical_vest', label: 'DOOM Infinite Survival Aegis (RELIC)',      tier: 'unique' },
+            { id: 'armor:blood_shroud',         spr: 'ashes_armor',      label: 'Hollow Sun Blood Shroud (DEMONIC)',         tier: 'exotic' },
+            { id: 'armor:brimstone_duster',     spr: 'hd_tactical_vest', label: 'Brimstone Ward Duster (UNIQUE)',            tier: 'unique' },
           ];
           const BOOTS_POOL = [
             { id: 'boots:dustwalker_spurs', spr: 'drla_boots_tactical', label: 'Dustwalker Silver Spurs (DRLA Boots)', tier: 'exotic' },

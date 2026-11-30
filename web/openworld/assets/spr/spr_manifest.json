@@ -1793,6 +1793,90 @@
       "h": 128,
       "src": "DFU beautiful-villages/5-1B.png",
       "orig": "5-1B.png"
+    },
+    "horse_bay_front": {
+      "w": 32,
+      "h": 111,
+      "src": "Fistful_MD3",
+      "orig": "horse_brown1.md3"
+    },
+    "horse_bay_front_q": {
+      "w": 88,
+      "h": 107,
+      "src": "Fistful_MD3",
+      "orig": "horse_brown1.md3"
+    },
+    "horse_bay_back_q": {
+      "w": 91,
+      "h": 87,
+      "src": "Fistful_MD3",
+      "orig": "horse_brown1.md3"
+    },
+    "horse_bay_back": {
+      "w": 38,
+      "h": 85,
+      "src": "Fistful_MD3",
+      "orig": "horse_brown1.md3"
+    },
+    "horse_bay_back_run1": {
+      "w": 40,
+      "h": 88,
+      "src": "Fistful_MD3",
+      "orig": "horse_brown1.md3"
+    },
+    "horse_bay_back_run2": {
+      "w": 38,
+      "h": 85,
+      "src": "Fistful_MD3",
+      "orig": "horse_brown1.md3"
+    },
+    "horse_bay_back_q_run1": {
+      "w": 87,
+      "h": 87,
+      "src": "Fistful_MD3",
+      "orig": "horse_brown1.md3"
+    },
+    "horse_pinto_front": {
+      "w": 32,
+      "h": 111,
+      "src": "Fistful_MD3",
+      "orig": "horse_white1.md3"
+    },
+    "horse_pinto_front_q": {
+      "w": 88,
+      "h": 107,
+      "src": "Fistful_MD3",
+      "orig": "horse_white1.md3"
+    },
+    "horse_pinto_back_q": {
+      "w": 91,
+      "h": 87,
+      "src": "Fistful_MD3",
+      "orig": "horse_white1.md3"
+    },
+    "horse_pinto_back": {
+      "w": 38,
+      "h": 85,
+      "src": "Fistful_MD3",
+      "orig": "horse_white1.md3"
+    },
+    "horse_pinto_back_run1": {
+      "w": 40,
+      "h": 89,
+      "src": "Fistful_MD3",
+      "orig": "horse_white1.md3"
+    },
+    "horse_pinto_back_run2": {
+      "w": 38,
+      "h": 85,
+      "src": "Fistful_MD3",
+      "orig": "horse_white1.md3"
+    },
+    "horse_pinto_back_q_run1": {
+      "w": 87,
+      "h": 88,
+      "src": "Fistful_MD3",
+      "orig": "horse_white1.md3"
     }
   },
   "actors": {

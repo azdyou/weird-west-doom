@@ -924,6 +924,21 @@ function addCorralFence(builder, colliders, cx, cz, w, d) {
       colliders.push({ minX: x0, maxX: x1, minY: minPy - 0.5, maxY: minPy + 2.4, minZ: z0, maxZ: z1 });
     }
   }
+
+  // Closed Timber Corral Swing Gate sealing [cx - 1.5, cx + 1.5] on the front rail (horses & hog stay enclosed!)
+  const gx0 = cx - 1.5, gx1 = cx + 1.5, gz = cz + hd;
+  const gy0 = sampleWorldHeight(gx0, gz), gy1 = sampleWorldHeight(gx1, gz);
+  const gyMin = Math.min(gy0, gy1);
+  // Sturdier hinge & latch gate posts + 3 closed horizontal gate rails + diagonal timber brace!
+  builder.addBox('dark_timber', gx0 - 0.11, gy0 - 0.55, gz - 0.11, gx0 + 0.11, gy0 + 1.66, gz + 0.11, 0.55);
+  builder.addBox('dark_timber', gx1 - 0.11, gy1 - 0.55, gz - 0.11, gx1 + 0.11, gy1 + 1.66, gz + 0.11, 0.55);
+  builder.addBeam('planks', gx0, gy0 + 0.48, gz, gx1, gy1 + 0.48, gz, 0.07);
+  builder.addBeam('planks', gx0, gy0 + 0.92, gz, gx1, gy1 + 0.92, gz, 0.07);
+  builder.addBeam('planks', gx0, gy0 + 1.36, gz, gx1, gy1 + 1.36, gz, 0.07);
+  builder.addBeam('planks', gx0 + 0.08, gy0 + 0.48, gz, gx1 - 0.08, gy1 + 1.36, gz, 0.065);
+  if (colliders) {
+    colliders.push({ minX: gx0 - 0.12, maxX: gx1 + 0.12, minY: gyMin - 0.5, maxY: gyMin + 2.2, minZ: gz - 0.18, maxZ: gz + 0.18 });
+  }
 }
 
 // ============================================================================
@@ -2038,6 +2053,47 @@ export function buildChunkContent(cx, cz, delta) {
       spawnPoints.push({
         id: `wildlife_${cx}_${cz}`, wx: wlx, wy: wly, wz: wlz,
         wildlife: true, forceKind: hash2i(cx, cz) > 0.5 ? 'fist_chicken' : 'fist_rattler',
+      });
+    }
+  }
+
+  // Borderlands-Style Elemental Explosive Barrels & Functional Gas Cans:
+  // Ensure EVERY tnt_barrel, ashes_barrel (fuel drum/gas can), and fist_tnt_box is live,
+  // color-coded by element (Fire / Corrosive / Shock / Hex), shootable AND chain-reactive!
+  const ELEMENT_PROFILES = {
+    fire:      { tint: [1.32, 0.62, 0.44], label: 'Incendiary Fuel Drum' },
+    corrosive: { tint: [0.58, 1.38, 0.48], label: 'Corrosive Acid Vat' },
+    shock:     { tint: [0.48, 1.06, 1.48], label: 'Storm Coil Canister' },
+    hex:       { tint: [1.18, 0.56, 1.45], label: 'Brimstone Hex Cask' },
+  };
+  const registeredBarrelIds = new Set(tntBarrels.map((b) => b.id));
+  for (const sp of sprites) {
+    if (sp.tex !== 'tnt_barrel' && sp.tex !== 'ashes_barrel' && sp.tex !== 'fist_tnt_box') continue;
+    const hVal = (hash2i(Math.round(sp.wx * 3 + 11), Math.round(sp.wz * 3 - 7)) % 1000) / 1000;
+    const el = sp.element || (
+      sp.tex === 'tnt_barrel' || sp.tex === 'fist_tnt_box'
+        ? (hVal < 0.52 ? 'fire' : hVal < 0.72 ? 'corrosive' : hVal < 0.88 ? 'shock' : 'hex')
+        : (hVal < 0.34 ? 'fire' : hVal < 0.60 ? 'corrosive' : hVal < 0.82 ? 'shock' : 'hex')
+    );
+    const prof = ELEMENT_PROFILES[el] || ELEMENT_PROFILES.fire;
+    sp.element = el;
+    sp.tint = prof.tint;
+    if (!registeredBarrelIds.has(sp.id)) {
+      registeredBarrelIds.add(sp.id);
+      tntBarrels.push({
+        id: sp.id, wx: sp.wx, wy: sp.wy, wz: sp.wz,
+        element: el, label: prof.label, tex: sp.tex, exploded: false,
+      });
+    } else {
+      const ex = tntBarrels.find((b) => b.id === sp.id);
+      if (ex) { ex.element = el; ex.label = prof.label; }
+    }
+    // Intact Fuel Cans / Elemental Drums can ALSO be salvaged with [E] for tactical fuel/grenades!
+    if (sp.tex === 'ashes_barrel' && !interactables.some((it) => it.id === `salvage_${sp.id}`)) {
+      interactables.push({
+        id: `salvage_${sp.id}`, kind: 'salvage_barrel', barrelId: sp.id, element: el,
+        label: `Salvage ${prof.label} (or Shoot to Detonate)`,
+        wx: sp.wx, wy: sp.wy + 0.6, wz: sp.wz, radius: 2.8,
       });
     }
   }
