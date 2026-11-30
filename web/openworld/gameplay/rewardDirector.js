@@ -42,6 +42,15 @@ export const BOSS_IDENTITY_REWARDS = Object.freeze({
     relic: null,
     lore: 'An ancient Hollow Sun Dark Staff & Ironshod Miner Greaves recovered from the sealed silver vein.',
   },
+  bloom_tchernobog: {
+    bossName: 'Tchernobog, The Dark God',
+    weaponItem: 'wep_basilissa',
+    armorId: 'hd_tactical_cuirass',
+    bootsId: 'brimstone_treads',
+    modpack: 'mod_silver',
+    relic: null,
+    lore: "Tchernobog's abyssal dominion shatters — yielding consecrated silver modpacks and Ward Treads.",
+  },
 });
 
 export const POI_REWARD_POOLS = Object.freeze({
@@ -90,9 +99,33 @@ export class SoulsLikeRewardDirector {
     return h >>> 0;
   }
 
-  // Deterministic capability-expanding reward for a Boss kill (tied strictly to Boss identity!)
+  // Deterministic capability-expanding reward for a Boss kill (or varied DRLA spoils for non-boss Elites!)
   grantBossReward(bossKind, inv, equipment, director, toastFn = null) {
-    const spec = BOSS_IDENTITY_REWARDS[bossKind] || BOSS_IDENTITY_REWARDS.r667_incarnate;
+    const spec = BOSS_IDENTITY_REWARDS[bossKind];
+    if (!spec) {
+      // Non-boss Champion / Elite: grant varied non-duplicate DRLA spoils (Modpacks + unowned Armors/Boots!)
+      const granted = [];
+      const mods = ['mod_power', 'mod_bulk', 'mod_agility', 'mod_tech', 'mod_silver'];
+      const modPick = mods[(this.history.length + Math.floor(Math.random() * mods.length)) % mods.length];
+      inv.addItem(modPick, 1);
+      granted.push(modPick);
+      const allArmors = ['prospector_rig', 'ashes_scavenger_mail', 'marshal_cuirass', 'hd_tactical_cuirass', 'blood_shroud', 'brimstone_duster'];
+      const allBoots = ['dustwalker_spurs', 'ironshod_greaves', 'marshal_spurs', 'brimstone_treads'];
+      const unownedArmors = equipment ? allArmors.filter((id) => !equipment.ownedArmors.includes(id)) : [];
+      const unownedBoots = equipment ? allBoots.filter((id) => !equipment.ownedBoots.includes(id)) : [];
+      if (unownedArmors.length > 0 && Math.random() < 0.55) {
+        const aId = unownedArmors[Math.floor(Math.random() * unownedArmors.length)];
+        if (equipment.unlockArmor(aId)) granted.push(aId);
+      } else if (unownedBoots.length > 0) {
+        const bId = unownedBoots[Math.floor(Math.random() * unownedBoots.length)];
+        if (equipment.unlockBoots(bId)) granted.push(bId);
+      }
+      if (director) director.gold += 35;
+      const summary = `ELITE DRLA SPOILS: ${granted.join(', ')} (Press [I] / [K] to equip & mod!)`;
+      this.history.push({ kind: 'elite', bossKind, granted, t: Date.now() });
+      toastFn?.(summary);
+      return { granted, lore: 'Claimed from a fallen frontier champion.', summary };
+    }
     const granted = [];
     if (spec.weaponItem && !inv.has(spec.weaponItem)) {
       inv.addItem(spec.weaponItem, 1);

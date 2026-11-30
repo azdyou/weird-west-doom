@@ -25,13 +25,13 @@
       "id": "T04_buildings_persist_on_approach",
       "status": "PASS",
       "passed": true,
-      "detail": "drawCalls@approach=[220, 178, 179, 226]"
+      "detail": "drawCalls@approach=[193, 186, 187, 230]"
     },
     {
       "id": "T05_corral_fence_posts_and_colliders",
       "status": "PASS",
       "passed": true,
-      "detail": "nearbyColliders=43 corralHorses=11"
+      "detail": "nearbyColliders=45 corralHorses=10"
     },
     {
       "id": "T06_cow_skull_grounded_and_scaled",
@@ -43,7 +43,7 @@
       "id": "T07_species_matched_tree_stumps",
       "status": "PASS",
       "passed": true,
-      "detail": "{'found': True, 'fell': True, 'treesFelled': 1, 'timber': 16, 'saplings': 1, 'regrew': True}"
+      "detail": "{'found': True, 'fell': True, 'treesFelled': 1, 'timber': 18, 'saplings': 1, 'regrew': True}"
     },
     {
       "id": "T08_dbp30_zero_pink_sprites",
@@ -85,13 +85,13 @@
       "id": "T14_living_town_dog_realistic_scale",
       "status": "PASS",
       "passed": true,
-      "detail": "dogs=[{'id': 'poi_dog_poi_1879_bandit_camp_2', 'w': 0.52, 'h': 0.78, 'state': 'sniff', 'seen': ['patrol', 'walk', 'sniff']}, {'id': 'dustwater_dog', 'w': 0.68, 'h': 0.76, 'state': 'sniff', 'seen': ['idle', 'sniff']}, {'id': 'fort_rio_lobo_dog', 'w': 0.68, 'h': 0.76, 'state': 'sniff', 'seen': ['idle', 'sniff']}]"
+      "detail": "dogs=[{'id': 'poi_dog_poi_1879_bandit_camp_2', 'w': 0.52, 'h': 0.78, 'state': 'sniff', 'seen': ['patrol', 'sniff', 'walk']}, {'id': 'dustwater_dog', 'w': 0.68, 'h': 0.76, 'state': 'idle', 'seen': ['idle', 'sniff']}, {'id': 'fort_rio_lobo_dog', 'w': 0.68, 'h': 0.76, 'state': 'idle', 'seen': ['idle', 'sniff']}]"
     },
     {
       "id": "T15_living_birds_staggered_takeoff_and_flight",
       "status": "PASS",
       "passed": true,
-      "detail": "takeoffs=5 birds=57"
+      "detail": "takeoffs=5 birds=55"
     },
     {
       "id": "T16_directional_damage_arc_front_back_left_right",
@@ -109,25 +109,25 @@
       "id": "T18_enemies_cannot_walk_through_walls",
       "status": "PASS",
       "passed": true,
-      "detail": "{'los': False, 'ok': True, 'direct': False, 'pathLen': 16, 'collidersChecked': 46}"
+      "detail": "{'los': False, 'ok': True, 'direct': False, 'pathLen': 16, 'collidersChecked': 48}"
     },
     {
       "id": "T19_enemies_cannot_shoot_through_walls",
       "status": "PASS",
       "passed": true,
-      "detail": "losAcrossSaloon=False navDebug={'wallBlocks': 0, 'losBlocks': 118, 'projWallHits': 0, 'activePaths': 1}"
+      "detail": "losAcrossSaloon=False navDebug={'wallBlocks': 0, 'losBlocks': 124, 'projWallHits': 0, 'activePaths': 1}"
     },
     {
       "id": "T20_astar_pathfinding_around_obstacles",
       "status": "PASS",
       "passed": true,
-      "detail": "{'los': False, 'ok': True, 'direct': False, 'pathLen': 16, 'collidersChecked': 46}"
+      "detail": "{'los': False, 'ok': True, 'direct': False, 'pathLen': 16, 'collidersChecked': 48}"
     },
     {
       "id": "T21_nav_debug_overlay_f3",
       "status": "PASS",
       "passed": true,
-      "detail": "navDebug={'wallBlocks': 0, 'losBlocks': 118, 'projWallHits': 0, 'activePaths': 1}"
+      "detail": "navDebug={'wallBlocks': 0, 'losBlocks': 124, 'projWallHits': 0, 'activePaths': 1}"
     },
     {
       "id": "T22_rat_bite_plays_melee_never_gunshot",
@@ -139,19 +139,19 @@
       "id": "T23_all_12_combat_archetypes_registered_and_distinct",
       "status": "PASS",
       "passed": true,
-      "detail": "archetypes=12 attacks=21"
+      "detail": "archetypes=12 attacks=28"
     },
     {
       "id": "T24_exploder_fuse_telegraph_and_blast",
       "status": "PASS",
       "passed": true,
-      "detail": "executed=['revolver_shot', 'rat_bite', 'lay_hex_trap', 'void_blink_strike', 'aerial_swoop', 'di_hellfire_spread', 'summon_vermin', 'tnt_fuse_blast', 'di_nightmare_salvo']"
+      "detail": "executed=['dash_evade_shot', 'rat_bite', 'buckshot_blast', 'lay_hex_trap', 'aerial_swoop', 'hellfire_spiral', 'summon_vermin', 'tnt_fuse_blast', 'revolver_shot', 'void_blink_strike', 'di_hellfire_spread', 'di_nightmare_salvo', 'deadeye_snipe', 'fan_fire_burst', 'preacher_censer_hex', 'dynamite_lob']"
     },
     {
       "id": "T25_teleporter_void_blink",
       "status": "PASS",
       "passed": true,
-      "detail": "void_blink_strike=2"
+      "detail": "void_blink_strike=1"
     },
     {
       "id": "T26_trapper_deploys_visible_hex_trap",
@@ -175,7 +175,7 @@
       "id": "T29_doom_infinite_weighted_traits_and_rarity",
       "status": "PASS",
       "passed": true,
-      "detail": "eliteTrait=fast"
+      "detail": "eliteTrait=vampiric"
     },
     {
       "id": "T30_hnd_full_arsenal_12_slots",
@@ -193,7 +193,7 @@
       "id": "T32_whip_timed_parry_and_ultrakill_slide",
       "status": "PASS",
       "passed": true,
-      "detail": "deflected=1 slide=0.68"
+      "detail": "deflected=4 slide=0.68"
     },
     {
       "id": "T33_hat_throw_distraction_and_quickdraw",
@@ -205,7 +205,7 @@
       "id": "T34_tree_chopping_falling_and_sapling_regrowth",
       "status": "PASS",
       "passed": true,
-      "detail": "{'found': True, 'fell': True, 'treesFelled': 1, 'timber': 16, 'saplings': 1, 'regrew': True}"
+      "detail": "{'found': True, 'fell': True, 'treesFelled': 1, 'timber': 18, 'saplings': 1, 'regrew': True}"
     },
     {
       "id": "T35_ore_mining_and_smelting_crafting",
@@ -253,7 +253,7 @@
       "id": "T42_visually_interactive_inventory_sprites",
       "status": "PASS",
       "passed": true,
-      "detail": "spriteThumbnails=15"
+      "detail": "spriteThumbnails=19"
     },
     {
       "id": "T43_visually_interactive_dialogue_portrait_and_barter",
@@ -295,7 +295,7 @@
       "id": "T49_performance_budget_and_memory",
       "status": "PASS",
       "passed": true,
-      "detail": "drawCalls=222 consoleErrors=0 errs=[]"
+      "detail": "drawCalls=223 consoleErrors=0 errs=[]"
     },
     {
       "id": "T50_repo_size_and_clean_provenance",

@@ -197,7 +197,9 @@ export class FrontierAudio {
     });
     await Promise.allSettled(jobs);
     this.ready = true;
-    this._startAmbientLoops();
+    // Note: Ambient environmental loops are managed by MusicAmbienceDirector
+    // to prevent duplicate overlapping wind/fire/nature streams.
+    // _startAmbientLoops() starts lazily only if updateAmbience() is explicitly called.
   }
 
   _startAmbientLoops() {
@@ -219,6 +221,7 @@ export class FrontierAudio {
 
   updateAmbience(biome = 'desert', nearFire = 0, nearWater = 0, isNight = false, inDungeon = false) {
     if (!this.ctx || this.muted) return;
+    if (this.ambientNodes.size === 0 && this.ready) this._startAmbientLoops();
     this.setEnvironmentMode(inDungeon ? 'dungeon' : 'exterior');
     const now = this.ctx.currentTime;
     const setG = (k, target) => {
@@ -313,7 +316,8 @@ export class FrontierAudio {
     const pitchMax = def.pitchMax ?? 1.03;
     const rate = opts.rate ?? (pitchMin + Math.random() * (pitchMax - pitchMin));
     const gainMult = opts.volumeMult ?? 1.0;
-    const finalGain = Math.max(0.01, Math.min(1.0, (opts.volume ?? def.volume ?? 0.72) * gainMult));
+    const gainJitter = opts.volume != null ? 1.0 : (0.94 + Math.random() * 0.11);
+    const finalGain = Math.max(0.01, Math.min(1.0, (opts.volume ?? def.volume ?? 0.72) * gainMult * gainJitter));
     const pan = Math.max(-1, Math.min(1, opts.pan ?? def.pan ?? 0));
     const occluded = !!opts.occluded;
     const reverbSend = opts.reverbSend ?? def.reverbSend ?? 0.16;
@@ -454,9 +458,20 @@ export class FrontierAudio {
       this.stats.dogBarkBlocked++;
       return false;
     }
+    // Bulletproof alias resolution for legacy clip names so no SFX ever drops silently
+    const LEGACY_ALIASES = {
+      hnd_boom:       'hnd_grenade_explode',
+      hnd_dynamite:   'hnd_grenade_explode',
+      hnd_coin:       'surv_loot',
+      hnd_pickup:     'surv_loot',
+      surv_tree_fall: 'surv_wood_fall',
+      surv_wood_chop: 'surv_axe_chop',
+      ui_error:       'hnd_dry_revolver',
+    };
+    const resolvedKey = LEGACY_ALIASES[key] || key;
     this.unlock();
     if (!this.ctx || this.muted) return false;
-    const buf = this.buffers.get(key);
+    const buf = this.buffers.get(resolvedKey);
     if (!buf) return false;
     try {
       const src = this.ctx.createBufferSource();
@@ -467,7 +482,7 @@ export class FrontierAudio {
       src.connect(g).connect(this.masterGain);
       src.start(this.ctx.currentTime);
       this.stats.realPlays++;
-      this.stats.lastClip = key;
+      this.stats.lastClip = resolvedKey;
       return true;
     } catch (_) {
       return false;
@@ -506,24 +521,35 @@ export class FrontierAudio {
     const map = {
       gun_enemy:          'enemy.outlaw.revolver',
       gun_enemy_revolver: 'enemy.outlaw.revolver',
+      gun_enemy_fan:      'enemy.outlaw.fan',
+      gun_enemy_sniper:   'enemy.outlaw.sniper',
       gun_enemy_rifle:    'enemy.outlaw.rifle',
       gun_enemy_shotgun:  'enemy.outlaw.shotgun',
       gun_enemy_gatling:  'enemy.outlaw.gatling',
+      dynamite_throw:     'enemy.outlaw.dynamite',
       explosion:          'weapon.grenade.explode',
       rat_bite:           'enemy.rat.bite',
       dog_bite:           'enemy.hound.attack',
       melee_claw:         'enemy.claw.swipe',
+      claw_swipe:         'enemy.claw.swipe',
       melee_slam:         'enemy.brute.slam',
+      seismic_slam:       'enemy.brute.slam',
       brute_windup:       'enemy.brute.windup',
+      enemy_growl:        'enemy.growl',
+      enemy_roar:         'enemy.roar',
       crow_caw:           'wildlife.crow.caw',
       crow_flap:          'wildlife.crow.flap',
       hawk_screech:       'wildlife.hawk.screech',
       horse_whinny:       'wildlife.horse',
       hex_cast:           'enemy.occult.cast',
+      occult_bolt:        'enemy.occult.bolt',
+      occult_chant:       'enemy.occult.chant',
       occult_charge:      'enemy.occult.charge',
       occult_blitz:       'enemy.occult.blitz',
+      strafe_dash:        'player.slide',
       shield_clang:       'environment.ore.impact',
       trap_snap:          'enemy.trap.trigger',
+      trap_slow:          'enemy.trap.slow',
       trap_blast:         'enemy.trap.blast',
       whip_parry:         'melee.whip.parry',
     };
@@ -543,25 +569,32 @@ export class FrontierAudio {
   // Per-Weapon Gunshot Dispatcher — NEVER reuses a single identical clip across classes!
   playGunshot(type = 'revolver', opts = {}) {
     const map = {
-      revolver:   'weapon.revolver.fire',
-      winchester: 'weapon.rifle.fire',
-      rifle:      'weapon.rifle.fire',
-      coachgun:   'weapon.shotgun.fire',
-      shotgun:    'weapon.shotgun.fire',
-      coachgun_both: 'weapon.shotgun.fire_both',
-      smg_left:   'weapon.dual.fire.left',
-      smg_right:  'weapon.dual.fire.right',
-      smgs:       (opts.hand === 'left' ? 'weapon.dual.fire.left' : 'weapon.dual.fire.right'),
-      bow:        'weapon.bow.fire',
-      staff:      'weapon.staff.fire',
-      basilissa:  'weapon.basilissa.attack',
-      enemy:      'enemy.outlaw.revolver',
+      revolver:        'weapon.revolver.fire',
+      revolver_fan:    'weapon.revolver.fan',
+      winchester:      'weapon.rifle.fire',
+      rifle:           'weapon.rifle.fire',
+      drla_elephant:   'weapon.rifle.fire',
+      coachgun:        'weapon.shotgun.fire',
+      shotgun:         'weapon.shotgun.fire',
+      drla_scatter:    'weapon.shotgun.fire',
+      coachgun_both:   'weapon.shotgun.fire_both',
+      smg_left:        'weapon.dual.fire.left',
+      smg_right:       'weapon.dual.fire.right',
+      smgs:            (opts.hand === 'left' ? 'weapon.dual.fire.left' : 'weapon.dual.fire.right'),
+      drla_hells_reign:'weapon.dual.fire.right',
+      bow:             'weapon.bow.fire',
+      staff:           'weapon.staff.fire',
+      drla_bfg:        'weapon.staff.fire',
+      basilissa:       'weapon.basilissa.attack',
+      enemy:           'enemy.outlaw.revolver',
     };
     const eventId = map[type] || 'weapon.revolver.fire';
+    // Player-initiated gunshots pass force:true so rapid fire/fanning is never silenced by minGap
+    const playOpts = opts.worldPos ? opts : { force: true, ...opts };
     if (opts.worldPos) {
-      return this.playSpatialEvent(eventId, opts.worldPos.x, opts.worldPos.y ?? 1.5, opts.worldPos.z, opts);
+      return this.playSpatialEvent(eventId, opts.worldPos.x, opts.worldPos.y ?? 1.5, opts.worldPos.z, playOpts);
     }
-    return this.playEvent(eventId, opts);
+    return this.playEvent(eventId, playOpts);
   }
 
   playMelee(kind = 'axe') {

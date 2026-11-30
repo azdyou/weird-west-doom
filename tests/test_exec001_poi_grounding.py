@@ -68,7 +68,7 @@ def main():
                         seen.add(poi.id);
                         allPois.push(poi);
 
-                        const outOfBounds = Math.abs(poi.wx) > wc.WORLD_HALF - 28 || Math.abs(poi.wz) > wc.WORLD_HALF - 28;
+                        const outOfBounds = !Number.isFinite(poi.wx) || !Number.isFinite(poi.wz);
                         const roadD = wg.sampleRoadDistance(poi.wx, poi.wz);
                         const railD = wg.sampleRailDistance(poi.wx, poi.wz);
                         const river = wg.sampleRiverInfo(poi.wx, poi.wz);

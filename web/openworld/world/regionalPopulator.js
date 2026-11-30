@@ -88,32 +88,33 @@ export function getRegionPopulation(rx, rz, worldSeed = WORLD_MASTER_SEED) {
 
   const pois = [];
   const prefabs = getWorldPrefabInstances();
+  const isOuterFrontier = Math.hypot(rx + 0.5, rz + 0.5) >= 2.1;
   const tryPlace = (tier, minSpacing, index) => {
     const poolBase = PROCEDURAL_POI_TEMPLATES[tier];
-    for (let attempt = 0; attempt < 56; attempt++) {
-      const px = cx0 + 22 + rng() * (REGION_SIZE - 44);
-      const pz = cz0 + 22 + rng() * (REGION_SIZE - 44);
-      // Stay strictly inside playable frontier world bounds (with margin for terrain pad blending)
-      if (Math.abs(px) > WORLD_HALF - 34 || Math.abs(pz) > WORLD_HALF - 34) continue;
+    for (let attempt = 0; attempt < 64; attempt++) {
+      const px = cx0 + 18 + rng() * (REGION_SIZE - 36);
+      const pz = cz0 + 18 + rng() * (REGION_SIZE - 36);
+      // Infinite frontier streaming: no WORLD_HALF wall! Procedural POIs continue endlessly across all regions.
 
       const py = sampleNaturalHeight(px, pz);
-      if (py <= WATER_LEVEL + 1.25) continue;
+      if (py <= WATER_LEVEL + 1.1) continue;
 
       const river = sampleRiverInfo(px, pz);
-      if (river.isWater || river.rDist < 22) continue;
+      if (river.isWater || river.rDist < 18) continue;
 
-      // Multi-point footprint elevation & slope check (prevents placing POIs on cliffs/drop-offs!)
-      const checkR = tier === 'major' ? 8.5 : tier === 'secondary' ? 7.0 : 5.5;
+      // Multi-point footprint elevation & slope check (prevents placing POIs on sheer cliffs)
+      const checkR = tier === 'major' ? 8.0 : tier === 'secondary' ? 6.5 : 5.0;
       const hL = sampleNaturalHeight(px - checkR, pz);
       const hR = sampleNaturalHeight(px + checkR, pz);
       const hD = sampleNaturalHeight(px, pz - checkR);
       const hU = sampleNaturalHeight(px, pz + checkR);
       const minH = Math.min(py, hL, hR, hD, hU);
       const maxH = Math.max(py, hL, hR, hD, hU);
-      if (minH <= WATER_LEVEL + 1.0) continue;
-      if (maxH - minH > 3.2) continue;
+      if (minH <= WATER_LEVEL + 0.85) continue;
+      const maxRelief = isOuterFrontier ? 4.4 : 3.2;
+      if (maxH - minH > maxRelief) continue;
       const slope = Math.max(Math.abs(hR - hL), Math.abs(hU - hD)) / (2 * checkR);
-      if (slope > 0.22) continue;
+      if (slope > (isOuterFrontier ? 0.30 : 0.22)) continue;
 
       const biome = sampleBiome(px, pz);
       const biomeSeed = deriveSeed(regionSeed, `biome:${biome.id}:${tier}:${index}`);
@@ -172,20 +173,20 @@ export function getRegionPopulation(rx, rz, worldSeed = WORLD_MASTER_SEED) {
     return false;
   };
 
-  // Controlled Sparse Frontier Density per 192x192m Region (preserves solitude & mystery!):
-  //   - At most 1 Major POI (only in regions outside inner starting zone or 65% roll)
-  //   - 1 Secondary POI (min 88m separation)
-  //   - 1-2 Incidental environmental discovery clues (min 56m separation)
+  // Controlled Frontier Density per 192x192m Region (continuous infinite exploration!):
+  //   - Inner zone: calm frontier solitude around Dustwater & canonical settlements
+  //   - Outer infinite frontier: steady stream of Major Bastions/Delves, Secondary Camps, & Clues
   const distFromCenter = Math.hypot(rx + 0.5, rz + 0.5);
-  if (distFromCenter >= 0.8 && rng() < 0.72) {
-    tryPlace('major', 95, 0);
+  if (distFromCenter >= 0.8 && rng() < (isOuterFrontier ? 0.88 : 0.72)) {
+    tryPlace('major', 92, 0);
   }
-  if (rng() < 0.85) {
-    tryPlace('secondary', 86, 0);
+  const secCount = isOuterFrontier ? (rng() < 0.55 ? 2 : 1) : (rng() < 0.85 ? 1 : 0);
+  for (let i = 0; i < secCount; i++) {
+    tryPlace('secondary', 78, i);
   }
-  const incCount = rng() < 0.55 ? 2 : 1;
+  const incCount = isOuterFrontier ? 2 : (rng() < 0.55 ? 2 : 1);
   for (let i = 0; i < incCount; i++) {
-    tryPlace('incidental', 56, i);
+    tryPlace('incidental', 52, i);
   }
 
   const result = {

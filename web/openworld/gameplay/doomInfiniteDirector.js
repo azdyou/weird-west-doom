@@ -244,6 +244,7 @@ export class DoomInfiniteDirector {
       maxActiveCorpses: 16,
     };
     this.enemyProjectiles = []; // Live visible 3D enemy projectiles (deflectable by Corzo's Bullwhip!)
+    this.groundWaves = [];      // Sequential creeping seismic hellfire fissures!
     this.traps = [];            // Live enemy-laid hex traps (`hex_trap` sprite!)
     this.damageIndicators = []; // Subtle directional damage edge arcs!
     this.attackAudioLog = [];   // Live telemetry proving exact per-attack SFX (rat_bite vs gun_enemy!)
@@ -265,13 +266,20 @@ export class DoomInfiniteDirector {
       totalDynamicSpawns: 0,
       dangerRating: 0,
       lastSpawnReason: 'none',
+      drlaDropsSpawned: 0,
       archetypesObserved: new Set(),
       attacksExecuted: {},
     };
   }
 
   applyPlayerDamage(dmg, srcX, srcZ, damageKind = 'gunfire', audio = null) {
-    const amount = Math.max(1, Math.round(dmg));
+    let rawAmt = Math.max(1, Math.round(dmg));
+    // Wire DRLA Armor & Boots damage mitigation directly into combat!
+    if (this.equipmentRef && typeof this.equipmentRef.absorbArmorDamage === 'function') {
+      const mKind = damageKind === 'bullet' ? 'gunfire' : damageKind;
+      rawAmt = Math.max(1, Math.round(this.equipmentRef.absorbArmorDamage(rawAmt, mKind)));
+    }
+    const amount = rawAmt;
     this.hp = Math.max(1, this.hp - amount);
     // Hideous Destructor Trauma: heavy ballistic/melee hits can open a bleeding wound (press [H] to bandage!)
     if (amount >= 10 && (damageKind === 'gunfire' || damageKind === 'melee')) {
@@ -289,8 +297,8 @@ export class DoomInfiniteDirector {
     if (this.damageIndicators.length > 8) this.damageIndicators.shift();
     // Distinct damage-type audio (melee / explosion / gunfire / occult)
     if (damageKind === 'melee') audio?.playAttackSfx('rat_bite', 0.48);
-    else if (damageKind === 'explosion') audio?.playReal('hnd_dynamite', 0.55);
-    else audio?.playReal('hnd_bullet_hit', 0.55);
+    else if (damageKind === 'explosion') audio?.playEvent('weapon.grenade.explode', { volumeMult: 0.72 });
+    else audio?.playEvent('impact.flesh', { volumeMult: 0.78 });
   }
 
   // Hideous Destructor Field Bandaging ([H]): stanches bleeding trauma & restores HP!
@@ -714,6 +722,7 @@ export class DoomInfiniteDirector {
 
   _executeEnemyAttack(e, def, playerPos, dist, hasLos, inTown, inDungeon, colliders, audio, opts) {
     if (!def) return;
+    e.lastAttackId = def.id;
     e.atkPoseTimer = 0.34;
     e.recoveryTimer = def.recovery || 0.3;
     const cdMult = e.trait?.cdMult || 1.0;
@@ -802,12 +811,13 @@ export class DoomInfiniteDirector {
       }
       e.speed *= 1.18; // Enraged blitz speed boost!
       if (opts?.spawnFx) opts.spawnFx('di_blitz_fx', e.wx, e.wy + 0.4, e.wz, 3.0, 3.0, 0.55);
-    } else if (def.kind === 'ranged' || def.kind === 'volley' || def.kind === 'homing') {
+    } else if (def.kind === 'ranged' || def.kind === 'volley' || def.kind === 'homing' || def.kind === 'spread_projectile' || def.kind === 'close_blast') {
       if (!hasLos || inTown) return;
       const count = (def.projCount || 1) + (e.trait?.extraProj || 0);
       const spread = def.spread || (count > 1 ? 0.14 : 0);
       const baseAng = Math.atan2(dzP, dxP);
       const pSpd = def.projSpeed || 28;
+      const defaultTex = (def.damageKind === 'occult' || e.occult) ? 'di_imp_fireball' : 'bd_spark';
       for (let k = 0; k < count; k++) {
         const off = count > 1 ? (k - (count - 1) * 0.5) * spread : 0;
         const ang = baseAng + off;
@@ -817,14 +827,128 @@ export class DoomInfiniteDirector {
           vy: ((playerPos.y + 1.3 - (e.wy + e.h * 0.62)) / dNorm) * pSpd,
           vz: Math.sin(ang) * pSpd,
           dmg: dmgVal,
-          occult: def.kind === 'homing' || e.occult,
+          occult: def.kind === 'homing' || def.damageKind === 'occult' || e.occult,
           homing: def.kind === 'homing',
           reflected: false,
           ownerId: e.id,
           srcX: e.wx, srcZ: e.wz,
           damageKind: def.damageKind || 'gunfire',
-          tex: def.projTex || 'fx_expl_1',
+          tex: def.projTex || defaultTex,
+          w: def.damageKind === 'bullet' ? 0.38 : 0.62,
+          h: def.damageKind === 'bullet' ? 0.38 : 0.62,
           life: 3.0,
+        });
+      }
+    } else if (def.kind === 'burst_sequence') {
+      // Staggered 4-round Outlaw Fan-the-Hammer burst (fires 1 now + queues remaining rapid follow-ups!)
+      if (!hasLos || inTown) return;
+      const baseAng = Math.atan2(dzP, dxP) + (Math.random() - 0.5) * (def.spread || 0.08);
+      const pSpd = def.projSpeed || 31;
+      this.enemyProjectiles.push({
+        wx: e.wx, wy: e.wy + e.h * 0.62, wz: e.wz,
+        vx: Math.cos(baseAng) * pSpd,
+        vy: ((playerPos.y + 1.3 - (e.wy + e.h * 0.62)) / dNorm) * pSpd,
+        vz: Math.sin(baseAng) * pSpd,
+        dmg: dmgVal, occult: false, reflected: false, ownerId: e.id,
+        srcX: e.wx, srcZ: e.wz, damageKind: 'bullet',
+        tex: def.projTex || 'bd_spark', w: 0.36, h: 0.36, life: 2.5,
+      });
+      const rem = Math.max(0, (def.burstCount || 4) - 1);
+      if (rem > 0) {
+        e.pendingBurst = { remaining: rem, timer: def.burstInterval || 0.11, interval: def.burstInterval || 0.11, def, dmgVal };
+      }
+    } else if (def.kind === 'sniper_shot') {
+      // High-velocity golden Deadeye Snipe — crisp tracer + huge whip-parry counter payoff!
+      if (!hasLos || inTown) return;
+      const baseAng = Math.atan2(dzP, dxP);
+      const pSpd = def.projSpeed || 46;
+      this.enemyProjectiles.push({
+        wx: e.wx, wy: e.wy + e.h * 0.66, wz: e.wz,
+        vx: Math.cos(baseAng) * pSpd,
+        vy: ((playerPos.y + 1.32 - (e.wy + e.h * 0.66)) / dNorm) * pSpd,
+        vz: Math.sin(baseAng) * pSpd,
+        dmg: dmgVal, occult: false, reflected: false, sniper: true, ownerId: e.id,
+        srcX: e.wx, srcZ: e.wz, damageKind: 'bullet',
+        tex: 'bd_spark', w: 0.52, h: 0.52, life: 2.2,
+      });
+      if (opts?.spawnTracer) {
+        opts.spawnTracer(e.wx, e.wy + e.h * 0.66, e.wz, playerPos.x, playerPos.y + 1.25, playerPos.z, [1.0, 0.85, 0.25], 0.18);
+      }
+    } else if (def.kind === 'lob_arc') {
+      // Arcing gravity-driven spinning dynamite stick — UNPARRYABLE AoE blast!
+      if (inTown) return;
+      const flightT = clamp(dNorm / (def.projSpeed || 15.5), 0.45, 1.55);
+      const grav = 16.5;
+      const startY = e.wy + e.h * 0.72;
+      const targetY = playerPos.y + 0.35;
+      const vy = (targetY - startY + 0.5 * grav * flightT * flightT) / flightT;
+      this.enemyProjectiles.push({
+        wx: e.wx, wy: startY, wz: e.wz,
+        vx: dxP / flightT,
+        vy,
+        vz: dzP / flightT,
+        gravity: grav,
+        dmg: dmgVal, occult: false, explosive: true, reflectable: false,
+        aoeRadius: def.aoeRadius || 4.4,
+        reflected: false, ownerId: e.id, srcX: e.wx, srcZ: e.wz,
+        damageKind: 'explosion', tex: def.projTex || 'proj_grenade',
+        w: 0.62, h: 0.62, life: flightT + 0.45,
+      });
+    } else if (def.kind === 'spiral_ring') {
+      // Curving 6-orb Occult Hellfire Spiral (DOOM bullet-hell wave!)
+      if (inTown) return;
+      const count = def.projCount || 6;
+      const baseAng = Math.atan2(dzP, dxP);
+      const pSpd = def.projSpeed || 17;
+      const curveDir = (Math.random() < 0.5 ? 1 : -1) * (def.curveRate || 0.72);
+      for (let k = 0; k < count; k++) {
+        const ang = baseAng + ((k - (count - 1) * 0.5) * 0.38);
+        this.enemyProjectiles.push({
+          wx: e.wx, wy: e.wy + e.h * 0.62, wz: e.wz,
+          vx: Math.cos(ang) * pSpd,
+          vy: ((playerPos.y + 1.2 - (e.wy + e.h * 0.62)) / dNorm) * pSpd * 0.65,
+          vz: Math.sin(ang) * pSpd,
+          curveRate: curveDir,
+          dmg: dmgVal, occult: true, reflected: false, ownerId: e.id,
+          srcX: e.wx, srcZ: e.wz, damageKind: 'occult',
+          tex: def.projTex || 'di_nightmare_orb', w: 0.62, h: 0.62, life: 3.1,
+        });
+      }
+    } else if (def.kind === 'ground_wave') {
+      // Creeping Seismic Fissure — line of 4 sequential ground flame eruptions racing toward player!
+      if (inTown) return;
+      const dirX = dxP / dNorm, dirZ = dzP / dNorm;
+      this.groundWaves.push({
+        wx: e.wx + dirX * 2.4, wz: e.wz + dirZ * 2.4,
+        dirX, dirZ,
+        stepsLeft: def.waveSteps || 4,
+        stepDist: 3.6,
+        timer: 0.02,
+        interval: 0.14,
+        dmg: dmgVal,
+        aoeRadius: def.aoeRadius || 3.0,
+        srcX: e.wx, srcZ: e.wz,
+        inDungeon,
+      });
+    } else if (def.kind === 'strafe_dash') {
+      // Outlaw lateral dodge-dash + crisp counter-shot!
+      const side = Math.random() < 0.5 ? 1 : -1;
+      const sx = (-dzP / dNorm) * side;
+      const sz = (dxP / dNorm) * side;
+      const mv = resolveMovementWithColliders(e.wx, e.wz, e.wx + sx * (def.dashDist || 4.5), e.wz + sz * (def.dashDist || 4.5), e.clearance, colliders);
+      e.wx = mv.x; e.wz = mv.z;
+      if (!inDungeon) e.wy = sampleWorldHeight(e.wx, e.wz);
+      if (hasLos && !inTown) {
+        const ndx = playerPos.x - e.wx, ndz = playerPos.z - e.wz, nd = Math.max(0.1, Math.hypot(ndx, ndz));
+        const pSpd = def.projSpeed || 30;
+        this.enemyProjectiles.push({
+          wx: e.wx, wy: e.wy + e.h * 0.62, wz: e.wz,
+          vx: (ndx / nd) * pSpd,
+          vy: ((playerPos.y + 1.28 - (e.wy + e.h * 0.62)) / nd) * pSpd,
+          vz: (ndz / nd) * pSpd,
+          dmg: dmgVal, occult: false, reflected: false, ownerId: e.id,
+          srcX: e.wx, srcZ: e.wz, damageKind: 'bullet',
+          tex: 'bd_spark', w: 0.40, h: 0.40, life: 2.6,
         });
       }
     } else if (def.kind === 'teleport_strike') {
@@ -897,13 +1021,15 @@ export class DoomInfiniteDirector {
       if (Math.hypot(playerPos.x - e.wx, playerPos.z - e.wz) < 3.4 && !inTown) {
         this.applyPlayerDamage(dmgVal, e.wx, e.wz, 'melee', audio);
       }
-    } else if (def.kind === 'charge') {
-      // Sound-Hunting Stalker high-speed collision-checked lunge!
-      const move = resolveMovementWithColliders(e.wx, e.wz, e.wx + (dxP / dNorm) * 5.8, e.wz + (dzP / dNorm) * 5.8, e.clearance, colliders);
+    } else if (def.kind === 'charge' || def.kind === 'lunge') {
+      // Sound-Hunting Stalker & Wendigo high-speed collision-checked lunge!
+      const lDist = def.lungeDist || 5.8;
+      const move = resolveMovementWithColliders(e.wx, e.wz, e.wx + (dxP / dNorm) * lDist, e.wz + (dzP / dNorm) * lDist, e.clearance, colliders);
       e.wx = move.x; e.wz = move.z;
       if (!inDungeon) e.wy = sampleWorldHeight(e.wx, e.wz);
-      if (Math.hypot(playerPos.x - e.wx, playerPos.z - e.wz) < 3.2 && !inTown && hasLos) {
+      if (Math.hypot(playerPos.x - e.wx, playerPos.z - e.wz) < 3.4 && !inTown && hasLos) {
         this.applyPlayerDamage(dmgVal, e.wx, e.wz, 'melee', audio);
+        if (e.trait?.lifesteal) e.hp = Math.min(e.maxHp, e.hp + Math.round(dmgVal * e.trait.lifesteal));
       }
     }
   }
@@ -1128,6 +1254,33 @@ export class DoomInfiniteDirector {
         }
       }
 
+      // Tick queued staggered fan-fire burst rounds on gunslingers/outlaws!
+      if (e.pendingBurst && e.hp > 0 && !e.staggerTimer) {
+        e.pendingBurst.timer -= simDt;
+        if (e.pendingBurst.timer <= 0) {
+          const b = e.pendingBurst;
+          b.remaining--;
+          b.timer = b.interval;
+          if (!inTown && los) {
+            const bAng = Math.atan2(dzP, dxP) + (Math.random() - 0.5) * (b.def.spread || 0.09);
+            const pSpd = b.def.projSpeed || 31;
+            const dN = Math.max(0.1, dist);
+            this.enemyProjectiles.push({
+              wx: e.wx, wy: e.wy + e.h * 0.62, wz: e.wz,
+              vx: Math.cos(bAng) * pSpd,
+              vy: ((playerPos.y + 1.3 - (e.wy + e.h * 0.62)) / dN) * pSpd,
+              vz: Math.sin(bAng) * pSpd,
+              dmg: b.dmgVal, occult: false, reflected: false, ownerId: e.id,
+              srcX: e.wx, srcZ: e.wz, damageKind: 'bullet',
+              tex: b.def.projTex || 'bd_spark', w: 0.36, h: 0.36, life: 2.4,
+            });
+            e.atkPoseTimer = 0.20;
+            audio?.playAttackSfx('gun_enemy_fan', 0.62, { x: e.wx, y: e.wy + 1.4, z: e.wz });
+          }
+          if (b.remaining <= 0) e.pendingBurst = null;
+        }
+      }
+
       // Context-aware Attack Selection & Telegraphed Windup Start!
       if (!inTown) {
         const alliesHurt = e.attacks.includes('ally_heal_chant') && this.enemies.some((a) => a !== e && a.hp < a.maxHp * 0.85 && Math.hypot(a.wx - e.wx, a.wz - e.wz) < 18);
@@ -1135,19 +1288,54 @@ export class DoomInfiniteDirector {
         const chosen = chooseEnemyAttack(e, dist, los, alliesHurt, summonsCount);
         if (chosen) {
           // Ranged/melee checks MUST respect solid walls!
-          const needsLos = chosen.kind === 'ranged' || chosen.kind === 'volley' || chosen.kind === 'homing' || chosen.kind === 'cluster_bomb' || chosen.kind === 'melee' || chosen.kind === 'shield_melee';
+          const needsLos = chosen.kind === 'ranged' || chosen.kind === 'volley' || chosen.kind === 'homing' || chosen.kind === 'cluster_bomb'
+            || chosen.kind === 'melee' || chosen.kind === 'shield_melee' || chosen.kind === 'spread_projectile'
+            || chosen.kind === 'burst_sequence' || chosen.kind === 'sniper_shot' || chosen.kind === 'close_blast' || chosen.kind === 'strafe_dash';
           if (!needsLos || los) {
             e.windup = { def: chosen, timer: chosen.windup || 0.25, maxTimer: chosen.windup || 0.25 };
-            if (chosen.windupSfx) audio?.playAttackSfx(chosen.windupSfx, 0.55);
+            if (chosen.windupSfx) audio?.playAttackSfx(chosen.windupSfx, 0.55, { x: e.wx, y: e.wy + 1.4, z: e.wz });
           }
         }
       }
     }
 
-    // Update live Enemy / Reflected Projectiles (NOW BLOCKED BY SOLID WALLS!)
+    // Update creeping Seismic Fissure Ground Waves!
+    for (let i = this.groundWaves.length - 1; i >= 0; i--) {
+      const gw = this.groundWaves[i];
+      gw.timer -= simDt;
+      if (gw.timer <= 0) {
+        gw.timer = gw.interval;
+        gw.stepsLeft--;
+        const wy = gw.inDungeon ? 0 : sampleWorldHeight(gw.wx, gw.wz);
+        if (opts?.spawnFx) {
+          opts.spawnFx('fx_flame', gw.wx, wy + 0.1, gw.wz, 2.2, 2.4, 0.45);
+          opts.spawnFx('di_expl_burst', gw.wx, wy + 0.2, gw.wz, 1.9, 1.9, 0.36);
+        }
+        audio?.playAttackSfx('trap_blast', 0.58, { x: gw.wx, y: wy + 0.5, z: gw.wz });
+        const dp = Math.hypot(playerPos.x - gw.wx, playerPos.z - gw.wz);
+        if (!inTown && dp <= (gw.aoeRadius || 3.0)) {
+          this.applyPlayerDamage(gw.dmg, gw.srcX, gw.srcZ, 'explosion', audio);
+        }
+        gw.wx += gw.dirX * gw.stepDist;
+        gw.wz += gw.dirZ * gw.stepDist;
+        if (gw.stepsLeft <= 0) this.groundWaves.splice(i, 1);
+      }
+    }
+
+    // Update live Enemy / Reflected Projectiles (NOW BLOCKED BY SOLID WALLS, WITH GRAVITY & CURVE PHYSICS!)
     for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
       const pr = this.enemyProjectiles[i];
       pr.life -= simDt;
+      if (pr.gravity) {
+        pr.vy -= pr.gravity * simDt;
+      }
+      if (pr.curveRate && !pr.reflected) {
+        const ang = pr.curveRate * simDt;
+        const c = Math.cos(ang), s = Math.sin(ang);
+        const nvx = pr.vx * c - pr.vz * s;
+        const nvz = pr.vx * s + pr.vz * c;
+        pr.vx = nvx; pr.vz = nvz;
+      }
       if (pr.homing && !pr.reflected) {
         const hdx = playerPos.x - pr.wx, hdz = playerPos.z - pr.wz, hd = Math.hypot(hdx, hdz) || 1;
         const spd = Math.hypot(pr.vx, pr.vz) || 18;
@@ -1158,16 +1346,20 @@ export class DoomInfiniteDirector {
       const nextY = pr.wy + pr.vy * simDt;
       const nextZ = pr.wz + pr.vz * simDt;
 
+      // Ground impact check for arcing dynamite / low projectiles!
+      const groundH = inDungeon ? 0 : sampleWorldHeight(nextX, nextZ);
+      const hitGround = pr.gravity && nextY <= groundH + 0.15;
+
       // Solid wall check — projectiles NEVER travel through solid buildings/walls!
       const pCols = getCollidersAt ? getCollidersAt(pr.wx, pr.wz) : [];
-      if (segmentHitsSolidWall(pr.wx, pr.wy, pr.wz, nextX, nextY, nextZ, pCols)) {
-        this.navDebug.projWallHits++;
+      if (hitGround || segmentHitsSolidWall(pr.wx, pr.wy, pr.wz, nextX, nextY, nextZ, pCols)) {
+        if (!hitGround) this.navDebug.projWallHits++;
         if (pr.explosive) {
-          audio?.playReal('di_trap_blast', 0.65);
-          if (opts?.spawnFx) opts.spawnFx('di_expl_burst', pr.wx, pr.wy - 0.5, pr.wz, 2.8, 2.8, 0.48);
-          const dp = Math.hypot(pr.wx - playerPos.x, pr.wz - playerPos.z);
+          audio?.playEvent('weapon.grenade.explode', { volumeMult: 0.78 });
+          if (opts?.spawnFx) opts.spawnFx('di_expl_burst', nextX, Math.max(groundH + 0.1, nextY), nextZ, 3.0, 3.0, 0.50);
+          const dp = Math.hypot(nextX - playerPos.x, nextZ - playerPos.z);
           if (!inTown && dp <= (pr.aoeRadius || 4.8)) {
-            this.applyPlayerDamage(Math.round(pr.dmg * Math.max(0.35, 1 - dp / 5.5)), pr.wx, pr.wz, 'explosion', audio);
+            this.applyPlayerDamage(Math.round(pr.dmg * Math.max(0.35, 1 - dp / ((pr.aoeRadius || 4.8) * 1.2))), nextX, nextZ, 'explosion', audio);
           }
         }
         this.enemyProjectiles.splice(i, 1);
@@ -1230,7 +1422,7 @@ export class DoomInfiniteDirector {
       const dx = pr.wx - playerPos.x, dz = pr.wz - playerPos.z;
       const dist = Math.hypot(dx, dz);
       const dot = (dx * fx + dz * fz) / Math.max(0.01, dist);
-      if (dist <= 10.5 && (dot > 0.30 || dist < 3.4)) {
+      if (dist <= 11.8 && (dot > 0.24 || dist < 3.8)) {
         if (pr.explosive || pr.reflectable === false) {
           unparryableBlocked++;
           continue; // Unparryable explosive / AoE cluster cannot be reflected!
@@ -1360,15 +1552,83 @@ export class DoomInfiniteDirector {
       }
     }
 
+    // DRLA Armor / Set Bonus Heal-on-Kill (e.g. Blood Shroud)
+    if (this.equipmentRef) {
+      const arm = this.equipmentRef.getArmor();
+      if (arm?.healOnKill && !e.wildlife) {
+        this.hp = Math.min(this.maxHp, this.hp + arm.healOnKill);
+      }
+    }
+
     // Classic collectible Frontier Money Bag drop (remains AFTER enemy body dissolves!)
+    let drlaDrop = null;
     if (spawnDropFn) {
       const lootItem = e.loot || 'ammo_lead';
       const spr = 'gold_bag';
       const qty = (lootItem.startsWith('ammo_') ? 6 : 1) + rarity.bonusQty;
       spawnDropFn(e.wx, e.wy, e.wz, lootItem, qty, spr, rarity);
+
+      // Authentic DoomRL Arsenal World Loot Drops (Modpacks [P/B/A/T/S], Armors, Boots, Rare Meds & Weapons!)
+      if (!e.wildlife) {
+        const drlaChance = e.boss ? 1.0 : e.elite ? 1.0 : (0.38 + this.curseRank * 0.05);
+        if (Math.random() < drlaChance) {
+          const MOD_POOL = [
+            { id: 'mod_power',   spr: 'drla_mod_power',   label: 'Power Modpack [P]',   tier: 'exotic' },
+            { id: 'mod_bulk',    spr: 'drla_mod_bulk',    label: 'Bulk Modpack [B]',    tier: 'exotic' },
+            { id: 'mod_agility', spr: 'drla_mod_agility', label: 'Agility Modpack [A]', tier: 'exotic' },
+            { id: 'mod_tech',    spr: 'drla_mod_tech',    label: 'Tech Modpack [T]',    tier: 'exotic' },
+            { id: 'mod_silver',  spr: 'drla_mod_exotic',  label: 'Silver Modpack [S]',  tier: 'unique' },
+          ];
+          const ARMOR_POOL = [
+            { id: 'armor:prospector_rig',       spr: 'drla_armor_green', label: 'Silverton Prospector Rig (DRLA Armor)',   tier: 'rare' },
+            { id: 'armor:ashes_scavenger_mail', spr: 'ashes_armor',      label: 'Ashes Wasteland Leather Mail (DRLA)',     tier: 'rare' },
+            { id: 'armor:marshal_cuirass',      spr: 'drla_armor_blue',  label: 'Marshal Ironclad Cuirass (DRLA Armor)',   tier: 'exotic' },
+            { id: 'armor:hd_tactical_cuirass',  spr: 'hd_tactical_vest', label: 'HD Tactical Iron Vest (DRLA Armor)',      tier: 'exotic' },
+            { id: 'armor:blood_shroud',         spr: 'ashes_armor',      label: 'Hollow Sun Blood Shroud (DEMONIC)',       tier: 'exotic' },
+            { id: 'armor:brimstone_duster',     spr: 'hd_tactical_vest', label: 'Brimstone Ward Duster (UNIQUE)',          tier: 'unique' },
+          ];
+          const BOOTS_POOL = [
+            { id: 'boots:dustwalker_spurs', spr: 'drla_boots_tactical', label: 'Dustwalker Silver Spurs (DRLA Boots)', tier: 'exotic' },
+            { id: 'boots:ironshod_greaves', spr: 'drla_boots_steel',    label: 'Ironshod Miner Greaves (DRLA Boots)',  tier: 'rare' },
+            { id: 'boots:marshal_spurs',    spr: 'drla_boots_tactical', label: 'Marshal Steel-Toe Boots (DRLA Boots)', tier: 'exotic' },
+            { id: 'boots:brimstone_treads', spr: 'drla_boots_steel',    label: 'Brimstone Ward Treads (UNIQUE)',       tier: 'unique' },
+          ];
+          const rRoll = Math.random();
+          let pick = null;
+          if (e.boss) {
+            // Boss always drops a Silver/Exotic Modpack OR Unowned Armor/Boots alongside boss identity reward!
+            pick = rRoll < 0.55 ? MOD_POOL[4] : ARMOR_POOL[Math.floor(Math.random() * ARMOR_POOL.length)];
+          } else if (e.elite) {
+            // Elites rotate across Modpacks (50%), DRLA Armors (28%), and DRLA Boots (22%)!
+            if (rRoll < 0.50) pick = MOD_POOL[Math.floor(Math.random() * MOD_POOL.length)];
+            else if (rRoll < 0.78) pick = ARMOR_POOL[Math.floor(Math.random() * ARMOR_POOL.length)];
+            else pick = BOOTS_POOL[Math.floor(Math.random() * BOOTS_POOL.length)];
+          } else {
+            // Regular enemies drop Modpacks (62%), DRLA Boots/Armors (20%), or rare Meds/Ammo (18%)!
+            if (rRoll < 0.62) pick = MOD_POOL[Math.floor(Math.random() * 4)];
+            else if (rRoll < 0.74) pick = BOOTS_POOL[Math.floor(Math.random() * BOOTS_POOL.length)];
+            else if (rRoll < 0.84) pick = ARMOR_POOL[Math.floor(Math.random() * 4)];
+            else pick = { id: Math.random() < 0.5 ? 'ashes_medkit' : 'bloom_doctor_bag', spr: Math.random() < 0.5 ? 'ashes_medkit' : 'bloom_doctor_bag', label: 'Field Medical Kit', tier: 'rare' };
+          }
+          if (pick) {
+            const ang = Math.random() * Math.PI * 2;
+            const ox = e.wx + Math.cos(ang) * 1.15;
+            const oz = e.wz + Math.sin(ang) * 1.15;
+            const oy = (e.chunkKey === 'dungeon') ? e.wy : sampleWorldHeight(ox, oz);
+            const dropRarity = pick.tier === 'unique'
+              ? { id: 'unique', label: 'UNIQUE', color: '#ff8a2a', tint: [1.55, 0.92, 0.32] }
+              : pick.tier === 'exotic'
+              ? { id: 'exotic', label: 'EXOTIC', color: '#cc66ff', tint: [1.32, 0.75, 1.55] }
+              : { id: 'rare',   label: 'RARE',   color: '#4ea8ff', tint: [0.75, 1.15, 1.55] };
+            spawnDropFn(ox, oy, oz, pick.id, 1, pick.spr, dropRarity);
+            drlaDrop = pick;
+            this.metrics.drlaDropsSpawned = (this.metrics.drlaDropsSpawned || 0) + 1;
+          }
+        }
+      }
     }
 
-    return { name: e.name, gold: reward, boss: e.boss, wildlife: e.wildlife, loot: e.loot, rarity };
+    return { name: e.name, gold: reward, boss: e.boss, wildlife: e.wildlife, loot: e.loot, rarity, drlaDrop };
   }
 
   acceptBounty(bountyId, playerPos) {

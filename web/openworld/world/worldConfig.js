@@ -124,10 +124,30 @@ export function getNearestLocation(wx, wz) {
   return { loc: best, dist: bd };
 }
 
+const OUTER_PREFIXES = [
+  'Redrock', 'Brimstone', 'Deadwood', 'Alkali', 'Cinder', 'Rattlesnake',
+  'Whispering', 'Gallows', 'Silverhorn', 'Vulture', 'Sunscorch', 'Hollow',
+  'Copperhead', 'Blackwater', 'Ironclad', 'Ashen',
+];
+const OUTER_LANDFORMS = [
+  'Badlands', 'Mesa', 'Basin', 'Flats', 'Reach', 'Canyon', 'Wash', 'Barrens', 'Ridge', 'Hollow',
+];
+
 export function getWorldRegionName(wx, wz) {
   const here = getLocationAt(wx, wz);
   if (here) return here.name;
   const { loc, dist } = getNearestLocation(wx, wz);
   if (dist < 115) return `Outskirts of ${loc.name}`;
-  return 'The Weird West Frontier';
+  if (Math.hypot(wx, wz) < 380) return 'The Weird West Frontier';
+  // Deterministic evocative territory name for every 192m x 192m infinite frontier sector
+  const rx = Math.floor(wx / 192);
+  const rz = Math.floor(wz / 192);
+  let h = ((rx * 374761393) ^ (rz * 668265263)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  const pref = OUTER_PREFIXES[h % OUTER_PREFIXES.length];
+  const form = OUTER_LANDFORMS[(h >>> 8) % OUTER_LANDFORMS.length];
+  const dirNS = wz < -200 ? 'North' : wz > 200 ? 'South' : '';
+  const dirEW = wx < -200 ? 'West' : wx > 200 ? 'East' : '';
+  const dir = (dirNS || dirEW) ? ` · ${dirNS}${dirNS && dirEW ? '-' : ''}${dirEW} Frontier` : ' · Outer Frontier';
+  return `${pref} ${form}${dir}`;
 }

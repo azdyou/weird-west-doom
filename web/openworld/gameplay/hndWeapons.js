@@ -123,9 +123,9 @@ export const DEDICATED_WHIP_DEF = Object.freeze({
   ammoCost: 0,
   damage: 32,
   parryCounterDamage: 45,
-  range: 6.4,
-  parryWindowSec: 0.22,      // Strict 220ms timed parry window (no hold-to-block!)
-  cooldownSec: 0.42,         // Recovery after swing prevents spam immunity
+  range: 6.8,
+  parryWindowSec: 0.24,      // Crisp timed parry window (no hold-to-block!)
+  cooldownSec: 0.38,         // Snappy recovery prevents spam immunity while feeling responsive
   hitstopSec: 0.075,         // Crisp ULTRAKILL freeze frame
   parryHealHp: 18,           // Momentum heal reward on successful parry
   staggerSec: 1.9,           // Enemy stagger + counter vulnerability window
@@ -189,7 +189,7 @@ export class HndWeaponController {
       seq: DEDICATED_WHIP_DEF.seqPrimary,
       frame: 0,
       timer: 0,
-      frameDur: 0.044,
+      frameDur: 0.052,
       swingDuration: 0,
       recoveryTimer: 0,      // Failed-parry vulnerability recovery (NO immunity!)
       parryWindow: 0,        // Strictly 0.22s from discrete press — NEVER refreshed by holding key!
@@ -390,9 +390,14 @@ export class HndWeaponController {
     const img = this.images.get(fn);
     const meta = this.manifest?.frames?.[fn];
     if (!img || !meta) return null;
+    const isRightSwing = this.whip.seq.includes('right');
     return {
       fn, img, w: meta.w, h: meta.h, xoff: meta.xoff || 0, yoff: meta.yoff || 0,
       yAdjust: DEDICATED_WHIP_DEF.yAdjust,
+      frameIdx: idx,
+      frameCount: seq.length,
+      progress: (idx + (this.whip.timer / Math.max(0.01, this.whip.frameDur))) / Math.max(1, seq.length),
+      isRightSwing,
       boneMode: !!this.whip.boneMode,
       parryActive: this.whip.parryWindow > 0,
       parried: this.whip.parriedThisSwing,
@@ -401,6 +406,7 @@ export class HndWeaponController {
 
   // Trigger Dedicated Quick-Melee Tekaiti Bullwhip (+ Bone Whip when Basilissa Demon active!)
   triggerWhipMeleeParry(audio, opts = {}) {
+    if (typeof opts === 'function') opts = {};
     if (opts && opts.fromKeyHold && this.whip.keyHeld) return null; // NO hold-to-block!
     if (this.whip.cooldown > 0) return null;
     if (opts && opts.fromKeyHold) this.whip.keyHeld = true;
@@ -413,8 +419,8 @@ export class HndWeaponController {
       : ((this.whip.totalSwings % 2 === 0) ? DEDICATED_WHIP_DEF.seqPrimary : DEDICATED_WHIP_DEF.seqSwing);
     this.whip.frame = 0;
     this.whip.timer = 0;
-    this.whip.swingDuration = 0.25;
-    this.whip.parryWindow = DEDICATED_WHIP_DEF.parryWindowSec; // Strict 220ms timed window!
+    this.whip.swingDuration = 0.28;
+    this.whip.parryWindow = DEDICATED_WHIP_DEF.parryWindowSec;
     this.whip.cooldown = DEDICATED_WHIP_DEF.cooldownSec;
     this.whip.recoveryTimer = DEDICATED_WHIP_DEF.cooldownSec - DEDICATED_WHIP_DEF.parryWindowSec;
     this.whip.parriedThisSwing = false;
@@ -422,10 +428,10 @@ export class HndWeaponController {
 
     this.parryWindow = this.whip.parryWindow;
     this.parryCooldown = this.whip.cooldown;
-    this.whipOverlayTimer = 0.26;
-    this.recoil = Math.max(this.recoil, 0.28);
+    this.whipOverlayTimer = 0.28;
+    this.recoil = Math.max(this.recoil, 0.30);
 
-    audio?.playEvent('melee.whip.swing');
+    audio?.playEvent('melee.whip.swing', { force: true });
     return {
       kind: 'whip_quick_melee',
       weapon: 'whip',
@@ -566,19 +572,92 @@ export class HndWeaponController {
     return `Reloaded ${wep.name} (${this.mags[wep.id]}/${wep.magSize})`;
   }
 
-  startQuickdraw(audio) {
+  getQuickdrawAmmoCapacity() {
+    const wep = this.getActive();
+    if (wep.id === 'revolver') return Math.max(0, this.getLoadedChamberCount());
+    if (wep.id === 'winchester' || wep.id === 'coachgun' || wep.id === 'smgs') {
+      return Math.max(0, Math.min(8, this.mags[wep.id] || 0));
+    }
+    return Math.max(0, this.getLoadedChamberCount());
+  }
+
+  consumeQuickdrawRound() {
+    const wep = this.getActive();
+    if (wep.id === 'revolver') {
+      let found = -1;
+      for (let i = 0; i < 8; i++) {
+        const ci = (this.cylIdx + i) % 8;
+        if (this.chambers[ci] >= 1 && this.chambers[ci] <= 3) { found = ci; break; }
+      }
+      if (found < 0) return { ok: false, ammoType: 'lead' };
+      const round = this.chambers[found];
+      this.chambers[found] = CHAMBER.SPENT;
+      this.cylIdx = (found + 1) % 8;
+      return {
+        ok: true,
+        ammoType: round === CHAMBER.SILVER ? 'silver' : round === CHAMBER.SALT ? 'salt' : 'lead',
+      };
+    }
+    if (wep.id === 'winchester' || wep.id === 'coachgun' || wep.id === 'smgs') {
+      if ((this.mags[wep.id] || 0) <= 0) return { ok: false, ammoType: 'lead' };
+      this.mags[wep.id] = Math.max(0, (this.mags[wep.id] || 0) - 1);
+      return { ok: true, ammoType: 'lead' };
+    }
+    return { ok: true, ammoType: 'lead' };
+  }
+
+  startQuickdraw(audio, toastFn = null) {
     if (this.quickdrawActive) return false;
+    if ((this.qdCharges || 0) < 1.0) {
+      audio?.playEvent('ui.error');
+      toastFn?.('Need 1 Golden Quickdraw Charge! (Earn via kills, whip parries, or recharge)');
+      return false;
+    }
+    const cur = this.getActive();
+    const gunIds = ['revolver', 'winchester', 'coachgun', 'smgs'];
+    if (!gunIds.includes(cur.id)) {
+      this.activeIdx = 0; // Draw R&C Thunderhawk if holding a tool/grenade/bow
+    }
+    const cap = this.getQuickdrawAmmoCapacity();
+    if (cap <= 0) {
+      audio?.playEvent('weapon.revolver.dry');
+      toastFn?.('Reload your firearm [R] before entering Quickdraw Deadeye!');
+      return false;
+    }
     this.qdCharges = Math.max(0, (this.qdCharges || 0) - 1.0);
     this.quickdrawActive = true;
-    this.quickdrawTimer = 4.2;
+    this.quickdrawMaxTime = 4.5;
+    this.quickdrawTimer = 4.5;
+    this.quickdrawWeaponId = this.getActive().id;
+    this.quickdrawMaxTargets = Math.min(8, cap);
     this.quickdrawTargets = [];
     this.quickdrawBurstQueue = [];
     this.quickdrawBurstTimer = 0;
-    this.activeIdx = 0; // Slot 0 = R&C Thunderhawk Revolver!
-    this.playAnim('quickdraw', 'revolver_quickdraw', 0.045);
-    audio?.playEvent('ui.quickdraw.slow');
-    audio?.playEvent('ui.quickdraw.bell');
+    this.playAnim('quickdraw', 'revolver_quickdraw', 0.040);
+    audio?.playEvent('ui.quickdraw.slow', { force: true });
+    audio?.playEvent('ui.quickdraw.bell', { force: true });
     return true;
+  }
+
+  cancelQuickdraw(enemies = null, refundUnused = true) {
+    const hadTargets = (this.quickdrawTargets?.length || 0) > 0;
+    this.quickdrawActive = false;
+    this.quickdrawTimer = 0;
+    this.quickdrawTargets = [];
+    if (refundUnused && !hadTargets) {
+      this.qdCharges = Math.min(this.qdMaxCharges, (this.qdCharges || 0) + 0.5);
+    }
+    if (enemies) {
+      for (const e of enemies) {
+        e.lockedTarget = false;
+        e.lockCount = 0;
+      }
+    }
+    if (this.animState === 'quickdraw') {
+      this.animState = 'idle';
+      this.animSeq = this.getIdleSeqForActive();
+      this.animFrame = 0;
+    }
   }
 
   toggleBasilissa(inv, audio) {
@@ -665,9 +744,11 @@ export class HndWeaponController {
     this.cameraShake = Math.max(0, this.cameraShake - dt * 0.9);
     this.slideTimer = Math.max(0, this.slideTimer - dt);
     if (this.slideTimer <= 0) this.slideSpeed = Math.max(0, this.slideSpeed - dt * 24);
-    // Passive recharge of HND's 3 Golden Quickdraw Bullet Charges (~1 charge / 13s)
-    if (!this.quickdrawActive && this.qdCharges < this.qdMaxCharges) {
-      this.qdCharges = Math.min(this.qdMaxCharges, this.qdCharges + dt * 0.075);
+    // Passive recharge of HND's 3 Golden Quickdraw Bullet Charges (~1 charge / 12s)
+    if (this.quickdrawActive) {
+      this.quickdrawTimer = Math.max(0, this.quickdrawTimer - dt);
+    } else if (this.qdCharges < this.qdMaxCharges) {
+      this.qdCharges = Math.min(this.qdMaxCharges, this.qdCharges + dt * 0.08);
     }
 
     // Update Dedicated Quick-Melee Whip state
@@ -714,10 +795,15 @@ export class HndWeaponController {
         this.animTimer -= this.animFrameDur;
         this.animFrame++;
         if (!seq || this.animFrame >= seq.length) {
-          this.animState = 'idle';
-          this.isFanning = false;
-          this.animSeq = this.getIdleSeqForActive();
-          this.animFrame = 0;
+          // Authentic HND wep2-revolver.zsc DrawLoop: hold final gloved holster-hand pose (qdrwe0) while Deadeye is active!
+          if (this.quickdrawActive && this.animState === 'quickdraw' && seq && seq.length > 0) {
+            this.animFrame = seq.length - 1;
+          } else {
+            this.animState = 'idle';
+            this.isFanning = false;
+            this.animSeq = this.getIdleSeqForActive();
+            this.animFrame = 0;
+          }
         }
       }
     }
@@ -772,7 +858,7 @@ export class HndWeaponController {
 
   selectSlot(idx, audio, inv = null) {
     if (this.selectByIndex(idx, inv)) {
-      audio?.playUiClick();
+      audio?.playEvent('ui.weapon.draw');
       return true;
     }
     return false;
@@ -783,14 +869,15 @@ export class HndWeaponController {
     toastFn?.(`Cylinder round type: ${lbl}`);
   }
 
-  toggleQuickdraw(audio, toastFn) {
+  toggleQuickdraw(audio, toastFn, enemies = null) {
     if (this.quickdrawActive) {
-      this.quickdrawActive = false;
-      this.quickdrawTimer = 0;
+      this.cancelQuickdraw(enemies, true);
       toastFn?.('Quickdraw ended.');
+      return false;
     } else {
-      this.startQuickdraw(audio);
-      toastFn?.('QUICKDRAW DEADEYE — sweep targets & fire!');
+      const ok = this.startQuickdraw(audio, toastFn);
+      if (ok) toastFn?.(`QUICKDRAW DEADEYE (${this.quickdrawMaxTargets} ROUNDS) — sweep targets & press [LMB] to execute!`);
+      return ok;
     }
   }
 
@@ -883,13 +970,14 @@ export class HndWeaponController {
       this.cylIdx = (this.cylIdx + 1) % 8;
       this.hammerCocked = false;
       this.isFanning = wantFan;
-      this.fanWindowTimer = 0.34;
-      this.cooldown = wantFan ? (def.fanFireRate || 0.14) : def.fireRate;
+      this.fanWindowTimer = 0.36;
+      const rateMult = opts.rateMult || 1.0;
+      this.cooldown = (wantFan ? (def.fanFireRate || 0.14) : def.fireRate) * rateMult;
       this.recoil = wantFan ? 0.72 : 1.0;
       this.muzzleFlash = 1.0;
       this.playAnim(wantFan ? 'fan' : 'fire', wantFan ? (def.fanSeq || def.fireSeq) : def.fireSeq, wantFan ? 0.032 : 0.040);
-      audio?.playEvent('weapon.revolver.fire');
-      if (wantFan) audio?.playEvent('weapon.revolver.cock');
+      audio?.playGunshot(wantFan ? 'revolver_fan' : 'revolver');
+      if (wantFan) audio?.playEvent('weapon.revolver.cock', { force: true });
       const ammoType = round === CHAMBER.SILVER ? 'silver' : round === CHAMBER.SALT ? 'salt' : 'lead';
       return {
         kind: 'gun', weapon: 'revolver',
@@ -907,36 +995,37 @@ export class HndWeaponController {
         if (msg) toastFn?.(msg);
         return null;
       }
+      const rateMult = opts.rateMult || 1.0;
       if (def.key === 'smgs') {
         const twin = isAlt && cur >= 2;
         const spend = twin ? 2 : 1;
         this.mags.smgs = cur - spend;
-        this.cooldown = twin ? 0.16 : def.fireRate;
+        this.cooldown = (twin ? 0.16 : def.fireRate) * rateMult;
         this.recoil = twin ? 0.85 : 0.48;
         this.muzzleFlash = 1.0;
         if (twin) {
           this.dualLeft.firing = true;  this.dualLeft.frame = 1;  this.dualLeft.timer = 0;  this.dualLeft.recoil = 1.0;  this.dualLeft.muzzleFlash = 1.0;
           this.dualRight.firing = true; this.dualRight.frame = 1; this.dualRight.timer = 0; this.dualRight.recoil = 1.0; this.dualRight.muzzleFlash = 1.0;
-          audio?.playEvent('weapon.dual.fire.left');
-          setTimeout(() => audio?.playEvent('weapon.dual.fire.right'), 26);
+          audio?.playEvent('weapon.dual.fire.left', { force: true });
+          setTimeout(() => audio?.playEvent('weapon.dual.fire.right', { force: true }), 26);
         } else {
           const firedHand = this.dualTurn === 0 ? 'left' : 'right';
           const layer = this.dualTurn === 0 ? this.dualLeft : this.dualRight;
           this.dualTurn = 1 - this.dualTurn;
           layer.firing = true; layer.frame = 1; layer.timer = 0; layer.recoil = 1.0; layer.muzzleFlash = 1.0;
-          audio?.playEvent(firedHand === 'left' ? 'weapon.dual.fire.left' : 'weapon.dual.fire.right');
+          audio?.playEvent(firedHand === 'left' ? 'weapon.dual.fire.left' : 'weapon.dual.fire.right', { force: true });
         }
         return { kind: 'gun', weapon: 'smgs', dmg: def.dmg, pellets: spend, spread: twin ? def.spread * 1.35 : def.spread, hand: twin ? 'both' : (this.dualTurn === 1 ? 'left' : 'right') };
       }
       const spend = (def.key === 'coachgun' && cur >= 2) ? (isAlt ? 2 : 1) : 1;
       this.mags[def.key] = cur - spend;
-      this.cooldown = def.fireRate;
+      this.cooldown = def.fireRate * rateMult;
       this.recoil = spend > 1 ? 1.5 : 1.0;
       this.muzzleFlash = 1.0;
       // Cintia 1901 plays 15-frame fire + Terminator-2 lever spin (0.040s/frame = 0.60s!)
       this.playAnim('fire', def.fireSeq, def.key === 'winchester' ? 0.040 : 0.048);
       if (def.key === 'coachgun') {
-        audio?.playEvent(spend > 1 ? 'weapon.shotgun.fire_both' : 'weapon.shotgun.fire');
+        audio?.playEvent(spend > 1 ? 'weapon.shotgun.fire_both' : 'weapon.shotgun.fire', { force: true });
         // Auto break-action reload when both Montaraz barrels empty!
         if (this.mags.coachgun <= 0 && inv.count(def.ammoItem) > 0) {
           setTimeout(() => {
@@ -947,11 +1036,11 @@ export class HndWeaponController {
           }, 300);
         }
       } else if (def.key === 'winchester') {
-        audio?.playEvent('weapon.rifle.fire');
-        setTimeout(() => audio?.playEvent('weapon.rifle.cock'), 220);
+        audio?.playEvent('weapon.rifle.fire', { force: true });
+        setTimeout(() => audio?.playEvent('weapon.rifle.cock', { force: true }), 220);
         setTimeout(() => audio?.playEvent('weapon.rifle.casing'), 300);
       } else {
-        audio?.playEvent(def.fireEvent);
+        audio?.playEvent(def.fireEvent, { force: true });
       }
       return { kind: 'gun', weapon: def.key, dmg: def.dmg, pellets: def.pellets * spend, spread: def.spread };
     }

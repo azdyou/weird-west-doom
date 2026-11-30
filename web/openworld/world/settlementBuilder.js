@@ -2008,7 +2008,7 @@ export function buildChunkContent(cx, cz, delta) {
     }
   }
 
-  // Wilderness Hostile + Huntable Wildlife Spawn Anchor (respects safe-town exclusion!)
+  // Wilderness Hostile + Huntable Wildlife Spawn Anchor (respects safe-town exclusion, scales infinitely!)
   const scx = x0 + 14 + hash2i(cx + 3, cz - 5) * (CHUNK_SIZE - 28);
   const scz = z0 + 14 + hash2i(cx - 7, cz + 9) * (CHUNK_SIZE - 28);
   const swy = sampleWorldHeight(scx, scz);
@@ -2016,8 +2016,19 @@ export function buildChunkContent(cx, cz, delta) {
   for (const loc of FRONTIER_LOCATIONS) {
     if (loc.safe && Math.hypot(scx - loc.x, scz - loc.z) < loc.radius + 16) { inSafe = true; break; }
   }
-  if (!inSafe && swy > WATER_LEVEL + 0.5 && hash2i(cx * 3, cz * 5) > 0.25) {
-    spawnPoints.push({ id: `wild_${cx}_${cz}`, wx: scx, wy: swy, wz: scz, biome: sampleBiome(scx, scz).id });
+  const distOrigin = Math.hypot(scx, scz);
+  const wildThreshold = distOrigin > 380 ? 0.14 : 0.25;
+  if (!inSafe && swy > WATER_LEVEL + 0.5 && hash2i(cx * 3 + 17, cz * 5 + 29) > wildThreshold) {
+    const outerTier = distOrigin > 820 ? 'legendary' : distOrigin > 460 ? 'rare' : 'normal';
+    spawnPoints.push({ id: `wild_${cx}_${cz}`, wx: scx, wy: swy, wz: scz, biome: sampleBiome(scx, scz).id, tier: outerTier });
+    if (distOrigin > 460 && hash2i(cx * 11 + 5, cz * 13 + 7) > 0.45) {
+      const scx2 = x0 + 16 + hash2i(cx - 9, cz + 15) * (CHUNK_SIZE - 32);
+      const scz2 = z0 + 16 + hash2i(cx + 13, cz - 11) * (CHUNK_SIZE - 32);
+      const swy2 = sampleWorldHeight(scx2, scz2);
+      if (swy2 > WATER_LEVEL + 0.5) {
+        spawnPoints.push({ id: `wild2_${cx}_${cz}`, wx: scx2, wy: swy2, wz: scz2, biome: sampleBiome(scx2, scz2).id, tier: outerTier });
+      }
+    }
   }
   if (!inSafe && swy > WATER_LEVEL + 0.6 && hash2i(cx * 7 + 1, cz * 11 + 2) > 0.58) {
     const wlx = x0 + 18 + hash2i(cx + 11, cz + 3) * 28;

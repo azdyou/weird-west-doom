@@ -11,6 +11,7 @@ import { UNIFIED_WEAPONS, AMMO_TYPES } from '../gameplay/hndWeapons.js';
 import { ITEM_DEFS } from '../gameplay/unifiedInventory.js';
 import { FACTIONS, CRAFTING_RECIPES, BUILD_STRUCTURES, BARTER_STOCK, NPC_DIALOGUES } from '../gameplay/rpgSystems.js';
 import { OMEN_DECK } from '../gameplay/corruptionOmens.js';
+import { ARMOR_CATALOG, BOOTS_CATALOG, MODPACK_DEFS, WEAPON_ASSEMBLIES, RARITY_IDENTITY } from '../gameplay/equipmentAndMods.js';
 
 function itemSpriteUrl(id) {
   const map = {
@@ -28,6 +29,13 @@ function itemSpriteUrl(id) {
     wep_basilissa: '/openworld/assets/hnd/artfa0.png',
     wep_drla_hells_reign: '/openworld/assets/spr/drla_hells_reign.png',
     relic_life_leech: '/openworld/assets/spr/bloom_life_leech.png',
+    mod_power: '/openworld/assets/spr/drla_mod_power.png',
+    mod_bulk: '/openworld/assets/spr/drla_mod_bulk.png',
+    mod_agility: '/openworld/assets/spr/drla_mod_agility.png',
+    mod_tech: '/openworld/assets/spr/drla_mod_tech.png',
+    mod_silver: '/openworld/assets/spr/drla_mod_exotic.png',
+    ashes_medkit: '/openworld/assets/spr/ashes_medkit.png',
+    bloom_doctor_bag: '/openworld/assets/spr/bloom_doctor_bag.png',
     bloom_beast_fang: '/openworld/assets/spr/bloom_beast_w1.png',
     tchernobog_sigil: '/openworld/assets/spr/bloom_tchernobog_w1.png',
     mod_power: '/openworld/assets/spr/drla_mod_power.png',
@@ -372,6 +380,59 @@ export class WesternHud {
           </div>
         </div>
         <div class="ledger-col">
+          ${(() => {
+            const eq = snap.equipment;
+            if (!eq) return '';
+            const curArmor = eq.getArmor();
+            const curBoots = eq.getBoots();
+            const setB = eq.getActiveSetBonus();
+            const ab = curArmor?.activeAbility;
+            const abReady = ab && (eq.abilityCd || 0) <= 0.05;
+            const armRows = eq.ownedArmors.map((aId) => {
+              const a = ARMOR_CATALOG[aId];
+              if (!a) return '';
+              const active = eq.equippedArmorId === aId;
+              const rCol = RARITY_IDENTITY[a.rarity]?.color || '#dcdcdc';
+              const spr = a.iconSpr ? `/openworld/assets/spr/${a.iconSpr}.png` : '/openworld/assets/spr/drla_armor_green.png';
+              return `<div class="inv-row ${active ? 'active-card' : ''}">
+                <img class="inv-thumb" src="${spr}" alt="" style="width:30px;height:30px;object-fit:contain;image-rendering:pixelated;background:rgba(12,8,5,0.75);border:1px solid ${rCol};border-radius:3px;padding:2px;margin-right:8px;flex-shrink:0;" />
+                <div class="inv-main">
+                  <span class="inv-name" style="color:${rCol}">${a.name} ${active ? '[WORN]' : ''}</span>
+                  <div class="inv-desc">${a.tradeoff}</div>
+                </div>
+                <button class="ww-btn-sm" data-equip-armor="${aId}" ${active ? 'disabled' : ''}>${active ? 'Equipped' : 'Equip'}</button>
+              </div>`;
+            }).join('');
+            const bootRows = eq.ownedBoots.map((bId) => {
+              const b = BOOTS_CATALOG[bId];
+              if (!b) return '';
+              const active = eq.equippedBootsId === bId;
+              const rCol = RARITY_IDENTITY[b.rarity]?.color || '#dcdcdc';
+              const spr = b.iconSpr ? `/openworld/assets/spr/${b.iconSpr}.png` : '/openworld/assets/spr/drla_boots_steel.png';
+              return `<div class="inv-row ${active ? 'active-card' : ''}">
+                <img class="inv-thumb" src="${spr}" alt="" style="width:30px;height:30px;object-fit:contain;image-rendering:pixelated;background:rgba(12,8,5,0.75);border:1px solid ${rCol};border-radius:3px;padding:2px;margin-right:8px;flex-shrink:0;" />
+                <div class="inv-main">
+                  <span class="inv-name" style="color:${rCol}">${b.name} ${active ? '[WORN]' : ''}</span>
+                  <div class="inv-desc">${b.tradeoff}</div>
+                </div>
+                <button class="ww-btn-sm" data-equip-boots="${bId}" ${active ? 'disabled' : ''}>${active ? 'Equipped' : 'Equip'}</button>
+              </div>`;
+            }).join('');
+            return `
+              <h4>DoomRL Arsenal Armor &amp; Boots (${eq.ownedArmors.length} Armor · ${eq.ownedBoots.length} Boots)</h4>
+              <div class="inv-row active-card" style="margin-bottom:8px;">
+                <div class="inv-main">
+                  <span class="inv-name">Armor: ${curArmor.name} (Dur ${Math.round(eq.armorDurability)}/${curArmor.maxDurability})</span>
+                  <span class="inv-meta">Boots: ${curBoots.name} · Move ${(eq.getMoveSpeedMultiplier() * 100).toFixed(0)}%</span>
+                  <div class="inv-desc" style="color:${setB ? '#ffd966' : '#c8b290'}">${setB ? `★ SET BONUS ACTIVE — ${setB.name}: ${setB.desc}` : 'Pair matching Armor + Boots sets (Drifter / Marshal / Prospector / Inquisitor) for Set Bonuses!'}</div>
+                </div>
+                ${ab ? `<button class="ww-btn-sm" id="btn-armor-active" ${abReady ? '' : 'disabled'}>${abReady ? `[U] ${ab.name}` : `${Math.ceil(eq.abilityCd)}s`}</button>` : ''}
+              </div>
+              <div class="inv-list" style="max-height:210px;overflow-y:auto;margin-bottom:10px;">
+                ${armRows}${bootRows}
+              </div>`;
+          })()}
+
           <h4>Blood West Shared Frontier Stash (${stashItems.length} stacks)</h4>
           <div class="inv-note">Accessible across every safe camp & town stash. Crafting pulls from satchel + stash!</div>
           <div class="inv-list">
@@ -422,12 +483,29 @@ export class WesternHud {
     this.ledgerBodyEl.querySelectorAll('[data-stash-take]').forEach((b) => {
       b.onclick = () => { inv.takeFromStash(b.dataset.stashTake, 1); this.refreshLedger(); };
     });
+    this.ledgerBodyEl.querySelectorAll('[data-equip-armor]').forEach((b) => {
+      b.onclick = () => { this.cb.equipArmor?.(b.dataset.equipArmor); this.refreshLedger(); };
+    });
+    this.ledgerBodyEl.querySelectorAll('[data-equip-boots]').forEach((b) => {
+      b.onclick = () => { this.cb.equipBoots?.(b.dataset.equipBoots); this.refreshLedger(); };
+    });
+    const abBtn = this.ledgerBodyEl.querySelector('#btn-armor-active');
+    if (abBtn) abBtn.onclick = () => { this.cb.triggerArmorAbility?.(); this.refreshLedger(); };
   }
 
-  // ---- TAB 2: SURVIVALISM CRAFTING, CAMP CONSTRUCTION, MODPACKS & ARTIFACTS ----
+  // ---- TAB 2: SURVIVALISM CRAFTING, CAMP CONSTRUCTION, DRLA MODPACKS & ARTIFACTS ----
   _renderCrafting(snap) {
     const inv = snap.inventory;
     const dir = snap.director;
+    const eq = snap.equipment;
+    if (!this.selectedModWeapon) this.selectedModWeapon = 'revolver';
+    const moddableWeapons = UNIFIED_WEAPONS.filter((w) => !w.harvestTool && (w.id === 'revolver' || !w.itemId || inv.has(w.itemId)));
+    if (!moddableWeapons.some((w) => w.id === this.selectedModWeapon)) {
+      this.selectedModWeapon = moddableWeapons[0]?.id || 'revolver';
+    }
+    const selWep = moddableWeapons.find((w) => w.id === this.selectedModWeapon) || moddableWeapons[0];
+    const selMods = eq ? eq.getWeaponModifiers(selWep?.id || 'revolver') : { codes: [], assemblyName: null };
+    const selRecipes = WEAPON_ASSEMBLIES.filter((a) => a.weaponId === selWep?.id);
     const matSummary = ['timber', 'iron_ore', 'silver_ore', 'coal', 'raw_meat', 'wild_berries', 'pelt']
       .filter((id) => ITEM_DEFS[id])
       .map((id) => `${ITEM_DEFS[id].name.split(' ')[0]}: <b>${inv.countAll(id)}</b>`).join(' · ');
@@ -469,7 +547,33 @@ export class WesternHud {
         </div>
 
         <div class="ledger-col">
-          <h4>DOOM Infinite Weapon Modpacks (Active: ${dir.getEquippedMod().name})</h4>
+          ${eq ? `
+            <h4>DoomRL Arsenal Modpacks &amp; Weapon Assemblies</h4>
+            <div class="inv-cat-row" style="margin-bottom:6px;">
+              ${moddableWeapons.map((w) => `<button class="ww-tab-mini ${w.id === selWep.id ? 'active' : ''}" data-sel-modwep="${w.id}">${w.shortName || w.name}</button>`).join('')}
+            </div>
+            <div class="inv-row active-card" style="margin-bottom:8px;">
+              <div class="inv-main">
+                <span class="inv-name" style="color:${selMods.assemblyName ? '#ffb938' : '#f6dfb0'}">${selMods.assemblyName ? `★ ${selMods.assemblyName} (${selWep.name})` : selWep.name}</span>
+                <span class="inv-meta">Installed Mods (${selMods.codes.length}/${selMods.assemblyName ? 3 : 4}): <b>${selMods.codes.length ? selMods.codes.map((c) => `[${c}]`).join(' ') : 'None'}</b> · DMG ×${selMods.dmgMult.toFixed(2)} · Rate ×${selMods.rateMult.toFixed(2)}</span>
+                <div class="inv-desc">${selRecipes.length ? `Assemblies: ${selRecipes.map((a) => `${a.name} ([${a.recipe.join(']+[')}])`).join(' · ')}` : 'Install Modpacks [P/B/A/T/S] dropped by enemies & caches to upgrade!'}</div>
+              </div>
+            </div>
+            ${Object.entries(MODPACK_DEFS).map(([mId, m]) => {
+              const ownedQty = inv.count(mId);
+              return `
+                <div class="inv-row">
+                  <img class="inv-thumb" src="${itemSpriteUrl(mId)}" alt="" style="width:30px;height:30px;object-fit:contain;image-rendering:pixelated;background:rgba(12,8,5,0.75);border:1px solid #a87c38;border-radius:3px;padding:2px;margin-right:8px;flex-shrink:0;" />
+                  <div class="inv-main">
+                    <span class="inv-name">[${m.code}] ${m.name} (Owned: ${ownedQty})</span>
+                    <div class="inv-desc">${m.desc}</div>
+                  </div>
+                  <button class="ww-btn-sm ${ownedQty > 0 ? '' : 'disabled'}" data-apply-modpack="${mId}" ${ownedQty > 0 ? '' : 'disabled'}>Install [${m.code}]</button>
+                </div>`;
+            }).join('')}
+          ` : ''}
+
+          <h4 style="margin-top:14px;">DOOM Infinite Barrel Upgrades (Active: ${dir.getEquippedMod().name})</h4>
           ${WEAPON_MODS.map((m) => {
             const owned = dir.unlockedMods.has(m.id);
             const active = dir.equippedModId === m.id;
@@ -505,6 +609,15 @@ export class WesternHud {
     });
     this.ledgerBodyEl.querySelectorAll('[data-build]').forEach((b) => {
       b.onclick = () => { this.cb.buildStructure(b.dataset.build); this.closeLedger(); };
+    });
+    this.ledgerBodyEl.querySelectorAll('[data-sel-modwep]').forEach((b) => {
+      b.onclick = () => { this.selectedModWeapon = b.dataset.selModwep; this.refreshLedger(); };
+    });
+    this.ledgerBodyEl.querySelectorAll('[data-apply-modpack]').forEach((b) => {
+      b.onclick = () => {
+        this.cb.applyModpack?.(this.selectedModWeapon, b.dataset.applyModpack);
+        this.refreshLedger();
+      };
     });
     this.ledgerBodyEl.querySelectorAll('[data-mod]').forEach((b) => {
       b.onclick = () => { this.cb.equipMod(b.dataset.mod); this.refreshLedger(); };
@@ -902,8 +1015,8 @@ export class WesternHud {
     // 1. Quickdraw Vignette, Basilissa Aura, Damage Flash & ULTRAKILL Parry Impact Flash!
     if (weapons.quickdrawActive) {
       const grad = ctx.createRadialGradient(W * 0.5, H * 0.5, H * 0.2, W * 0.5, H * 0.5, W * 0.7);
-      grad.addColorStop(0, 'rgba(255, 200, 80, 0.04)');
-      grad.addColorStop(1, 'rgba(130, 62, 12, 0.42)');
+      grad.addColorStop(0, 'rgba(255, 200, 80, 0.05)');
+      grad.addColorStop(1, 'rgba(130, 62, 12, 0.44)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
     }
@@ -932,13 +1045,15 @@ export class WesternHud {
     //      dy = virtualOriginY + (-yoff + yAdjust) * psScale
     const dualDraw = weapons.getDualDrawInfo ? weapons.getDualDrawInfo() : null;
     const draw = dualDraw ? null : weapons.getDrawInfo();
+    const whipDraw = weapons.getWhipOverlayDrawInfo ? weapons.getWhipOverlayDrawInfo() : null;
+    const whipDipY = whipDraw ? Math.round(H * 0.085) : 0; // Dip primary firearm while bullwhip lashes across center!
 
     const slideRoll = weapons.slideTimer > 0 ? -0.14 : 0;
     const psScale = (H / 200) * 0.86; // Faithful HND GZDoom scale (vs compact 0.62 tool/dual fallback)
     const virtualOriginX = (W - 320 * psScale) * 0.5;
     const virtualOriginY = H - 200 * psScale;
     const bobX = Math.sin(moveBob * 0.5) * 6.5;
-    const bobY = Math.abs(Math.cos(moveBob * 0.5)) * 5.2 + (weapons.drawProgress < 1 ? (1 - weapons.drawProgress) * 140 : 0);
+    const bobY = Math.abs(Math.cos(moveBob * 0.5)) * 5.2 + (weapons.drawProgress < 1 ? (1 - weapons.drawProgress) * 140 : 0) + whipDipY;
     const wLight = weaponLight || [0.96, 0.92, 0.85];
 
     if (dualDraw) {
@@ -977,31 +1092,85 @@ export class WesternHud {
       const yAdj = draw.yAdjust ?? 12;
       const dw = draw.w * wepScale;
       const dh = draw.h * wepScale;
-      const dx = originX + (-draw.xoff) * wepScale + bobX;
-      const dy = originY + (-draw.yoff + yAdj) * wepScale + bobY + (weapons.recoilKick * 8);
-
-      if (weapons.muzzleFlash > 0.25 && weapons.getWeaponDef().kind === 'gun') {
-        const mx = dx + dw * 0.48;
-        const my = dy + dh * 0.14;
-        const mg = ctx.createRadialGradient(mx, my, 4, mx, my, 64 * weapons.muzzleFlash);
-        mg.addColorStop(0, `rgba(255, 244, 192, ${0.60 * weapons.muzzleFlash})`);
-        mg.addColorStop(1, 'rgba(255, 130, 25, 0)');
-        ctx.fillStyle = mg;
-        ctx.beginPath(); ctx.arc(mx, my, 64 * weapons.muzzleFlash, 0, Math.PI * 2); ctx.fill();
+      let dx = originX + (-draw.xoff) * wepScale + bobX;
+      let dy = originY + (-draw.yoff + yAdj) * wepScale + bobY + (weapons.recoilKick * 8);
+      // Center gloved holster-hand stance cleanly during active Quickdraw Deadeye (qdrwe0.png)
+      if (draw.seq === 'revolver_quickdraw') {
+        const qScale = (H / 220) * 0.84;
+        const qw = draw.w * qScale;
+        const qh = draw.h * qScale;
+        dx = W * 0.54 - qw * 0.38 + bobX * 0.4;
+        dy = H - qh + 12 + bobY * 0.4;
+        this._drawLitWeaponSprite(ctx, draw.img, dx, dy, qw, qh, [1.08, 0.96, 0.74], 0.14, false);
+      } else {
+        if (weapons.muzzleFlash > 0.25 && weapons.getWeaponDef().kind === 'gun') {
+          const mx = dx + dw * 0.48;
+          const my = dy + dh * 0.14;
+          const mg = ctx.createRadialGradient(mx, my, 4, mx, my, 64 * weapons.muzzleFlash);
+          mg.addColorStop(0, `rgba(255, 244, 192, ${0.60 * weapons.muzzleFlash})`);
+          mg.addColorStop(1, 'rgba(255, 130, 25, 0)');
+          ctx.fillStyle = mg;
+          ctx.beginPath(); ctx.arc(mx, my, 64 * weapons.muzzleFlash, 0, Math.PI * 2); ctx.fill();
+        }
+        this._drawLitWeaponSprite(ctx, draw.img, dx, dy, dw, dh, wLight, weapons.muzzleFlash || 0, false);
       }
-      this._drawLitWeaponSprite(ctx, draw.img, dx, dy, dw, dh, wLight, weapons.muzzleFlash || 0, false);
       ctx.restore();
     }
 
-    // 2A. Dedicated Quick-Melee Tekaiti Bullwhip (+ Bone Whip!) using EXACT 320x200 `grAb` alignment!
-    const whipDraw = weapons.getWhipOverlayDrawInfo ? weapons.getWhipOverlayDrawInfo() : null;
+    // 2A. Dedicated Quick-Melee Tekaiti Bullwhip (+ Bone Whip!) — Dramatic Center-Screen Lash Sweep!
     if (whipDraw && whipDraw.img) {
       ctx.save();
-      const dw = whipDraw.w * psScale;
-      const dh = whipDraw.h * psScale;
-      const dx = virtualOriginX + (-whipDraw.xoff) * psScale + bobX * 0.5;
-      const dy = virtualOriginY + (-whipDraw.yoff + (whipDraw.yAdjust ?? 4)) * psScale + bobY * 0.5;
-      this._drawLitWeaponSprite(ctx, whipDraw.img, dx, dy, dw, dh, wLight, whipDraw.parried ? 0.85 : (whipDraw.boneMode ? 0.35 : 0.12), false);
+      const prog = Math.max(0, Math.min(1, whipDraw.progress ?? 0.5));
+      // Calibrated scale fits full wide-arc whip sprites cleanly inside viewport without bottom-right clipping!
+      const whipScale = Math.min((H / 225) * 0.88, (W / 440) * 0.95);
+      const dw = whipDraw.w * whipScale;
+      const dh = whipDraw.h * whipScale;
+      // Sweep cleanly across screen center: Left->Right on whip_left, Right->Left on whip_right!
+      const sweepDir = whipDraw.isRightSwing ? -1 : 1;
+      const sweepOffset = (prog - 0.5) * W * 0.34 * sweepDir;
+      const arcLift = Math.sin(prog * Math.PI) * H * 0.06;
+      const dx = Math.max(-dw * 0.16, Math.min(W - dw * 0.84, (W - dw) * 0.5 + sweepOffset + bobX * 0.3));
+      const dy = Math.max(H * 0.24, H - dh + Math.round(H * 0.03) - arcLift);
+
+      // Crisp golden/crimson lash motion arc across crosshair during strike frames!
+      if (prog > 0.18 && prog < 0.82) {
+        const arcAlpha = Math.sin(((prog - 0.18) / 0.64) * Math.PI) * (whipDraw.parried ? 0.85 : 0.45);
+        ctx.strokeStyle = whipDraw.boneMode
+          ? `rgba(255, 92, 68, ${arcAlpha.toFixed(3)})`
+          : `rgba(255, 214, 110, ${arcAlpha.toFixed(3)})`;
+        ctx.lineWidth = whipDraw.parried ? 5.5 : 3.2;
+        ctx.beginPath();
+        const xStart = whipDraw.isRightSwing ? W * 0.76 : W * 0.24;
+        const xEnd = whipDraw.isRightSwing ? W * 0.24 : W * 0.76;
+        ctx.moveTo(xStart, H * 0.62);
+        ctx.quadraticCurveTo(W * 0.5, H * 0.42, xEnd, H * 0.54);
+        ctx.stroke();
+      }
+
+      this._drawLitWeaponSprite(ctx, whipDraw.img, dx, dy, dw, dh, wLight, whipDraw.parried ? 0.85 : (whipDraw.boneMode ? 0.38 : 0.16), false);
+      ctx.restore();
+    }
+
+    // 2B. Golden Deadeye Timer Bar & Locked Targets Counter (drawn ABOVE weapon sprites, cleanly above hotbar!)
+    if (weapons.quickdrawActive) {
+      const lockedNow = (director.enemies || []).filter((e) => e.lockedTarget).length;
+      const maxTargets = weapons.quickdrawMaxTargets || 8;
+      const qFrac = Math.max(0, Math.min(1, (weapons.quickdrawTimer || 0) / (weapons.quickdrawMaxTime || 4.5)));
+      const barW = 304, barH = 8, bx = (W - barW) * 0.5, by = H - 96;
+      ctx.save();
+      ctx.fillStyle = 'rgba(20, 11, 4, 0.88)';
+      ctx.fillRect(bx - 8, by - 23, barW + 16, 40);
+      ctx.strokeStyle = '#e6b244';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(bx - 8, by - 23, barW + 16, 40);
+      ctx.fillStyle = '#ffe28a';
+      ctx.font = 'bold 12px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`DEADEYE · ${lockedNow}/${maxTargets} LOCKED · [LMB] FIRE · [Q] CANCEL`, W * 0.5, by - 7);
+      ctx.fillStyle = 'rgba(70, 42, 12, 0.92)';
+      ctx.fillRect(bx, by, barW, barH);
+      ctx.fillStyle = qFrac < 0.25 ? '#ff5f38' : '#ffd257';
+      ctx.fillRect(bx, by, Math.round(barW * qFrac), barH);
       ctx.restore();
     }
 
@@ -1242,6 +1411,10 @@ export class WesternHud {
         const ammoInfo = AMMO_TYPES[weapons.selectedAmmoType];
         cylHtml = `<div class="cyl-row">${dots} <span class="cyl-tag">${ammoInfo.label} [X] · ${weapons.isFanning ? 'FAN-FIRE!' : (weapons.revolverCocked ? 'COCKED' : 'HAMMER [V]')}</span></div>`;
       }
+      const eqWepMods = state.equipment?.getWeaponModifiers?.(def.key);
+      const displayWepName = eqWepMods?.assemblyName
+        ? `★ ${eqWepMods.assemblyName}`
+        : (eqWepMods?.codes?.length ? `${def.name} [${eqWepMods.codes.join('')}]` : def.name);
       const relicBadge = state.inventory.has('wep_drla_hells_reign') ? '<span style="color:#6ef0a4;font-size:11px;margin-left:5px;">★ HELL\'S REIGN</span>' : '';
       const stLabel = weapons.quickdrawActive ? 'QUICKDRAW' : (weapons.basilissaActive ? 'BASILISSA' : (weapons.isFanning ? 'FAN-FIRE' : weapons.state.toUpperCase()));
       const showReloadMarquee = !!(opts.reloadMarquee && weapons.needsReload && weapons.needsReload(state.inventory));
@@ -1258,13 +1431,13 @@ export class WesternHud {
         <div class="wp-top-row">
           ${cylSvg || `<img src="/openworld/assets/ui/${ammoIcon}.png" class="hnd-am-badge" alt="">`}
           <div class="wp-main-col">
-            <div class="wp-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${def.name} ${relicBadge}</div>
+            <div class="wp-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${displayWepName} ${relicBadge}</div>
             <div class="wp-ammo"><img src="/openworld/assets/ui/${ammoIcon}.png" class="hnd-am-mini" alt=""> ${def.mag > 0 ? `${weapons.magAmmo[def.key] ?? 0} / ${ammoReserve}` : ammoReserve} <span class="wp-st">${stLabel}</span></div>
           </div>
         </div>
         ${cylHtml}
         <div class="hnd-rope-rule"></div>
-        <div class="wp-hints">[F/RMB] Tekaiti Whip · [R] Reload · [Q] Deadeye · [B] Build · [I] Satchel</div>
+        <div class="wp-hints">[F/RMB] Tekaiti Whip · [R] Reload · [Q] Deadeye · [I] Gear · [K] Modpacks</div>
       `;
     }
 

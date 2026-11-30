@@ -451,10 +451,16 @@ void main() {
     float fog = 1.0 - exp(-pow(vDist * uFogDensity, 1.55));
     fragColor = vec4(mix(col, uFogColor, clamp(fog, 0.0, 1.0)), 1.0);
   } else if (uAlphaMode == 1) {
-    if (t.a < 0.02) discard;
-    vec3 col = t.rgb * vTint;
+    if (t.a < 0.04) discard;
+    // Soft radial feather + wispy gunsmoke/dust translucency (never opaque dark box!)
+    float rad = length(vUV - vec2(0.5));
+    float feather = smoothstep(0.50, 0.16, rad);
+    float fade = clamp(max(vTint.r, max(vTint.g, vTint.b)), 0.0, 1.0);
+    float softA = t.a * feather * fade * 0.44;
+    if (softA < 0.02) discard;
+    vec3 col = mix(t.rgb, vec3(0.86, 0.80, 0.72), 0.35) * (0.7 + 0.3 * vTint);
     float fog = 1.0 - exp(-pow(vDist * uFogDensity, 1.55));
-    fragColor = vec4(mix(col, uFogColor, clamp(fog, 0.0, 1.0)), t.a);
+    fragColor = vec4(mix(col, uFogColor, clamp(fog, 0.0, 1.0)), softA);
   } else {
     // Additive fiery explosion / plasma / blitz glow — zero dark fringes or boxes!
     float a = t.a * max(t.r, max(t.g, t.b));
@@ -810,8 +816,12 @@ export class FrontierRenderer {
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
 
     const aspect = this.canvas.width / Math.max(1, this.canvas.height);
-    mat4Perspective(this.proj, 66 * Math.PI / 180, aspect, 0.25, inDungeon ? 120 : 340);
-    mat4LookDir(this.view, camPos[0], camPos[1], camPos[2], yaw, pitch);
+    const fovDeg = clamp(scene.fovDeg || 66, 48, 84);
+    mat4Perspective(this.proj, fovDeg * Math.PI / 180, aspect, 0.25, inDungeon ? 120 : 340);
+    // Guard against SwiftShader/WebGL clip.w === 0.0 perspective-interpolation degeneracy
+    // when standing on an exact 4m terrain grid vertex with exact pitch === 0.000
+    const safePitch = Math.abs(pitch) < 0.00075 ? (pitch >= 0 ? 0.00075 : -0.00075) : pitch;
+    mat4LookDir(this.view, camPos[0], camPos[1], camPos[2], yaw, safePitch);
     mat4Multiply(this.projView, this.proj, this.view);
     frustumPlanes(this.projView, this.planes);
 
@@ -1245,6 +1255,25 @@ export class FrontierRenderer {
     };
     if (scene.debugLines) drawDebugBuf(scene.debugLines, true, 0.92);
     if (scene.debugLinesXray) drawDebugBuf(scene.debugLinesXray, false, 0.85);
+    if (scene.fxTracerLines && scene.fxTracerLines.length >= 12) {
+      const verts = scene.fxTracerLines;
+      const count = Math.min(this.maxDebugLineVerts, Math.floor(verts.length / 6));
+      if (count >= 2) {
+        gl.useProgram(this.progDebugLines);
+        gl.uniformMatrix4fv(gl.getUniformLocation(this.progDebugLines, 'uProjView'), false, this.projView);
+        gl.uniform1f(gl.getUniformLocation(this.progDebugLines, 'uAlpha'), 0.92);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        gl.depthMask(false);
+        gl.bindVertexArray(this.debugLineVao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.debugLineVbo);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts.subarray(0, count * 6));
+        gl.drawArrays(gl.LINES, 0, count);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+        this.stats.drawCalls++;
+      }
+    }
 
     gl.bindVertexArray(null);
   }

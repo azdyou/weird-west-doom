@@ -144,6 +144,56 @@ export const ATTACK_DEFS = Object.freeze({
     sfx: 'occult_blitz', windupSfx: 'enemy_roar', counterplay: 'Time a whip parry on the center star-orb or slide behind cover!',
     parryable: true, reflectable: true, interruptible: true, unblockable: false, isAoE: false, isContact: false, parryFlash: 'yellow',
   },
+  // === FRONTIER GUNFIGHTER & DOOM TACTICAL ATTACK PATTERNS ===
+  fan_fire_burst: {
+    id: 'fan_fire_burst', kind: 'burst_sequence', anim: 'atk', damageKind: 'bullet',
+    damage: 7, range: 28, projSpeed: 31, burstCount: 4, burstInterval: 0.11, spread: 0.09, projTex: 'bd_spark',
+    windup: 0.34, cooldown: 3.1, recovery: 0.42,
+    sfx: 'gun_enemy_fan', windupSfx: 'gun_enemy_revolver', counterplay: 'Strafe sideways across the 4-round fan burst or parry the lead shot!',
+    parryable: true, reflectable: true, interruptible: true, unblockable: false, isAoE: false, isContact: false, parryFlash: 'yellow',
+  },
+  dynamite_lob: {
+    id: 'dynamite_lob', kind: 'lob_arc', anim: 'atk', damageKind: 'explosion',
+    damage: 20, range: 24, aoeRadius: 4.4, projSpeed: 15.5, lobUpSpeed: 8.4, projTex: 'proj_grenade',
+    windup: 0.48, cooldown: 4.2, recovery: 0.44,
+    sfx: 'dynamite_throw', windupSfx: 'fuse_hiss', counterplay: 'UNPARRYABLE arcing dynamite — sprint or slide [C/Shift] out of the blast zone!',
+    parryable: false, reflectable: false, interruptible: true, unblockable: true, isAoE: true, isContact: false, parryFlash: 'blue',
+  },
+  deadeye_snipe: {
+    id: 'deadeye_snipe', kind: 'sniper_shot', anim: 'atk', damageKind: 'bullet',
+    damage: 19, range: 46, projSpeed: 46, projTex: 'bd_spark',
+    windup: 0.78, cooldown: 4.0, recovery: 0.46,
+    sfx: 'gun_enemy_sniper', windupSfx: 'gun_enemy_revolver', counterplay: 'Watch the golden glint & whip-parry [F/RMB] the sniper round for huge counter damage!',
+    parryable: true, reflectable: true, interruptible: true, unblockable: false, isAoE: false, isContact: false, parryFlash: 'yellow',
+  },
+  buckshot_blast: {
+    id: 'buckshot_blast', kind: 'close_blast', anim: 'atk', damageKind: 'bullet',
+    damage: 6, range: 11.5, projSpeed: 28, projCount: 5, spread: 0.28, projTex: 'bd_spark',
+    windup: 0.36, cooldown: 2.8, recovery: 0.44,
+    sfx: 'gun_enemy_shotgun', windupSfx: 'gun_enemy_shotgun', counterplay: 'Keep mid-range or parry-interrupt the close-quarters buckshot blast!',
+    parryable: true, reflectable: true, interruptible: true, unblockable: false, isAoE: false, isContact: false, parryFlash: 'yellow',
+  },
+  hellfire_spiral: {
+    id: 'hellfire_spiral', kind: 'spiral_ring', anim: 'atk', damageKind: 'occult',
+    damage: 11, range: 30, projSpeed: 17, projCount: 6, curveRate: 0.72, projTex: 'di_nightmare_orb',
+    windup: 0.50, cooldown: 3.6, recovery: 0.42,
+    sfx: 'occult_blitz', windupSfx: 'occult_chant', counterplay: 'Weave through the curving occult spiral or whip-parry a center orb!',
+    parryable: true, reflectable: true, interruptible: true, unblockable: false, isAoE: false, isContact: false, parryFlash: 'yellow',
+  },
+  seismic_fissure: {
+    id: 'seismic_fissure', kind: 'ground_wave', anim: 'atk', damageKind: 'explosion',
+    damage: 17, range: 20, aoeRadius: 3.0, waveSteps: 4, projTex: 'fx_flame',
+    windup: 0.56, cooldown: 4.4, recovery: 0.52,
+    sfx: 'seismic_slam', windupSfx: 'enemy_roar', counterplay: 'UNPARRYABLE creeping ground fissure — sidestep perpendicular to the flame line!',
+    parryable: false, reflectable: false, interruptible: true, unblockable: true, isAoE: true, isContact: false, parryFlash: 'blue',
+  },
+  dash_evade_shot: {
+    id: 'dash_evade_shot', kind: 'strafe_dash', anim: 'atk', damageKind: 'bullet',
+    damage: 10, range: 26, projSpeed: 30, dashDist: 4.5, projTex: 'bd_spark',
+    windup: 0.24, cooldown: 3.2, recovery: 0.30,
+    sfx: 'gun_enemy_revolver', windupSfx: 'strafe_dash', counterplay: 'Track the gunslinger lateral roll and counter-shot!',
+    parryable: true, reflectable: true, interruptible: true, unblockable: false, isAoE: false, isContact: false, parryFlash: 'yellow',
+  },
 });
 
 // 12 Reusable Combat Archetypes (Minecraft Mob Behaviors + Weird West Identities)
@@ -201,35 +251,35 @@ export const ARCHETYPE_DEFS = Object.freeze({
 // Map every unified Weird West enemy kind -> its genuine combat archetype & explicit attacks!
 export const ENEMY_ARCHETYPE_MAP = Object.freeze({
   fist_rattler:     { archetype: 'aggressive_melee', attacks: ['rat_bite'], clearance: 0.35, displayName: 'Canyon Plague Rat' },
-  r667_ghoul:       { archetype: 'aggressive_melee', attacks: ['claw_swipe'], clearance: 0.58 },
+  r667_ghoul:       { archetype: 'aggressive_melee', attacks: ['claw_swipe', 'sound_lunge'], clearance: 0.58 },
   r667_hound:       { archetype: 'stalker',          attacks: ['sound_lunge', 'claw_swipe'], clearance: 0.55 },
-  dbp_outlaw:       { archetype: 'ranged_shooter',   attacks: ['revolver_shot'], clearance: 0.62 },
-  dbp_deputy:       { archetype: 'defender',         attacks: ['shield_bash', 'revolver_shot'], clearance: 0.65 },
-  dbp_desperado:    { archetype: 'ambusher',         attacks: ['revolver_shot', 'claw_swipe'], clearance: 0.62 },
-  dbp_gatling:      { archetype: 'ranged_shooter',   attacks: ['gatling_volley'], clearance: 0.70 },
-  dbp_demon:        { archetype: 'heavy_bruiser',    attacks: ['heavy_stomp', 'di_hellfire_spread', 'claw_swipe'], clearance: 0.85 },
-  dbp_cannonier:    { archetype: 'heavy_bruiser',    attacks: ['di_cluster_barrage', 'heavy_stomp', 'gatling_volley'], clearance: 1.05 },
-  dbp_cursed:       { archetype: 'teleporter',       attacks: ['void_blink_strike', 'di_nightmare_salvo'], clearance: 0.62 },
-  dbp_burt:         { archetype: 'heavy_bruiser',    attacks: ['gatling_volley', 'di_cluster_barrage', 'heavy_stomp', 'lay_hex_trap'], clearance: 1.05 },
-  fist_bandito:     { archetype: 'trapper',          attacks: ['lay_hex_trap', 'revolver_shot'], clearance: 0.62 },
-  fist_rowdy:       { archetype: 'ambusher',         attacks: ['revolver_shot', 'claw_swipe'], clearance: 0.62 },
-  fist_gunslinger:  { archetype: 'ranged_shooter',   attacks: ['revolver_shot', 'gatling_volley'], clearance: 0.62 },
-  fist_zeke:        { archetype: 'exploder',         attacks: ['tnt_fuse_blast', 'revolver_shot'], clearance: 0.62 },
-  fist_wraith:      { archetype: 'aerial_attacker',  attacks: ['aerial_swoop', 'di_nightmare_salvo'], clearance: 0.55 },
-  fist_maulotaur:   { archetype: 'heavy_bruiser',    attacks: ['heavy_stomp', 'di_hellfire_spread', 'di_cluster_barrage', 'sound_lunge'], clearance: 1.15 },
-  r667_cultist:     { archetype: 'support',          attacks: ['ally_heal_chant', 'di_hellfire_spread'], clearance: 0.62 },
-  r667_shadow:      { archetype: 'teleporter',       attacks: ['void_blink_strike', 'di_nightmare_salvo'], clearance: 0.58 },
-  r667_priest:      { archetype: 'summoner',         attacks: ['summon_vermin', 'di_hellfire_spread', 'ally_heal_chant'], clearance: 0.64 },
-  r667_incarnate:   { archetype: 'stalker',          attacks: ['sound_lunge', 'di_cluster_barrage', 'heavy_stomp', 'void_blink_strike'], clearance: 0.95 },
+  dbp_outlaw:       { archetype: 'ranged_shooter',   attacks: ['fan_fire_burst', 'deadeye_snipe', 'dash_evade_shot', 'revolver_shot'], clearance: 0.62 },
+  dbp_deputy:       { archetype: 'defender',         attacks: ['shield_bash', 'buckshot_blast', 'deadeye_snipe', 'revolver_shot'], clearance: 0.65 },
+  dbp_desperado:    { archetype: 'ambusher',         attacks: ['buckshot_blast', 'dash_evade_shot', 'fan_fire_burst', 'claw_swipe'], clearance: 0.62 },
+  dbp_gatling:      { archetype: 'ranged_shooter',   attacks: ['gatling_volley', 'dynamite_lob', 'fan_fire_burst'], clearance: 0.70 },
+  dbp_demon:        { archetype: 'heavy_bruiser',    attacks: ['heavy_stomp', 'seismic_fissure', 'di_hellfire_spread', 'claw_swipe'], clearance: 0.85 },
+  dbp_cannonier:    { archetype: 'heavy_bruiser',    attacks: ['dynamite_lob', 'seismic_fissure', 'di_cluster_barrage', 'gatling_volley'], clearance: 1.05 },
+  dbp_cursed:       { archetype: 'teleporter',       attacks: ['void_blink_strike', 'hellfire_spiral', 'di_nightmare_salvo'], clearance: 0.62 },
+  dbp_burt:         { archetype: 'heavy_bruiser',    attacks: ['gatling_volley', 'dynamite_lob', 'seismic_fissure', 'di_cluster_barrage', 'heavy_stomp'], clearance: 1.05 },
+  fist_bandito:     { archetype: 'trapper',          attacks: ['dynamite_lob', 'lay_hex_trap', 'fan_fire_burst', 'revolver_shot'], clearance: 0.62 },
+  fist_rowdy:       { archetype: 'ambusher',         attacks: ['buckshot_blast', 'dash_evade_shot', 'dynamite_lob', 'claw_swipe'], clearance: 0.62 },
+  fist_gunslinger:  { archetype: 'ranged_shooter',   attacks: ['deadeye_snipe', 'fan_fire_burst', 'dash_evade_shot', 'revolver_shot'], clearance: 0.62 },
+  fist_zeke:        { archetype: 'exploder',         attacks: ['dynamite_lob', 'tnt_fuse_blast', 'revolver_shot'], clearance: 0.62 },
+  fist_wraith:      { archetype: 'aerial_attacker',  attacks: ['aerial_swoop', 'hellfire_spiral', 'di_nightmare_salvo'], clearance: 0.55 },
+  fist_maulotaur:   { archetype: 'heavy_bruiser',    attacks: ['seismic_fissure', 'heavy_stomp', 'di_hellfire_spread', 'sound_lunge'], clearance: 1.15 },
+  r667_cultist:     { archetype: 'support',          attacks: ['ally_heal_chant', 'hellfire_spiral', 'di_hellfire_spread'], clearance: 0.62 },
+  r667_shadow:      { archetype: 'teleporter',       attacks: ['void_blink_strike', 'hellfire_spiral', 'di_nightmare_salvo'], clearance: 0.58 },
+  r667_priest:      { archetype: 'summoner',         attacks: ['summon_vermin', 'hellfire_spiral', 'preacher_censer_hex', 'ally_heal_chant'], clearance: 0.64 },
+  r667_incarnate:   { archetype: 'stalker',          attacks: ['sound_lunge', 'seismic_fissure', 'di_cluster_barrage', 'void_blink_strike'], clearance: 0.95 },
   // Authentic BLOOM (Monolith Blood + DOOM) Cosmic Horrors & Bosses!
   bloom_beast:      { archetype: 'stalker',          attacks: ['wendigo_rend', 'void_blink_strike', 'claw_swipe'], clearance: 0.72, displayName: 'Blood Beast Stalker' },
-  bloom_phantasm:   { archetype: 'support',          attacks: ['preacher_censer_hex', 'ally_heal_chant', 'summon_vermin'], clearance: 0.68, displayName: 'Scythe Phantasm' },
-  bloom_gargoyle:   { archetype: 'aerial_attacker',  attacks: ['aerial_swoop', 'di_hellfire_spread'], clearance: 0.72, displayName: 'Abyssal Stone Gargoyle' },
-  bloom_tchernobog: { archetype: 'heavy_bruiser',    attacks: ['leviathan_star_maw', 'di_cluster_barrage', 'heavy_stomp', 'preacher_censer_hex'], clearance: 1.25, displayName: 'Tchernobog, The Dark God' },
+  bloom_phantasm:   { archetype: 'support',          attacks: ['preacher_censer_hex', 'hellfire_spiral', 'ally_heal_chant', 'summon_vermin'], clearance: 0.68, displayName: 'Scythe Phantasm' },
+  bloom_gargoyle:   { archetype: 'aerial_attacker',  attacks: ['aerial_swoop', 'di_hellfire_spread', 'hellfire_spiral'], clearance: 0.72, displayName: 'Abyssal Stone Gargoyle' },
+  bloom_tchernobog: { archetype: 'heavy_bruiser',    attacks: ['leviathan_star_maw', 'seismic_fissure', 'hellfire_spiral', 'di_cluster_barrage', 'preacher_censer_hex'], clearance: 1.25, displayName: 'Tchernobog, The Dark God' },
   // NEW BLOOM Hybrid Monsters (GhostRevs + Cacoyles) & Ashes 2063 Wasteland Raider (RIP2)!
-  bloom_reaper:     { archetype: 'teleporter',       attacks: ['void_blink_strike', 'preacher_censer_hex', 'claw_swipe'], clearance: 0.68, displayName: 'Scythe Reaper (BLOOM Hybrid)' },
-  bloom_cacoyle:    { archetype: 'aerial_attacker',  attacks: ['aerial_swoop', 'di_hellfire_spread', 'di_nightmare_salvo'], clearance: 0.78, displayName: 'Horned Cacoyle (BLOOM Hybrid)' },
-  ashes_raider:     { archetype: 'ranged_shooter',   attacks: ['gatling_volley', 'revolver_shot'], clearance: 0.62, displayName: 'Wasteland Raider (Ashes 2063)' },
+  bloom_reaper:     { archetype: 'teleporter',       attacks: ['void_blink_strike', 'preacher_censer_hex', 'wendigo_rend'], clearance: 0.68, displayName: 'Scythe Reaper (BLOOM Hybrid)' },
+  bloom_cacoyle:    { archetype: 'aerial_attacker',  attacks: ['aerial_swoop', 'hellfire_spiral', 'di_nightmare_salvo'], clearance: 0.78, displayName: 'Horned Cacoyle (BLOOM Hybrid)' },
+  ashes_raider:     { archetype: 'ranged_shooter',   attacks: ['buckshot_blast', 'dynamite_lob', 'fan_fire_burst', 'gatling_volley'], clearance: 0.62, displayName: 'Wasteland Raider (Ashes 2063)' },
 });
 
 // Authentic DOOM Infinite Monster Traits ported directly from ZSCRIPT/zConstants.zsc (MTRAIT_*)!
@@ -257,10 +307,13 @@ export function rollCompatibleTrait(archetypeId, curseRank = 0) {
   return pool[0];
 }
 
-// Context-aware multi-attack selector for enemies & bosses!
+// Context-aware multi-attack selector for enemies & bosses (rotates patterns organically!)
 export function chooseEnemyAttack(enemy, dist, hasLos, alliesNeedingHeal, activeSummons) {
   const list = enemy.attacks || ['revolver_shot'];
-  if (list.length === 1) return ATTACK_DEFS[list[0]];
+  if (list.length === 1) {
+    const only = ATTACK_DEFS[list[0]];
+    return (only && dist <= only.range) ? only : null;
+  }
 
   // Priority 1: Support heals injured ally if available and off-cooldown
   if (list.includes('ally_heal_chant') && alliesNeedingHeal && (enemy.attackCds?.ally_heal_chant || 0) <= 0) {
@@ -271,35 +324,47 @@ export function chooseEnemyAttack(enemy, dist, hasLos, alliesNeedingHeal, active
     return ATTACK_DEFS.summon_vermin;
   }
   // Priority 3: Trapper drops hex trap at mid-range
-  if (list.includes('lay_hex_trap') && dist > 5 && dist < 15 && (enemy.attackCds?.lay_hex_trap || 0) <= 0) {
+  if (list.includes('lay_hex_trap') && dist > 5 && dist < 16 && (enemy.attackCds?.lay_hex_trap || 0) <= 0 && enemy.lastAttackId !== 'lay_hex_trap') {
     return ATTACK_DEFS.lay_hex_trap;
   }
-  // Priority 4: Close-range melee/stomp/shield bash/fuse when player closes in
+
+  const ready = [];
+  const meleeKinds = new Set(['melee', 'aoe_melee', 'explode', 'shield_melee', 'close_blast']);
+  const gapKinds = new Set(['teleport_strike', 'charge', 'lunge', 'dive', 'strafe_dash']);
+  const rangedKinds = new Set([
+    'ranged', 'volley', 'spread_projectile', 'homing', 'cluster_bomb',
+    'blitz_nova', 'burst_sequence', 'lob_arc', 'sniper_shot', 'spiral_ring', 'ground_wave',
+  ]);
+
   for (const id of list) {
     const def = ATTACK_DEFS[id];
     if (!def) continue;
     if ((enemy.attackCds?.[id] || 0) > 0) continue;
-    if ((def.kind === 'melee' || def.kind === 'aoe_melee' || def.kind === 'explode' || def.kind === 'shield_melee') && dist <= def.range) {
-      return def;
+    if (dist > def.range) continue;
+
+    if (meleeKinds.has(def.kind)) {
+      if (def.kind !== 'close_blast' || hasLos) ready.push({ def, w: dist <= 7.5 ? 2.4 : 1.0 });
+    } else if (gapKinds.has(def.kind)) {
+      if (def.kind === 'strafe_dash' && !hasLos) continue;
+      ready.push({ def, w: 1.65 });
+    } else if (rangedKinds.has(def.kind)) {
+      if (!hasLos && def.kind !== 'lob_arc' && def.kind !== 'ground_wave') continue;
+      // Favor signature / tactical specials over generic single revolver_shot!
+      const sigBonus = def.id === 'revolver_shot' ? 0.65 : 1.75;
+      ready.push({ def, w: sigBonus });
     }
   }
-  // Priority 5: Teleport flank or lunge or aerial dive when mid-range
-  for (const id of list) {
-    const def = ATTACK_DEFS[id];
-    if (!def || (enemy.attackCds?.[id] || 0) > 0) continue;
-    if ((def.kind === 'teleport_strike' || def.kind === 'charge' || def.kind === 'dive') && dist <= def.range) {
-      return def;
-    }
+
+  if (ready.length === 0) return null;
+  // Prefer variety: avoid repeating enemy.lastAttackId twice in a row whenever another attack is ready!
+  const varied = ready.length > 1 ? ready.filter((c) => c.def.id !== enemy.lastAttackId) : ready;
+  const pool = varied.length ? varied : ready;
+  let total = 0;
+  for (const c of pool) total += c.w;
+  let r = Math.random() * total;
+  for (const c of pool) {
+    r -= c.w;
+    if (r <= 0) return c.def;
   }
-  // Priority 6: Ranged / Volley / Homing / Cluster Bomb when line of sight is clear!
-  if (hasLos) {
-    for (const id of list) {
-      const def = ATTACK_DEFS[id];
-      if (!def || (enemy.attackCds?.[id] || 0) > 0) continue;
-      if ((def.kind === 'ranged' || def.kind === 'volley' || def.kind === 'homing' || def.kind === 'cluster_bomb') && dist <= def.range) {
-        return def;
-      }
-    }
-  }
-  return null;
+  return pool[0].def;
 }

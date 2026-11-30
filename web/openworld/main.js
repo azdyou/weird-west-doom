@@ -72,6 +72,7 @@ class UnifiedWeirdWestGame {
     this.weapons = new HndWeaponController();
     this.rpg = new RpgWorldSimulation();
     this.equipment = new EquipmentAndModManager();
+    this.director.equipmentRef = this.equipment;
     this.omens = new CorruptionOmenManager();
     this.rewardDirector = new SoulsLikeRewardDirector();
     this.weatherManager = new FrontierWeatherManager();
@@ -79,6 +80,9 @@ class UnifiedWeirdWestGame {
     this.lore = new LoreDocumentManager();
     this.qa = new WorldQaInspector(this);
     this.furnaceFuelTimer = 180; // Town smelter starts warm & ready; player furnaces can be stoked with timber!
+    this.recoilPitchOffset = 0;  // Spring-damped camera recoil kick (returns cleanly to aim!)
+    this.fovDeg = 66;            // Dynamic FOV (zooms smoothly to 59° in Deadeye, 69° sprinting!)
+    this.fxTracers = [];         // 3D glowing bullet tracers, sniper lines & whip cracks
 
     // Animated Friendly Town NPCs (idle/walk/turn/talk/hurt/dead states!)
     this.friendlyNpcs = new Map();
@@ -103,6 +107,7 @@ class UnifiedWeirdWestGame {
         yaw: this.player.yaw,
         director: this.director,
         inventory: this.inventory,
+        equipment: this.equipment,
         rpg: this.rpg,
         stateStore: this.stateStore,
         weapons: this.weapons,
@@ -115,24 +120,57 @@ class UnifiedWeirdWestGame {
       dropInventoryItem: (id) => this.dropInventoryItem(id),
       craftRecipe: (id) => this.craftRecipe(id),
       buildStructure: (id) => this.buildStructure(id),
+      equipArmor: (id) => {
+        if (this.equipment.equipArmor(id)) {
+          this.audio.playEvent('loot.pickup');
+          const a = this.equipment.getArmor();
+          const sb = this.equipment.getActiveSetBonus();
+          this.hud.toast(`Equipped Armor: ${a.name}${sb ? ` · SET ACTIVE: ${sb.name}!` : ''}`);
+        }
+      },
+      equipBoots: (id) => {
+        if (this.equipment.equipBoots(id)) {
+          this.audio.playEvent('loot.pickup');
+          const b = this.equipment.getBoots();
+          const sb = this.equipment.getActiveSetBonus();
+          this.hud.toast(`Equipped Boots: ${b.name}${sb ? ` · SET ACTIVE: ${sb.name}!` : ''}`);
+        }
+      },
+      applyModpack: (weaponId, modItemId) => {
+        const res = this.equipment.applyModpackToWeapon(weaponId, modItemId, this.inventory);
+        if (res.ok) {
+          this.audio.playEvent(res.assembled ? 'ui.assembly.forge' : 'craft.furnace');
+          this.hud.toast(res.msg);
+        } else {
+          this.audio.playEvent('ui.error');
+          this.hud.toast(res.msg);
+        }
+        return res;
+      },
+      triggerArmorAbility: () => {
+        const ab = this.equipment.triggerArmorAbility(this.director, this.audio);
+        this.hud.toast(ab.msg || (ab.ok ? 'Activated Armor Ability!' : 'No active armor ability ready.'));
+        return ab;
+      },
       equipMod: (id) => {
         if (this.director.equipOrBuyMod(id)) {
-          this.audio.playReal('hnd_coin', 0.6);
+          this.audio.playEvent('loot.pickup');
           this.hud.toast(`Equipped modpack: ${this.director.getEquippedMod().name}`);
         } else {
+          this.audio.playEvent('ui.error');
           this.hud.toast('Not enough gold for that modpack!');
         }
       },
       toggleArtifact: (id) => {
         if (this.director.toggleArtifact(id)) {
-          this.audio.playReal('hnd_pickup', 0.6);
+          this.audio.playEvent('loot.pickup');
           this.hud.toast('Updated equipped Occult Artifacts.');
         }
       },
       acceptBounty: (id) => {
         const res = this.director.acceptBounty(id, this.player.pos);
         if (res.ok) {
-          this.audio.playReal('hnd_pickup', 0.72);
+          this.audio.playEvent('loot.pickup');
           this.hud.toast(res.msg);
         } else {
           this.hud.toast(res.msg);
@@ -141,7 +179,7 @@ class UnifiedWeirdWestGame {
       claimBounty: (id) => {
         const res = this.director.claimBounty(id, this.inventory, this.rpg);
         if (res.ok) {
-          this.audio.playReal('hnd_coin', 0.80);
+          this.audio.playEvent('loot.rare');
           this.hud.toast(res.msg);
         } else {
           this.hud.toast(res.msg);
@@ -353,7 +391,10 @@ class UnifiedWeirdWestGame {
         return;
       }
 
-      if (code === 'KeyR') this.weapons.reload(this.inventory, this.audio, (m) => this.hud.toast(m));
+      if (code === 'KeyR') {
+        const rMsg = this.weapons.reload(this.inventory, this.audio);
+        if (rMsg) this.hud.toast(rMsg);
+      }
       if (code === 'KeyX') {
         if (this.nearestInteract && this.nearestInteract.structId) {
           this.dismantleNearestStructure();
@@ -361,7 +402,7 @@ class UnifiedWeirdWestGame {
           this.weapons.cycleAmmoType((m) => this.hud.toast(m));
         }
       }
-      if (code === 'KeyQ') this.weapons.toggleQuickdraw(this.audio, (m) => this.hud.toast(m));
+      if (code === 'KeyQ') this.weapons.toggleQuickdraw(this.audio, (m) => this.hud.toast(m), this.director.enemies);
       if (code === 'KeyV') this.weapons.spinWeapon(this.audio);
       if (code === 'KeyZ') {
         const z = this.weapons.toggleBowZoom(this.audio);
@@ -373,14 +414,16 @@ class UnifiedWeirdWestGame {
       if (code === 'KeyG') this._handleHatThrow();
       if (code === 'KeyH') {
         const res = this.director.applyBandage(this.inventory);
-        this.audio.playReal(res.ok ? 'hnd_pickup' : 'ui_error', 0.65);
+        this.audio.playEvent(res.ok ? 'loot.pickup' : 'ui.error');
         this.hud.toast(res.msg);
       }
       if (code === 'KeyF') {
-        // Dedicated Quick-Melee Whip & ULTRAKILL Timed Parry (if loot drop is right at feet, pick it up too!)
-        if (!this._pickupNearestDrop()) this._triggerWhipQuickMelee();
+        // 100% Dedicated Quick-Melee Tekaiti Bullwhip & ULTRAKILL Timed Parry (NEVER swallowed by loot!)
+        if (!e.repeat) this._triggerWhipQuickMelee(true);
       }
-      if (code === 'KeyE') this._handleInteract();
+      if (code === 'KeyE') {
+        if (!this._pickupNearestDrop()) this._handleInteract();
+      }
       if (code === 'Escape' && this.lore.activeDoc) { this.closeLoreDocument(); return; }
       if (code === 'F5') { e.preventDefault(); this.saveGame(true); }
       if (code === 'F9') { e.preventDefault(); this.loadGame(); }
@@ -475,7 +518,7 @@ class UnifiedWeirdWestGame {
       // Recall hat!
       this.activeHat = null;
       this.weapons.hatActive = false;
-      this.audio.playReal('hnd_pickup', 0.6);
+      this.audio.playEvent('loot.pickup');
       this.hud.toast("Retrieved Corzo's Hat.");
       return;
     }
@@ -504,7 +547,7 @@ class UnifiedWeirdWestGame {
       }
     }
     if (picked > 0) {
-      this.audio.playReal('hnd_pickup', 0.68);
+      this.audio.playEvent('loot.pickup');
       this.hud.toast(`Quick-looted ${picked} frontier item${picked > 1 ? 's' : ''}!`);
       return;
     }
@@ -517,19 +560,64 @@ class UnifiedWeirdWestGame {
 
   _getAimDir() {
     const cy = Math.cos(this.player.yaw), sy = Math.sin(this.player.yaw);
-    const cp = Math.cos(this.player.pitch), sp = Math.sin(this.player.pitch);
+    const effPitch = clamp(this.player.pitch + (this.recoilPitchOffset || 0), -1.35, 1.35);
+    const cp = Math.cos(effPitch), sp = Math.sin(effPitch);
     // Forward vector matching FrontierRenderer camera (yaw=0 looks -Z!)
     return { x: sy * cp, y: sp, z: -cy * cp };
+  }
+
+  _spawnTracer(x0, y0, z0, x1, y1, z1, color = [1.0, 0.90, 0.45], dur = 0.095) {
+    this.fxTracers.push({ x0, y0, z0, x1, y1, z1, color, t: 0, dur });
+    if (this.fxTracers.length > 28) this.fxTracers.shift();
+  }
+
+  // Safe unified world drop collector: handles Inventory items, DRLA Modpacks, DRLA Armors & DRLA Boots!
+  _collectWorldDrop(dr, verb = 'Picked up') {
+    if (!dr) return false;
+    const id = String(dr.itemId || '');
+    if (id.startsWith('armor:')) {
+      const aId = id.slice(6);
+      const spec = ARMOR_CATALOG[aId];
+      const unlocked = this.equipment.unlockArmor(aId);
+      if (this.equipment.equippedArmorId === 'none' && spec) this.equipment.equipArmor(aId);
+      this.audio.playEvent('loot.rare');
+      const label = spec ? spec.name : aId;
+      this.hud.toast(unlocked
+        ? `[DRLA ARMOR] ${verb} ${label}! (Press [I] Satchel to equip)`
+        : `[DRLA ARMOR] ${label} salvaged (+$20)`);
+      if (!unlocked) this.director.gold += 20;
+      return true;
+    }
+    if (id.startsWith('boots:')) {
+      const bId = id.slice(6);
+      const spec = BOOTS_CATALOG[bId];
+      const unlocked = this.equipment.unlockBoots(bId);
+      if (this.equipment.equippedBootsId === 'worn_boots' && spec) this.equipment.equipBoots(bId);
+      this.audio.playEvent('loot.rare');
+      const label = spec ? spec.name : bId;
+      this.hud.toast(unlocked
+        ? `[DRLA BOOTS] ${verb} ${label}! (Press [I] Satchel to equip)`
+        : `[DRLA BOOTS] ${label} salvaged (+$15)`);
+      if (!unlocked) this.director.gold += 15;
+      return true;
+    }
+    const qty = dr.qty || 1;
+    this.inventory.add(id, qty);
+    const isMod = id.startsWith('mod_') || id.startsWith('wep_');
+    this.audio.playEvent(isMod ? 'loot.rare' : 'loot.pickup', { volume: isMod ? 0.80 : 0.72 });
+    const name = ITEM_DEFS[id]?.name || MODPACK_DEFS[id]?.name || id;
+    this.hud.toast(isMod
+      ? `[DRLA LOOT] ${verb} ${name}! (Press [K] Workbench to mod weapons)`
+      : `${verb} +${qty} ${name}`);
+    return true;
   }
 
   _pickupNearestDrop() {
     for (let i = this.worldDrops.length - 1; i >= 0; i--) {
       const dr = this.worldDrops[i];
       if (Math.hypot(dr.wx - this.player.pos.x, dr.wz - this.player.pos.z) <= 3.6) {
-        this.inventory.add(dr.itemId, dr.qty || 1);
         this.worldDrops.splice(i, 1);
-        this.audio.playEvent('loot.pickup', { volume: 0.72 });
-        this.hud.toast(`Picked up +${dr.qty || 1} ${ITEM_DEFS[dr.itemId]?.name || dr.itemId}`);
+        this._collectWorldDrop(dr, 'Picked up');
         return true;
       }
     }
@@ -537,10 +625,10 @@ class UnifiedWeirdWestGame {
   }
 
   // ============================================================================
-  // DEDICATED QUICK-MELEE WHIP & ULTRAKILL TIMED PARRY (Zero Ammo, Any Firearm!)
+  // DEDICATED QUICK-MELEE TEKAITI BULLWHIP & ULTRAKILL TIMED PARRY (Zero Ammo!)
   // ============================================================================
-  _triggerWhipQuickMelee() {
-    const res = this.weapons.triggerWhipMeleeParry(this.audio, (m) => this.hud.toast(m));
+  _triggerWhipQuickMelee(fromKeyHold = false) {
+    const res = this.weapons.triggerWhipMeleeParry(this.audio, { fromKeyHold });
     if (!res) return null;
 
     const dir = this._getAimDir();
@@ -559,13 +647,96 @@ class UnifiedWeirdWestGame {
       this.hud.toast('UNBLOCKABLE ATTACK — Dodge or Slide [C]!');
     }
 
-    // Close-range Tekaiti / Bone Whip melee crack (Bone Whip steals HP on hit!)
-    const prevHits = this.director.hitMarker;
-    this._fireHitscan(eye, dir, res.dmg || DEDICATED_WHIP_DEF.damage, 1, res.range || DEDICATED_WHIP_DEF.range, 0.04, false);
-    if (res.boneLifesteal > 0 && this.director.hitMarker > prevHits) {
-      this.director.hp = Math.min(this.director.maxHp, this.director.hp + res.boneLifesteal);
+    // 1. Wide-Arc Tekaiti / Bone Bullwhip Cleave (6.8m range, ±34° cone, knockback + stagger + whip impact SFX!)
+    const whipRange = res.range || DEDICATED_WHIP_DEF.range || 6.8;
+    const baseDmg = res.dmg || DEDICATED_WHIP_DEF.damage || 38;
+    const wallCols = this.inDungeon ? this.dungeon.colliders : this.streamer.getNearbyColliders(eye.x, eye.z, 18);
+    const boots = this.equipment.getBoots();
+    const meleeBonus = boots?.meleeBonus || 1.0;
+    const whipDmg = Math.round(baseDmg * meleeBonus);
+
+    const struckIndices = [];
+    for (let i = 0; i < this.director.enemies.length; i++) {
+      const e = this.director.enemies[i];
+      const dx = e.wx - eye.x;
+      const dy = (e.wy + e.h * 0.52) - eye.y;
+      const dz = e.wz - eye.z;
+      const horizDist = Math.hypot(dx, dz);
+      if (horizDist > whipRange + (e.w * 0.35)) continue;
+      if (Math.abs(dy) > Math.max(2.2, e.h * 0.95)) continue;
+      const invD = 1 / Math.max(0.05, Math.hypot(dx, dy, dz));
+      const dot = (dx * dir.x + dy * dir.y + dz * dir.z) * invD;
+      // Wide forgiving lash cone (~±34° or very close < 2.2m)
+      if (dot < 0.80 && horizDist > 2.2) continue;
+      if (segmentHitsSolidWall(eye.x, eye.y, eye.z, e.wx, e.wy + e.h * 0.5, e.wz, wallCols)) continue;
+      struckIndices.push({ idx: i, dist: horizDist, enemy: e });
     }
-    return { ok: true, parryRes: { ...parryRes, rejectedUnblockable } };
+    struckIndices.sort((a, b) => b.idx - a.idx); // Reverse index order so kills don't shift indices!
+
+    let hits = 0;
+    for (const s of struckIndices) {
+      const e = s.enemy;
+      // Apply knockback + brief lash stagger flinch
+      const kdx = e.wx - eye.x, kdz = e.wz - eye.z, kd = Math.max(0.1, Math.hypot(kdx, kdz));
+      const pushDist = e.boss ? 0.55 : (1.55 * meleeBonus);
+      const nx = e.wx + (kdx / kd) * pushDist;
+      const nz = e.wz + (kdz / kd) * pushDist;
+      if (!segmentHitsSolidWall(e.wx, e.wy + 0.6, e.wz, nx, e.wy + 0.6, nz, wallCols)) {
+        e.wx = nx; e.wz = nz;
+        if (!this.inDungeon) e.wy = sampleWorldHeight(e.wx, e.wz);
+      }
+      if (!e.boss) e.staggerTimer = Math.max(e.staggerTimer || 0, 0.42);
+      // Golden/crimson lash crack spark right on the struck target
+      this.fxBursts.push({
+        tex: 'bd_spark', wx: e.wx, wy: e.wy + e.h * 0.58, wz: e.wz,
+        size: 0.72, h: 0.72, t: 0, dur: 0.14, shrinkFade: true, emissive: true,
+      });
+      this._spawnTracer(
+        eye.x + dir.x * 0.5, eye.y - 0.18, eye.z + dir.z * 0.5,
+        e.wx, e.wy + e.h * 0.58, e.wz,
+        res.boneLifesteal > 0 ? [1.0, 0.30, 0.25] : [1.0, 0.82, 0.32], 0.11,
+      );
+      this._damageEnemy(s.idx, whipDmg, false, { silentHitSfx: true });
+      hits++;
+    }
+
+    if (hits > 0) {
+      this.weapons.whip.totalMeleeHits++;
+      this.audio.playEvent('melee.whip.impact', { force: true });
+      if (res.boneLifesteal > 0) {
+        this.director.hp = Math.min(this.director.maxHp, this.director.hp + res.boneLifesteal * hits);
+      }
+    } else {
+      // Check world impact (TNT barrel or wall/ground crack!)
+      const hitBarrel = this._raycastTntBarrel(eye, dir.x, dir.y, dir.z, whipRange);
+      if (hitBarrel) {
+        this._detonateBarrel(hitBarrel);
+      } else {
+        const endX = eye.x + dir.x * whipRange;
+        const endY = eye.y + dir.y * whipRange;
+        const endZ = eye.z + dir.z * whipRange;
+        const groundY = this.inDungeon ? 0 : sampleWorldHeight(endX, endZ);
+        if (endY <= groundY + 0.35 || segmentHitsSolidWall(eye.x, eye.y, eye.z, endX, endY, endZ, wallCols)) {
+          this.audio.playEvent('melee.whip.world_impact', { force: true });
+          this.fxBursts.push({
+            tex: 'bd_spark', wx: endX, wy: Math.max(groundY + 0.15, endY), wz: endZ,
+            size: 0.45, h: 0.45, t: 0, dur: 0.12, shrinkFade: true, emissive: true,
+          });
+        }
+      }
+    }
+
+    // 2. Classic HND Bullwhip Item Snatch: lash snags loot drops within 8.5m in front!
+    for (let k = this.worldDrops.length - 1; k >= 0; k--) {
+      const dr = this.worldDrops[k];
+      const dx = dr.wx - eye.x, dz = dr.wz - eye.z, d = Math.hypot(dx, dz);
+      if (d <= 8.5 && ((dx * dir.x + dz * dir.z) / Math.max(0.1, d) > 0.72 || d < 2.4)) {
+        this.worldDrops.splice(k, 1);
+        this._collectWorldDrop(dr, 'Whip-snatched');
+      }
+    }
+
+    return { ok: true, hits, parryRes: { ...parryRes, rejectedUnblockable } };
   }
 
   // ============================================================================
@@ -574,21 +745,35 @@ class UnifiedWeirdWestGame {
   _fireCurrentWeapon(isAlt = false) {
     const def = this.weapons.getWeaponDef();
 
-    // Authentic High Noon Drifter Quickdraw Deadeye sequential fan-fire execution!
+    // Authentic High Noon Drifter Quickdraw Deadeye sequential execution!
     if (this.weapons.quickdrawActive && def.kind === 'gun') {
       const locked = this.director.enemies.filter((e) => e.lockedTarget);
       if (locked.length > 0) {
-        this.weapons.quickdrawBurstQueue = locked.map((e) => ({ enemy: e, dmg: Math.round(def.dmg * 1.85), wepKey: def.key }));
+        const cap = Math.max(1, this.weapons.getQuickdrawAmmoCapacity());
+        const targetsToFire = locked.slice(0, cap);
+        // Clear any extra locked flags beyond remaining rounds
+        for (let i = cap; i < locked.length; i++) { locked[i].lockedTarget = false; locked[i].lockCount = 0; }
+        this.weapons.quickdrawBurstQueue = targetsToFire.map((e) => ({
+          enemy: e,
+          dmg: Math.round(def.dmg * 1.95),
+          wepKey: def.key,
+          fireSeq: def.fanSeq || def.fireSeq || 'revolver_fan',
+        }));
         this.weapons.quickdrawBurstTimer = 0.01;
         this.weapons.quickdrawActive = false;
         this.weapons.quickdrawTimer = 0;
-        this.hud.toast(`QUICKDRAW DEADEYE — Fanning ${locked.length} marked target${locked.length > 1 ? 's' : ''}!`);
+        this.hud.toast(`QUICKDRAW DEADEYE — Executing ${targetsToFire.length} marked target${targetsToFire.length > 1 ? 's' : ''}!`);
         return;
+      } else {
+        // Clicking LMB with 0 painted targets cleanly snaps out of Deadeye & fires a normal shot
+        this.weapons.cancelQuickdraw(this.director.enemies, true);
       }
     }
 
+    const eqWepMods = this.equipment.getWeaponModifiers(def?.key || 'revolver');
     const res = this.weapons.fire(this.inventory, this.audio, isAlt, (m) => this.hud.toast(m), {
       autoReload: !!this.hndOptions.autoReload,
+      rateMult: eqWepMods?.rateMult || 1.0,
     });
     if (!res) return;
 
@@ -678,26 +863,28 @@ class UnifiedWeirdWestGame {
     if (mod.id === 'brimstone_choke') dmg += 12;
     this.director.addNoise(36); // Gunshots alert nearby wilderness & nighttime stalkers!
     if (!this.inDungeon) this.wildlife.notifyLoudNoise(this.player.pos.x, this.player.pos.z, 44, this.audio);
-    // Crisp retro gunshot VFX (BUG 1 FIXED: proper dur/size/velocity/gravity so sparks, smoke & brass casings animate & expire cleanly!)
+    // Crisp retro gunshot VFX (offset translucent gunsmoke NEVER blocks crosshair!)
     const rightX = -dir.z, rightZ = dir.x;
     if (this.hndOptions.sparks) {
       this.fxBursts.push({
         tex: 'bd_spark',
-        wx: eye.x + dir.x * 1.15 + rightX * 0.16,
-        wy: eye.y - 0.14 + dir.y * 0.7,
-        wz: eye.z + dir.z * 1.15 + rightZ * 0.16,
-        vx: dir.x * 2.2, vy: 0.35, vz: dir.z * 2.2,
-        size: 0.28, h: 0.28, yOffset: 0.0, t: 0, dur: 0.08, shrinkFade: true,
+        wx: eye.x + dir.x * 1.15 + rightX * 0.22,
+        wy: eye.y - 0.16 + dir.y * 0.7,
+        wz: eye.z + dir.z * 1.15 + rightZ * 0.22,
+        vx: dir.x * 2.4, vy: 0.30, vz: dir.z * 2.4,
+        size: 0.22, h: 0.22, yOffset: 0.0, t: 0, dur: 0.075, shrinkFade: true,
       });
     }
     if (this.hndOptions.smoke) {
       this.fxBursts.push({
         tex: 'smoke_puff',
-        wx: eye.x + dir.x * 1.35 + rightX * 0.14,
-        wy: eye.y - 0.08 + dir.y * 0.8,
-        wz: eye.z + dir.z * 1.35 + rightZ * 0.14,
-        vx: dir.x * 0.65 + (Math.random() - 0.5) * 0.35, vy: 1.15, vz: dir.z * 0.65 + (Math.random() - 0.5) * 0.35,
-        size: 0.36, h: 0.34, yOffset: 0.0, t: 0, dur: 0.34, growFade: true, emissive: false,
+        wx: eye.x + dir.x * 1.25 + rightX * 0.30,
+        wy: eye.y - 0.16 + dir.y * 0.75,
+        wz: eye.z + dir.z * 1.25 + rightZ * 0.30,
+        vx: rightX * 0.45 + dir.x * 0.55 + (Math.random() - 0.5) * 0.25,
+        vy: 1.25,
+        vz: rightZ * 0.45 + dir.z * 0.55 + (Math.random() - 0.5) * 0.25,
+        size: 0.18, h: 0.18, yOffset: 0.0, t: 0, dur: 0.22, growFade: true, emissive: false,
       });
     }
     if (this.hndOptions.casings && res.weapon !== 'revolver') {
@@ -714,15 +901,27 @@ class UnifiedWeirdWestGame {
         size: 0.14, h: 0.09, yOffset: 0.0, t: 0, dur: 0.52, shrinkFade: false, emissive: false,
       });
     }
+    // Spring-damped camera recoil kick: feels punchy on every shot & recovers cleanly back to aim!
     if (this.hndOptions.cameraRecoil) {
-      const kickPitch = res.weapon === 'coachgun' ? 0.035 : (res.weapon === 'winchester' ? 0.022 : (res.isFanFire ? 0.016 : 0.012));
-      this.player.pitch = clamp(this.player.pitch + kickPitch, -1.25, 1.25);
+      const kickPitch = res.weapon === 'coachgun' ? 0.042 : (res.weapon === 'winchester' ? 0.026 : (res.isFanFire ? 0.018 : 0.016));
+      this.recoilPitchOffset = clamp((this.recoilPitchOffset || 0) + kickPitch, 0, 0.11);
     }
-    this._fireHitscan(eye, dir, dmg, res.pellets || 1, 75, res.spread || 0.015, res.ammoType === 'silver');
+    const bootsSpread = this.equipment.getBoots()?.spreadMult || 1.0;
+    const totalPellets = (res.pellets || 1) + (eqWepMods?.pelletsAdd || 0);
+    const totalSpread = (res.spread || 0.015) * (eqWepMods?.spreadMult || 1.0) * bootsSpread;
+    this._fireHitscan(eye, dir, dmg, totalPellets, 75, totalSpread, res.ammoType === 'silver', {
+      tracerColor: res.ammoType === 'silver' ? [0.75, 0.92, 1.0] : [1.0, 0.88, 0.42],
+      fromGun: true,
+    });
     this.rpg.skills.guns = Math.min(100, this.rpg.skills.guns + 0.15);
   }
 
-  _fireHitscan(eye, dir, dmg, pellets, maxRange, spread, isSilver) {
+  _fireHitscan(eye, dir, dmg, pellets, maxRange, spread, isSilver, fxOpts = {}) {
+    const rightX = -dir.z, rightZ = dir.x;
+    const muzzleX = eye.x + dir.x * 0.85 + rightX * 0.18;
+    const muzzleY = eye.y - 0.14 + dir.y * 0.65;
+    const muzzleZ = eye.z + dir.z * 0.85 + rightZ * 0.18;
+
     for (let p = 0; p < pellets; p++) {
       const dx = dir.x + (Math.random() - 0.5) * spread;
       const dy = dir.y + (Math.random() - 0.5) * spread;
@@ -732,11 +931,15 @@ class UnifiedWeirdWestGame {
 
       // Check explosive Fistful/DBP30 TNT Barrels first!
       const hitBarrel = this._raycastTntBarrel(eye, rx, ry, rz, maxRange);
-      if (hitBarrel) { this._detonateBarrel(hitBarrel); continue; }
+      if (hitBarrel) {
+        if (fxOpts.fromGun) this._spawnTracer(muzzleX, muzzleY, muzzleZ, hitBarrel.barrel.wx, hitBarrel.barrel.wy + 0.7, hitBarrel.barrel.wz, fxOpts.tracerColor, 0.09);
+        this._detonateBarrel(hitBarrel);
+        continue;
+      }
 
       // Raycast active enemies AND living frontier wildlife (horses, friendly/guard dogs, birds!)
       const wallCols = this.inDungeon ? this.dungeon.colliders : this.streamer.getNearbyColliders(eye.x, eye.z, 40);
-      let bestIdx = -1, bestT = maxRange;
+      let bestIdx = -1, bestT = maxRange, bestHeadshot = false;
       for (let i = 0; i < this.director.enemies.length; i++) {
         const e = this.director.enemies[i];
         const ex = e.wx - eye.x, ey = (e.wy + e.h * 0.55) - eye.y, ez = e.wz - eye.z;
@@ -745,9 +948,12 @@ class UnifiedWeirdWestGame {
         const perpX = ex - rx * proj, perpY = ey - ry * proj, perpZ = ez - rz * proj;
         const hitR = Math.max(0.72, e.w * 0.48);
         if (Math.hypot(perpX, perpZ) <= hitR && Math.abs(perpY) <= e.h * 0.58) {
+          const hitY = eye.y + ry * proj;
           if (segmentHitsSolidWall(eye.x, eye.y, eye.z, e.wx, e.wy + e.h * 0.5, e.wz, wallCols)) continue;
           bestT = proj;
           bestIdx = i;
+          // Headshot crit zone: upper 28% of non-wildlife enemy height!
+          bestHeadshot = !e.wildlife && (hitY >= e.wy + e.h * 0.72);
         }
       }
       let bestAnimal = null;
@@ -764,12 +970,18 @@ class UnifiedWeirdWestGame {
             bestT = proj;
             bestIdx = -1;
             bestAnimal = a;
+            bestHeadshot = false;
           }
         }
       }
       if (bestIdx >= 0) {
-        this._damageEnemy(bestIdx, dmg, isSilver);
+        const hitX = eye.x + rx * bestT, hitY = eye.y + ry * bestT, hitZ = eye.z + rz * bestT;
+        if (fxOpts.fromGun) this._spawnTracer(muzzleX, muzzleY, muzzleZ, hitX, hitY, hitZ, bestHeadshot ? [1.0, 0.96, 0.35] : fxOpts.tracerColor, 0.085);
+        this.fxBursts.push({ tex: 'bd_spark', wx: hitX, wy: hitY, wz: hitZ, size: bestHeadshot ? 0.55 : 0.34, h: bestHeadshot ? 0.55 : 0.34, yOffset: 0.0, t: 0, dur: 0.10, shrinkFade: true });
+        this._damageEnemy(bestIdx, dmg, isSilver, { headshot: bestHeadshot });
       } else if (bestAnimal) {
+        const hitX = eye.x + rx * bestT, hitY = eye.y + ry * bestT, hitZ = eye.z + rz * bestT;
+        if (fxOpts.fromGun) this._spawnTracer(muzzleX, muzzleY, muzzleZ, hitX, hitY, hitZ, fxOpts.tracerColor, 0.085);
         const killed = this.wildlife.damageAnimal(bestAnimal, dmg, this.audio);
         this.director.hitMarker = 1.0;
         this.hud.spawnImpactParticles('blood', 6);
@@ -777,11 +989,32 @@ class UnifiedWeirdWestGame {
           this.inventory.add('raw_meat', 1);
           this.hud.toast(`Killed ${bestAnimal.kind.replace('_', ' ')} (+1 Frontier Meat)`);
         }
+      } else if (fxOpts.fromGun) {
+        // World/Wall/Terrain impact ray march so missed shots still show crisp tracer + dust/spark impact!
+        let impactT = Math.min(maxRange, 42);
+        let hitWorld = false;
+        const step = 1.6;
+        for (let t = 1.6; t <= impactT; t += step) {
+          const px = eye.x + rx * t, py = eye.y + ry * t, pz = eye.z + rz * t;
+          const gY = this.inDungeon ? 0 : sampleWorldHeight(px, pz);
+          if (py <= gY + 0.05 || segmentHitsSolidWall(px - rx * step, py - ry * step, pz - rz * step, px, py, pz, wallCols)) {
+            impactT = t;
+            hitWorld = true;
+            break;
+          }
+        }
+        const ix = eye.x + rx * impactT, iy = eye.y + ry * impactT, iz = eye.z + rz * impactT;
+        if (p < 3) this._spawnTracer(muzzleX, muzzleY, muzzleZ, ix, iy, iz, fxOpts.tracerColor, 0.075);
+        if (hitWorld && p === 0) {
+          this.fxBursts.push({ tex: 'bd_spark', wx: ix, wy: iy + 0.05, wz: iz, size: 0.30, h: 0.30, yOffset: 0.0, t: 0, dur: 0.11, shrinkFade: true });
+          this.fxBursts.push({ tex: 'smoke_puff', wx: ix, wy: iy + 0.08, wz: iz, vx: 0, vy: 0.8, vz: 0, size: 0.24, h: 0.24, yOffset: 0.0, t: 0, dur: 0.22, growFade: true, emissive: false });
+          this.audio.playEvent('impact.wall', { volumeMult: 0.72 });
+        }
       }
     }
   }
 
-  _damageEnemy(idx, baseDmg, isSilver) {
+  _damageEnemy(idx, baseDmg, isSilver, dmgOpts = {}) {
     const e = this.director.enemies[idx];
     if (!e) return;
     const mod = this.director.getEquippedMod();
@@ -790,15 +1023,23 @@ class UnifiedWeirdWestGame {
     const omenMods = this.omens.getEffectiveModifiers();
 
     let mult = (eqWepStats?.dmgMult || 1.0) * (omenMods.playerDmgMult || 1.0);
-    const effectiveSilver = isSilver || !!(eqWepStats && eqWepStats.silverBonus);
-    if (e.occult && (effectiveSilver || mod.id === 'silver_barrel')) mult *= 1.45;
+    const effectiveSilver = isSilver || !!(eqWepStats && eqWepStats.occultMult > 1.05);
+    if (e.occult && (effectiveSilver || mod.id === 'silver_barrel')) {
+      mult *= Math.max(1.45, eqWepStats?.occultMult || 1.45);
+    }
     if (e.occult && this.director.hasArtifact('preacher_rosary')) mult *= 1.35;
     if (e.occult && this.inventory.has('wep_drla_hells_reign')) mult *= 1.35; // DOOMRL Arsenal Hell's Reign Demonic Relic!
     if (e.occult && this.inventory.has('relic_life_leech')) mult *= 1.25;     // BLOOM Cabal Life Leech Relic!
+    const setBonus = this.equipment.getActiveSetBonus();
+    if (e.occult && setBonus?.id === 'inquisitor') mult *= 1.30;
     if (this.player.crouching && !e.alerted) mult *= 1.75; // Blood West Stealth Ambush Crit!
+    // Headshot Critical Hit (1.65x * DRLA Technical critMult!)
+    if (dmgOpts.headshot) {
+      mult *= 1.65 * (eqWepStats?.critMult || 1.0);
+    }
     // ULTRAKILL Whip-Parry Stagger Counter-Damage Multiplier (1.75x!)
     if ((e.staggerTimer || 0) > 0 && (e.counterMult || 1.0) > 1.0) {
-      mult *= e.counterMult;
+      mult *= e.counterMult * (eqWepStats?.critMult || 1.0);
     }
     // Shield Defender reduces frontal non-silver firearm hits unless staggered/flanked!
     if (e.shieldActive && !effectiveSilver && !e.windup && (e.staggerTimer || 0) <= 0) {
@@ -815,22 +1056,29 @@ class UnifiedWeirdWestGame {
       e.windup = null;
       e.telegraphFlash = 0;
     }
-    this.director.hitMarker = 1.0;
-    this.hud.spawnImpactParticles('blood', 7);
-    this.audio.playEvent('impact.flesh', { volume: 0.52 });
+    this.director.hitMarker = dmgOpts.headshot ? 1.35 : 1.0;
+    this.hud.spawnImpactParticles(dmgOpts.headshot ? 'gold' : 'blood', dmgOpts.headshot ? 11 : 7);
+    if (!dmgOpts.silentHitSfx) {
+      if (dmgOpts.headshot) {
+        this.audio.playEvent('impact.headshot', { force: true });
+      } else {
+        this.audio.playEvent('impact.flesh', { volume: 0.58 });
+      }
+    }
 
     if (e.hp <= 0) {
       const deadKind = e.kind;
       const wasBoss = !!e.boss;
       const wasElite = !!e.elite;
       const res = this.director.killEnemy(idx, this.stateStore, this.rpg, (wx, wy, wz, itemId, qty, tex, rarity) => {
-        this.worldDrops.push({ id: `drop_${Date.now()}_${Math.random()}`, wx, wy, wz, itemId, qty, tex, rarity: rarity?.id || 'common', bob: Math.random() * 6 });
+        this.worldDrops.push({ id: `drop_${Date.now()}_${Math.random()}`, wx, wy, wz, itemId, qty, tex, rarity: rarity?.id || 'common', tint: rarity?.tint || null, bob: Math.random() * 6 });
       });
       if (res) {
         this.weapons.addQuickdrawCharge(wasBoss ? 1.5 : 0.65); // Kills charge HND's 3 Quickdraw bullets!
+        const drlaNote = res.drlaDrop ? ` · DROPPED ${res.drlaDrop.label}!` : '';
         this.hud.toast(res.wildlife
-          ? `Hunted ${res.name} — loot dropped! [F]`
-          : `Defeated ${res.name}! +$${res.gold}`);
+          ? `Hunted ${res.name} — loot dropped! [E]`
+          : `${dmgOpts.headshot ? 'HEADSHOT! ' : ''}Defeated ${res.name}! +$${res.gold}${drlaNote}`);
         // Souls-like Capability-Expanding Boss & Champion Rewards (unlocks weapons, armor, boots, modpacks!)
         if (wasBoss || wasElite) {
           const bossRw = this.rewardDirector.grantBossReward(deadKind, this.inventory, this.equipment, this.director, (m) => this.hud.toast(m));
@@ -865,7 +1113,7 @@ class UnifiedWeirdWestGame {
   }
 
   _triggerExplosion(wx, wy, wz, radius, dmg) {
-    this.audio.playReal('hnd_boom', 0.85);
+    this.audio.playEvent('weapon.grenade.explode', { force: true });
     this.fxBursts.push({ wx, wy, wz, t: 0, dur: 0.45, size: 3.4 });
     for (let i = this.director.enemies.length - 1; i >= 0; i--) {
       const e = this.director.enemies[i];
@@ -914,7 +1162,7 @@ class UnifiedWeirdWestGame {
     node.hp -= toolBonus;
     this.harvestTarget = node;
     this.hud.spawnImpactParticles(isTree ? 'wood' : 'ore', 14);
-    this.audio.playReal(isTree ? 'surv_wood_chop' : 'surv_ore_mine', 0.8);
+    this.audio.playEvent(isTree ? 'environment.tree.impact' : 'environment.ore.impact');
 
     if (node.hp <= 0) {
       node.harvested = true;
@@ -948,7 +1196,7 @@ class UnifiedWeirdWestGame {
         }
         this.stateStore.stats.treesFelled = (this.stateStore.stats.treesFelled || 0) + 1;
         this.rpg.skills.survival = Math.min(100, this.rpg.skills.survival + 2);
-        this.audio.playReal('surv_tree_fall', 0.85);
+        this.audio.playEvent('environment.tree.fall');
         this.hud.toast(`TIMBER! Felled ${node.label} (+2 Timber Logs + felled logs on ground [F])`);
       } else {
         // Real Ore Vein / Berry Bush harvest!
@@ -960,7 +1208,7 @@ class UnifiedWeirdWestGame {
         });
         this.stateStore.stats.oresMined = (this.stateStore.stats.oresMined || 0) + 1;
         this.rpg.skills.survival = Math.min(100, this.rpg.skills.survival + 2);
-        this.audio.playReal('hnd_coin', 0.72);
+        this.audio.playEvent('loot.pickup');
         this.hud.toast(`Mined ${node.label}! +3 ${ITEM_DEFS[itemId].name}`);
       }
       this.director.addXp(18);
@@ -1194,7 +1442,7 @@ class UnifiedWeirdWestGame {
       const cx = Math.floor(it.wx / CHUNK_SIZE), cz = Math.floor(it.wz / CHUNK_SIZE);
       this.stateStore.markHarvested(`${cx},${cz}`, it.id);
       this.streamer.rebuildChunk(`${cx},${cz}`);
-      this.audio.playReal('hnd_pickup', 0.65);
+      this.audio.playEvent('loot.pickup');
       this.hud.toast(`Foraged +2 ${ITEM_DEFS.wild_berries?.name || 'Wild Berries'}!`);
     }
   }
@@ -1247,7 +1495,7 @@ class UnifiedWeirdWestGame {
       if (def.healHp) this.director.hp = Math.min(this.director.maxHp, this.director.hp + def.healHp);
       if (def.healHunger) this.director.hunger = Math.min(this.director.maxHunger, this.director.hunger + def.healHunger);
       if (def.healStam) this.director.stamina = Math.min(this.director.maxStamina, this.director.stamina + def.healStam);
-      this.audio.playReal(def.healHunger ? 'surv_eat' : 'hnd_pickup', 0.72);
+      this.audio.playEvent(def.healHunger ? 'loot.pickup' : 'loot.pickup');
       this.hud.toast(`Used ${def.name}!`);
     }
   }
@@ -1296,7 +1544,7 @@ class UnifiedWeirdWestGame {
     for (const [k, v] of Object.entries(reqs)) this.inventory.consumeFromAll(k, v);
     for (const [k, v] of Object.entries(r.out || {})) this.inventory.add(k, v);
     this.rpg.skills.survival = Math.min(100, this.rpg.skills.survival + 2);
-    this.audio.playReal('hnd_pickup', 0.75);
+    this.audio.playEvent('loot.pickup');
     this.hud.toast(`Crafted ${r.name}!`);
   }
 
@@ -1457,7 +1705,7 @@ class UnifiedWeirdWestGame {
     }
     this.streamer.rebuildChunk(key);
     this.rpg.skills.survival = Math.min(100, this.rpg.skills.survival + 1);
-    this.audio.playReal('surv_wood_chop', 0.85);
+    this.audio.playEvent('environment.build.place');
     this._exitBuildMode();
     return true;
   }
@@ -1486,7 +1734,7 @@ class UnifiedWeirdWestGame {
       }
     }
     this.streamer.rebuildChunk(best.ck);
-    this.audio.playReal('surv_wood_chop', 0.72);
+    this.audio.playEvent('environment.wood.chop');
     this.hud.toast(`Dismantled ${bp ? bp.name : best.s.kind} (${refunded.join(', ') || 'salvaged'})`);
     return true;
   }
@@ -1845,50 +2093,88 @@ class UnifiedWeirdWestGame {
 
     if (this.buildMode.active) this._updateBuildGhost();
 
-    // Authentic High Noon Drifter Quickdraw Deadeye target painting (max 8 chambers, shrinking TRGTA0 reticle + chime!)
+    // Authentic High Noon Drifter Quickdraw Deadeye target painting (3D LOS + pitch-aware, capped to loaded rounds!)
     if (this.weapons.quickdrawActive) {
       const dir = this._getAimDir();
+      const eye = { x: this.player.pos.x, y: this.player.pos.y + this.player.eyeHeight, z: this.player.pos.z };
+      const maxPaint = Math.max(1, Math.min(8, this.weapons.quickdrawMaxTargets || this.weapons.getQuickdrawAmmoCapacity() || 1));
+      const wallCols = this.inDungeon ? this.dungeon.colliders : this.streamer.getNearbyColliders(eye.x, eye.z, 55);
       let lockedCount = this.director.enemies.filter((e) => e.lockedTarget).length;
       for (const e of this.director.enemies) {
         if (e.lockedTarget) {
           e.lockAge = (e.lockAge || 0) + dt;
           continue;
         }
-        if (lockedCount >= 8) break;
-        const dx = e.wx - this.player.pos.x, dz = e.wz - this.player.pos.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < 48 && (dx * dir.x + dz * dir.z) / Math.max(0.1, dist) > 0.88) {
+        if (lockedCount >= maxPaint) break;
+        const dx = e.wx - eye.x;
+        const dy = (e.wy + e.h * 0.55) - eye.y;
+        const dz = e.wz - eye.z;
+        const dist3d = Math.hypot(dx, dy, dz);
+        if (dist3d < 54 && (dx * dir.x + dy * dir.y + dz * dir.z) / Math.max(0.1, dist3d) > 0.90) {
+          if (segmentHitsSolidWall(eye.x, eye.y, eye.z, e.wx, e.wy + e.h * 0.55, e.wz, wallCols)) continue;
           e.lockedTarget = true;
           e.lockAge = 0;
           lockedCount++;
-          this.audio.playReal('hnd_quickdraw_target', 0.78);
+          this.audio.playEvent('ui.quickdraw.target', { force: true });
         }
       }
-      // Auto-execute burst if Quickdraw timer expires with locked targets!
-      if (this.weapons.quickdrawTimer <= 0.06 && lockedCount > 0) {
-        const def = this.weapons.getWeaponDef();
-        const locked = this.director.enemies.filter((e) => e.lockedTarget);
-        this.weapons.quickdrawBurstQueue = locked.map((e) => ({ enemy: e, dmg: Math.round(def.dmg * 1.85), wepKey: def.key }));
-        this.weapons.quickdrawBurstTimer = 0.01;
-        this.weapons.quickdrawActive = false;
-        this.weapons.quickdrawTimer = 0;
+      // Timer expiry: auto-execute burst if targets locked, otherwise cleanly exit Deadeye!
+      if (this.weapons.quickdrawTimer <= 0.02) {
+        if (lockedCount > 0) {
+          const def = this.weapons.getWeaponDef();
+          const locked = this.director.enemies.filter((e) => e.lockedTarget).slice(0, maxPaint);
+          this.weapons.quickdrawBurstQueue = locked.map((e) => ({
+            enemy: e,
+            dmg: Math.round(def.dmg * 1.95),
+            wepKey: def.key,
+            fireSeq: def.fanSeq || def.fireSeq || 'revolver_fan',
+          }));
+          this.weapons.quickdrawBurstTimer = 0.01;
+          this.weapons.quickdrawActive = false;
+          this.weapons.quickdrawTimer = 0;
+          this.hud.toast(`QUICKDRAW DEADEYE — Executing ${locked.length} marked target${locked.length > 1 ? 's' : ''}!`);
+        } else {
+          this.weapons.cancelQuickdraw(this.director.enemies, false);
+          this.hud.toast('Quickdraw Deadeye faded.');
+        }
       }
     }
 
-    // Sequential HND Fan-Fire Deadeye Burst Playback (0.095s staggered revolver shots!)
+    // Sequential HND Deadeye Burst Playback (consumes REAL ammo, uses active gun anim + varied playGunshot + golden tracers!)
     if (this.weapons.quickdrawBurstQueue && this.weapons.quickdrawBurstQueue.length > 0) {
       this.weapons.quickdrawBurstTimer -= dt;
       if (this.weapons.quickdrawBurstTimer <= 0) {
-        this.weapons.quickdrawBurstTimer = 0.095;
+        this.weapons.quickdrawBurstTimer = 0.075;
         const shot = this.weapons.quickdrawBurstQueue.shift();
         if (shot && shot.enemy) {
           shot.enemy.lockedTarget = false;
-          const idx = this.director.enemies.indexOf(shot.enemy);
-          this.weapons.recoil = 0.85;
-          this.weapons.muzzleFlash = 1.0;
-          this.weapons.playAnim('fan', 'revolver_fan', 0.030);
-          this.audio.playReal('hnd_revolver_fire2', 0.80) || this.audio.playGunshot(shot.wepKey);
-          if (idx >= 0) this._damageEnemy(idx, shot.dmg, true);
+          const ammoRes = this.weapons.consumeQuickdrawRound();
+          if (ammoRes.ok) {
+            const idx = this.director.enemies.indexOf(shot.enemy);
+            const eye = { x: this.player.pos.x, y: this.player.pos.y + this.player.eyeHeight, z: this.player.pos.z };
+            const dir = this._getAimDir();
+            this.weapons.recoil = 0.85;
+            this.weapons.muzzleFlash = 1.0;
+            this.weapons.playAnim('fan', shot.fireSeq || 'revolver_fan', 0.030);
+            this.audio.playGunshot(shot.wepKey === 'revolver' ? 'revolver_fan' : shot.wepKey);
+            this._spawnTracer(
+              eye.x + dir.x * 0.7, eye.y - 0.14, eye.z + dir.z * 0.7,
+              shot.enemy.wx, shot.enemy.wy + shot.enemy.h * 0.68, shot.enemy.wz,
+              [1.0, 0.90, 0.25], 0.14,
+            );
+            this.fxBursts.push({
+              tex: 'bd_spark', wx: shot.enemy.wx, wy: shot.enemy.wy + shot.enemy.h * 0.68, wz: shot.enemy.wz,
+              size: 0.60, h: 0.60, yOffset: 0.0, t: 0, dur: 0.12, shrinkFade: true,
+            });
+            if (idx >= 0) this._damageEnemy(idx, shot.dmg, ammoRes.ammoType === 'silver', { headshot: true });
+          } else {
+            // Ran out of loaded rounds mid-burst -> clear remaining marks cleanly
+            for (const rem of this.weapons.quickdrawBurstQueue) {
+              if (rem?.enemy) rem.enemy.lockedTarget = false;
+            }
+            this.weapons.quickdrawBurstQueue = [];
+            this.audio.playEvent('weapon.revolver.dry');
+          }
         }
       }
     }
@@ -1933,12 +2219,13 @@ class UnifiedWeirdWestGame {
       spawnFx: (tex, wx, wy, wz, w, h, dur = 0.48) => {
         this.fxBursts.push({ tex, wx, wy, wz, size: w, h: h || w, t: 0, dur });
       },
+      spawnTracer: (x0, y0, z0, x1, y1, z1, col, dur) => this._spawnTracer(x0, y0, z0, x1, y1, z1, col, dur),
       onSelfDetonate: (eIdx) => {
         const e = this.director.enemies[eIdx];
         if (!e) return;
         this.fxBursts.push({ tex: 'di_expl_burst', wx: e.wx, wy: e.wy + 1.1, wz: e.wz, size: 3.4, t: 0, dur: 0.48 });
         this.director.killEnemy(eIdx, this.stateStore, this.rpg, (wx, wy, wz, itemId, qty, tex, rarity) => {
-          this.worldDrops.push({ id: `drop_${Date.now()}_${Math.random()}`, wx, wy, wz, itemId, qty, tex, rarity: rarity?.id || 'common', bob: Math.random() * 6 });
+          this.worldDrops.push({ id: `drop_${Date.now()}_${Math.random()}`, wx, wy, wz, itemId, qty, tex, rarity: rarity?.id || 'common', tint: rarity?.tint || null, bob: Math.random() * 6 });
         });
       },
     });
@@ -2010,6 +2297,23 @@ class UnifiedWeirdWestGame {
         this._updateDuelBanner();
       }
       if (this.furnaceFuelTimer > 0) this.furnaceFuelTimer = Math.max(0, this.furnaceFuelTimer - dt * 0.15);
+      // Smooth recoil recovery spring (camera kicks cleanly on gunfire and settles back on aim!)
+      if (this.recoilPitchOffset > 0.0001) {
+        this.recoilPitchOffset = Math.max(0, this.recoilPitchOffset - Math.max(0.012, this.recoilPitchOffset * 9.5) * dt);
+      } else {
+        this.recoilPitchOffset = 0;
+      }
+      // Smooth dynamic FOV (HND Deadeye 0.90x zoom -> 59°, Sprint -> 69°, Bow Heki Scope -> 50°)
+      const sprintingNow = this.keys.has('ShiftLeft') && this.director.stamina > 6 && !this.player.crouching;
+      const targetFov = this.weapons.bowZoom && this.weapons.getWeaponDef().key === 'bow' ? 50
+        : this.weapons.quickdrawActive ? 59
+        : (this.weapons.slideTimer > 0 ? 71 : sprintingNow ? 69 : 66);
+      this.fovDeg = lerp(this.fovDeg || 66, targetFov, Math.min(1, dt * 11));
+      // Tick active 3D bullet tracers
+      for (let i = this.fxTracers.length - 1; i >= 0; i--) {
+        this.fxTracers[i].t += dt;
+        if (this.fxTracers[i].t >= this.fxTracers[i].dur) this.fxTracers.splice(i, 1);
+      }
     } else if (!this.running) {
       this.player.yaw = Math.sin(now * 0.00018) * 0.16;
       this._syncAndUpdateFriendlyNpcs(dt);
@@ -2024,10 +2328,27 @@ class UnifiedWeirdWestGame {
 
     const qaGeom = this.qa.enabled ? this.qa.buildDebugGeometry() : { debugLines: null, debugLinesXray: null };
 
+    // Pack glowing 3D bullet tracers into scene coordinates
+    let fxTracerLines = null;
+    if (this.fxTracers.length > 0) {
+      fxTracerLines = new Float32Array(this.fxTracers.length * 12);
+      let k = 0;
+      for (const tr of this.fxTracers) {
+        const fade = Math.max(0.12, 1.0 - tr.t / Math.max(0.01, tr.dur));
+        const p0 = this.inDungeon ? { x: tr.x0, z: tr.z0 } : this.streamer.streaming.worldToScene(tr.x0, tr.z0);
+        const p1 = this.inDungeon ? { x: tr.x1, z: tr.z1 } : this.streamer.streaming.worldToScene(tr.x1, tr.z1);
+        fxTracerLines[k++] = p0.x; fxTracerLines[k++] = tr.y0; fxTracerLines[k++] = p0.z;
+        fxTracerLines[k++] = tr.color[0] * fade * 0.55; fxTracerLines[k++] = tr.color[1] * fade * 0.55; fxTracerLines[k++] = tr.color[2] * fade * 0.55;
+        fxTracerLines[k++] = p1.x; fxTracerLines[k++] = tr.y1; fxTracerLines[k++] = p1.z;
+        fxTracerLines[k++] = tr.color[0] * fade; fxTracerLines[k++] = tr.color[1] * fade; fxTracerLines[k++] = tr.color[2] * fade;
+      }
+    }
+
     this.renderer.renderFrame({
       camPos: [camScene.x, eyeY, camScene.z],
       yaw: this.player.yaw,
-      pitch: this.player.pitch,
+      pitch: clamp(this.player.pitch + (this.recoilPitchOffset || 0), -1.35, 1.35),
+      fovDeg: this.fovDeg || 66,
       timeSec: now * 0.001,
       minuteOfDay: this.minuteOfDay,
       weather: WEATHER_MODES[this.weatherIdx],
@@ -2046,6 +2367,7 @@ class UnifiedWeirdWestGame {
       buildGhost: this.buildMode.active ? this.buildMode : null,
       debugLines: qaGeom.debugLines,
       debugLinesXray: qaGeom.debugLinesXray,
+      fxTracerLines,
       worldToScene: (wx, wz) => this.streamer.streaming.worldToScene(wx, wz),
     });
 
@@ -2062,6 +2384,7 @@ class UnifiedWeirdWestGame {
         director: this.director,
         weapons: this.weapons,
         inventory: this.inventory,
+        equipment: this.equipment,
         playerPos: this.player.pos,
         yaw: this.player.yaw,
         timeStr: this._formatClock(),
@@ -2094,19 +2417,21 @@ class UnifiedWeirdWestGame {
     if (mLen > 0.01) { mx /= mLen; mz /= mLen; }
 
     const sprinting = this.keys.has('ShiftLeft') && this.director.stamina > 6 && !this.player.crouching;
+    const eqSpeedMult = this.equipment?.getMoveSpeedMultiplier?.() || 1.0;
+    const slideBonus = this.equipment?.getBoots?.()?.slideBonus || 1.0;
     let speed;
     if (this.weapons.slideTimer > 0) {
-      // ULTRAKILL Momentum Slide: locked burst heading + downhill slope acceleration!
+      // ULTRAKILL Momentum Slide: locked burst heading + downhill slope acceleration + DRLA Boot slide bonus!
       mx = this.weapons.slideDir.x || fwdX;
       mz = this.weapons.slideDir.z || fwdZ;
       const hNow = this.inDungeon ? 0 : sampleWorldHeight(this.player.pos.x, this.player.pos.z);
       const hAhead = this.inDungeon ? 0 : sampleWorldHeight(this.player.pos.x + mx * 1.5, this.player.pos.z + mz * 1.5);
       const downhill = Math.max(0, hNow - hAhead);
       this.weapons.slideSpeed = clamp((this.weapons.slideSpeed || 14.5) + downhill * 10 * dt, 12.5, 22.0);
-      speed = this.weapons.slideSpeed;
+      speed = this.weapons.slideSpeed * slideBonus;
     } else {
       speed = (sprinting ? 12.2 : this.player.crouching ? 4.6 : 7.8)
-        * this.director.getMoveSpeedMult() * (this.weapons.basilissaTimer > 0 ? 1.25 : 1.0);
+        * this.director.getMoveSpeedMult() * eqSpeedMult * (this.weapons.basilissaTimer > 0 ? 1.25 : 1.0);
     }
 
     const vx = mx * speed;
@@ -2223,10 +2548,8 @@ class UnifiedWeirdWestGame {
         for (let k = this.worldDrops.length - 1; k >= 0; k--) {
           const dr = this.worldDrops[k];
           if (Math.hypot(dr.wx - p.wx, dr.wz - p.wz) < 3.0) {
-            this.inventory.add(dr.itemId, dr.qty);
             this.worldDrops.splice(k, 1);
-            this.audio.playReal('hnd_pickup', 0.65);
-            this.hud.toast(`Boomerang fetched ${ITEM_DEFS[dr.itemId].name}!`);
+            this._collectWorldDrop(dr, 'Boomerang fetched');
           }
         }
       } else if (p.kind === 'grenade') {
@@ -2237,20 +2560,35 @@ class UnifiedWeirdWestGame {
         p.vy -= 9 * dt;
       }
 
+      const prevX = p.wx, prevY = p.wy, prevZ = p.wz;
       p.wx += p.vx * dt; p.wy += p.vy * dt; p.wz += p.vz * dt;
 
-      // Enemy collision check
+      // Ground & solid wall impact for arrows & dark staff bolts (never fly underground or through walls!)
       let hit = false;
-      for (let j = this.director.enemies.length - 1; j >= 0; j--) {
-        const e = this.director.enemies[j];
-        if (Math.hypot(p.wx - e.wx, p.wz - e.wz) < 1.5 && Math.abs(p.wy - (e.wy + e.h * 0.5)) < e.h * 0.6) {
-          this._damageEnemy(j, p.dmg, false);
-          if (p.kind === 'boomerang') p.returning = true;
-          else { hit = true; break; }
+      if (p.kind === 'arrow' || p.kind === 'staff') {
+        const gY = this.inDungeon ? 0 : sampleWorldHeight(p.wx, p.wz);
+        const pCols = this.inDungeon ? this.dungeon.colliders : this.streamer.getNearbyColliders(p.wx, p.wz, 18);
+        if (p.wy <= gY + 0.08 || segmentHitsSolidWall(prevX, prevY, prevZ, p.wx, p.wy, p.wz, pCols)) {
+          hit = true;
+          this.fxBursts.push({ tex: 'bd_spark', wx: p.wx, wy: Math.max(gY + 0.1, p.wy), wz: p.wz, size: 0.35, h: 0.35, yOffset: 0.0, t: 0, dur: 0.12, shrinkFade: true });
+          this.audio.playEvent('impact.wall', { volumeMult: 0.65 });
+        }
+      }
+
+      // Enemy collision check
+      if (!hit) {
+        for (let j = this.director.enemies.length - 1; j >= 0; j--) {
+          const e = this.director.enemies[j];
+          if (Math.hypot(p.wx - e.wx, p.wz - e.wz) < 1.5 && Math.abs(p.wy - (e.wy + e.h * 0.5)) < e.h * 0.6) {
+            this._damageEnemy(j, p.dmg, false);
+            if (p.kind === 'boomerang') p.returning = true;
+            else { hit = true; break; }
+          }
         }
       }
 
       if (hit || p.life <= 0) {
+        if (p.kind === 'boomerang') this.weapons.onBoomerangCaught(this.audio);
         if (p.kind === 'grenade') this._triggerExplosion(p.wx, p.wy, p.wz, 9.0, p.dmg);
         if (p.kind === 'staff') this._triggerExplosion(p.wx, p.wy, p.wz, 4.5, 40);
         this.playerProjectiles.splice(i, 1);
@@ -2303,15 +2641,13 @@ class UnifiedWeirdWestGame {
       }
     }
 
-    // 5. Auto-pickup world drops if player walks right over them (<1.5m)
+    // 5. Auto-pickup world drops if player walks right over them (<2.1m — safe for DRLA armor/boots/modpacks!)
     for (let i = this.worldDrops.length - 1; i >= 0; i--) {
       const dr = this.worldDrops[i];
       dr.bob += dt * 3;
-      if (Math.hypot(dr.wx - this.player.pos.x, dr.wz - this.player.pos.z) < 1.6) {
-        this.inventory.add(dr.itemId, dr.qty);
+      if (Math.hypot(dr.wx - this.player.pos.x, dr.wz - this.player.pos.z) < 2.1) {
         this.worldDrops.splice(i, 1);
-        this.audio.playReal('hnd_pickup', 0.6);
-        this.hud.toast(`Picked up ${ITEM_DEFS[dr.itemId].name} ×${dr.qty}`);
+        this._collectWorldDrop(dr, 'Picked up');
       }
     }
   }
@@ -2339,11 +2675,13 @@ class UnifiedWeirdWestGame {
       const baseW = b.size ?? b.w ?? 2.4;
       const baseH = b.h ?? baseW;
       const scaleMod = b.growFade
-        ? (0.75 + frac * 0.65) * (1 - frac * 0.58)
+        ? (0.75 + frac * 0.65) * (1 - frac * 0.52)
         : (b.shrinkFade ? (1 - frac * 0.65) : 1.0);
       const szW = Math.min(3.8, Math.max(0.05, baseW * scaleMod));
       const szH = Math.min(3.8, Math.max(0.05, baseH * scaleMod));
       const yOff = b.yOffset !== undefined ? b.yOffset : 0.35;
+      // Soft smoke alpha fade driven smoothly by vTint brightness in SPRITE_FS uAlphaMode==1!
+      const smokeFade = frame === 'smoke_puff' ? Math.max(0.06, 1.0 - frac * 0.92) : null;
       list.push({
         tex: frame,
         wx: b.wx,
@@ -2351,12 +2689,25 @@ class UnifiedWeirdWestGame {
         wz: b.wz,
         w: szW,
         h: szH,
+        tint: smokeFade !== null ? [smokeFade, smokeFade * 0.96, smokeFade * 0.90] : undefined,
         emissive: b.emissive !== undefined ? !!b.emissive : true,
       });
     }
     for (const dr of this.worldDrops) {
       const isBag = dr.tex === 'gold_bag';
-      list.push({ tex: dr.tex, wx: dr.wx, wy: dr.wy + Math.sin(dr.bob) * 0.06, wz: dr.wz, w: isBag ? 0.68 : 0.84, h: isBag ? 0.76 : 0.76 });
+      const isDrla = String(dr.itemId || '').startsWith('mod_') || String(dr.itemId || '').startsWith('armor:') || String(dr.itemId || '').startsWith('boots:');
+      const pulse = isDrla ? (1.05 + Math.sin((dr.bob || 0) * 1.8) * 0.22) : 1.0;
+      const baseTint = dr.tint || (isDrla ? [1.28, 1.15, 1.42] : null);
+      list.push({
+        tex: dr.tex,
+        wx: dr.wx,
+        wy: dr.wy + Math.sin(dr.bob) * (isDrla ? 0.10 : 0.06),
+        wz: dr.wz,
+        w: isBag ? 0.68 : isDrla ? 0.88 : 0.80,
+        h: isBag ? 0.76 : isDrla ? 0.88 : 0.76,
+        tint: baseTint ? [baseTint[0] * pulse, baseTint[1] * pulse, baseTint[2] * pulse] : undefined,
+        emissive: isDrla,
+      });
     }
     // Readable Lore Document Satchels & Guns of Eschaton Duel Challengers in the continuous open world
     if (!this.inDungeon) {
@@ -2553,7 +2904,7 @@ class UnifiedWeirdWestGame {
         missingAssets: Array.from(this.renderer.missingAssets),
         failedAssetLoads: [...this.renderer.failedAssetLoads],
         loadedHndFrames: this.weapons.images.size,
-        loadedAudioClips: this.audio.stats.loaded,
+        loadedAudioClips: this.audio.stats.loadedRealClips,
         musicStatus: this.musicDirector.getStatus(),
         activeWeapon: this.weapons.getWeaponDef().name,
         weaponState: this.weapons.state,
