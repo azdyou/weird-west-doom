@@ -598,9 +598,12 @@ function addWesternBuilding(builder, colliders, lights, cx, cz, w, d, h, opts = 
 
   if (enterable) {
     // REAL HOLLOW 4-WALL WALKABLE WESTERN INTERIOR!
-    // Hardwood plank interior floor & timber plank ceiling
+    // Hardwood plank interior floor & SOLID underside-lit dark-timber ceiling + ceiling rafters!
     builder.addBox('planks', x0 + wt * 0.5, gy + 0.16, z0 + wt * 0.5, x1 - wt * 0.5, floorY + 0.03, z1 - wt * 0.5, 0.38);
-    builder.addBox('dark_timber', x0 + 0.05, gy + h - 0.16, z0 + 0.05, x1 - 0.05, gy + h + 0.02, z1 - 0.05, 0.38);
+    builder.addBox('dark_timber', x0 + 0.02, gy + h - 0.18, z0 + 0.02, x1 - 0.02, gy + h + 0.04, z1 - 0.02, 0.36, 0, { px: 1, nx: 1, py: 1, ny: 1, pz: 1, nz: 1 });
+    for (let rx = x0 + 2.4; rx <= x1 - 2.4; rx += 2.6) {
+      builder.addBox('dark_timber', rx - 0.12, gy + h - 0.38, z0 + wt, rx + 0.12, gy + h - 0.16, z1 - wt, 0.45, 0, { px: 1, nx: 1, py: 0, ny: 1, pz: 1, nz: 1 });
+    }
 
     // Left & Right side walls (full length)
     builder.addBox(wallTex, x0, floorY, z0, x0 + wt, gy + h, z1, 0.24);
@@ -621,7 +624,7 @@ function addWesternBuilding(builder, colliders, lights, cx, cz, w, d, h, opts = 
     // Dark-timber interior/exterior doorframe jambs & lintel beam
     builder.addBox('dark_timber', cx - doorHalfW - 0.10, floorY, frontWallZ0 - 0.04, cx - doorHalfW + 0.05, floorY + doorH + 0.06, frontWallZ1 + 0.04, 0.45);
     builder.addBox('dark_timber', cx + doorHalfW - 0.05, floorY, frontWallZ0 - 0.04, cx + doorHalfW + 0.10, floorY + doorH + 0.06, frontWallZ1 + 0.04, 0.45);
-    builder.addBox('dark_timber', cx - doorHalfW - 0.14, floorY + doorH - 0.02, frontWallZ0 - 0.05, cx + doorHalfW + 0.14, floorY + doorH + 0.16, frontWallZ1 + 0.05, 0.45);
+    builder.addBox('dark_timber', cx - doorHalfW - 0.14, floorY + doorH - 0.02, frontWallZ0 - 0.05, cx + doorHalfW + 0.14, floorY + doorH + 0.16, frontWallZ1 + 0.05, 0.45, 0, { px: 1, nx: 1, py: 1, ny: 1, pz: 1, nz: 1 });
 
     // Role-specific 3D Frontier Interiors & Mounted Retro Sprites!
     const backDir = -faceZ; // points toward rear interior wall
@@ -651,12 +654,21 @@ function addWesternBuilding(builder, colliders, lights, cx, cz, w, d, h, opts = 
       builder.addBox('dark_timber', ptx - 0.16, floorY, ptz - 0.16, ptx + 0.16, floorY + 0.78, ptz + 0.16, 0.50);
       builder.addBox('saloon_wall', ptx - 0.92, floorY + 0.76, ptz - 0.92, ptx + 0.92, floorY + 0.90, ptz + 0.92, 0.42);
 
-      // Mounted New Production Retro Sprites (batwing doors, back-bar bottles, wagon-wheel chandelier!)
+      // Authentic FISTFUL Back-Bar Bottle Shelf Wall Panel + DBP30 Saloon Oil Painting (Real 3D Panels!)
+      const barWallZ = rearWallZ - backDir * 0.08;
+      builder.addBox('fist_bottles', cx - 2.35, floorY + 1.05, Math.min(barWallZ, barWallZ - backDir * 0.14), cx + 2.35, floorY + 3.15, Math.max(barWallZ, barWallZ - backDir * 0.14), 0.25);
+      // DBP30 Authentic Saloon Oil Painting mounted on west interior wall
+      builder.addBox('dbp_saloon_pic', x0 + wt + 0.02, floorY + 1.15, cz - 1.05, x0 + wt + 0.12, floorY + 3.05, cz + 0.35, 0.35);
+
+      // Authentic Community Mod Sprites: Fistful Batwing Saloon Doors + Whiskey Bottles + BLOOM Brass Chandelier & Candelabras!
       if (sprites) {
         const doorZ = faceZ > 0 ? (z1 - 0.16) : (z0 + 0.16);
-        sprites.push({ id: `${bTag}_swing`, tex: 'saloon_swing_doors', wx: cx, wy: floorY + 0.38, wz: doorZ, w: 2.52, h: 1.94, mounted: true });
-        sprites.push({ id: `${bTag}_backbar`, tex: 'saloon_bottles', wx: cx, wy: floorY + 0.65, wz: rearWallZ - backDir * 0.24, w: 4.10, h: 3.05, mounted: true });
-        sprites.push({ id: `${bTag}_chand`, tex: 'saloon_chandelier', wx: cx, wy: gy + h - 2.32, wz: cz, w: 2.25, h: 1.98, emissive: true, mounted: true });
+        sprites.push({ id: `${bTag}_swing`, tex: 'fist_swing_doors', wx: cx, wy: floorY + 0.04, wz: doorZ, w: 2.58, h: 2.86, mounted: true });
+        sprites.push({ id: `${bTag}_chand`, tex: 'bloom_chandelier', wx: cx, wy: gy + h - 2.58, wz: cz, w: 1.18, h: 2.48, emissive: true, mounted: true });
+        sprites.push({ id: `${bTag}_cand_bar`, tex: 'bloom_candelabra', wx: cx - 1.65, wy: floorY + 1.18, wz: barZ, w: 0.42, h: 0.62, emissive: true, mounted: true });
+        sprites.push({ id: `${bTag}_whis1`, tex: 'fist_whiskey_bottle', wx: cx + 0.85, wy: floorY + 1.18, wz: barZ, w: 0.18, h: 0.40, mounted: true });
+        sprites.push({ id: `${bTag}_whis2`, tex: 'fist_whiskey_bottle', wx: ptx + 0.24, wy: floorY + 0.90, wz: ptz - 0.18, w: 0.18, h: 0.40, mounted: true });
+        sprites.push({ id: `${bTag}_cand_tbl`, tex: 'bloom_candelabra', wx: ptx - 0.22, wy: floorY + 0.90, wz: ptz + 0.14, w: 0.38, h: 0.56, emissive: true, mounted: true });
       }
       // Interior warm golden saloon ambiance!
       lights.push({ wx: cx, wy: gy + h - 1.45, wz: cz, range: 16, color: [1.0, 0.72, 0.30] });
@@ -671,9 +683,11 @@ function addWesternBuilding(builder, colliders, lights, cx, cz, w, d, h, opts = 
         });
       }
     } else if (role === 'jail') {
-      // Sheriff Desk near front + Iron-Barred Jail Cell in back half!
+      // Sheriff Desk near front + DBP30 Steel Safe + Iron-Barred Jail Cell in back half!
       const deskZ = cz + faceZ * 1.45;
       builder.addBox('dark_timber', x0 + 1.4, floorY, deskZ - 0.45, x0 + 3.4, floorY + 0.88, deskZ + 0.45, 0.45);
+      // DBP30 Authentic Steel Safe in Sheriff's office corner
+      builder.addBox('dbp_bank_safe', x1 - wt - 1.35, floorY, deskZ - 0.55, x1 - wt - 0.15, floorY + 1.85, deskZ + 0.55, 0.45);
       // Cell iron bars partition along back half
       const cellZ = rearWallZ - backDir * 2.65;
       builder.addBox('bank_stone', x0 + wt, floorY, cellZ - 0.14, x1 - wt, floorY + 0.22, cellZ + 0.14, 0.45);
@@ -687,7 +701,7 @@ function addWesternBuilding(builder, colliders, lights, cx, cz, w, d, h, opts = 
       lights.push({ wx: cx, wy: gy + h - 1.15, wz: cz, range: 14, color: [1.0, 0.76, 0.38] });
       colliders.push({ minX: x0 + 1.35, maxX: x0 + 3.45, minY: floorY, maxY: floorY + 0.95, minZ: deskZ - 0.48, maxZ: deskZ + 0.48 });
     } else if (role === 'hotel') {
-      // Frontier Hotel Reception Desk + Carpet Runner + Rest Cot + Chandelier!
+      // Frontier Hotel Reception Desk + Carpet Runner + Rest Cot + BLOOM Brass Chandelier!
       const deskZ = rearWallZ - backDir * 1.55;
       builder.addBox('dark_timber', cx - 2.2, floorY, deskZ - 0.42, cx + 2.2, floorY + 1.05, deskZ + 0.42, 0.45);
       builder.addBox('saloon_wall', cx - 1.05, floorY + 0.02, Math.min(cz, deskZ), cx + 1.05, floorY + 0.06, Math.max(cz, deskZ) + faceZ * 2.2, 0.40);
@@ -695,7 +709,7 @@ function addWesternBuilding(builder, colliders, lights, cx, cz, w, d, h, opts = 
       builder.addBox('dark_timber', x0 + 0.72, floorY, cz - 1.1, x0 + 2.35, floorY + 0.56, cz + 1.1, 0.50);
       builder.addBox('planks', x0 + 0.80, floorY + 0.56, cz - 1.02, x0 + 2.27, floorY + 0.70, cz + 1.02, 0.50);
       if (sprites) {
-        sprites.push({ id: `${bTag}_chand`, tex: 'saloon_chandelier', wx: cx, wy: gy + h - 2.05, wz: cz, w: 1.95, h: 1.70, emissive: true, mounted: true });
+        sprites.push({ id: `${bTag}_chand`, tex: 'bloom_chandelier', wx: cx, wy: gy + h - 2.35, wz: cz, w: 1.05, h: 2.20, emissive: true, mounted: true });
       }
       lights.push({ wx: cx, wy: gy + h - 1.35, wz: cz, range: 15, color: [1.0, 0.74, 0.34] });
       colliders.push({ minX: cx - 2.25, maxX: cx + 2.25, minY: floorY, maxY: floorY + 1.10, minZ: deskZ - 0.46, maxZ: deskZ + 0.46 });
@@ -707,10 +721,16 @@ function addWesternBuilding(builder, colliders, lights, cx, cz, w, d, h, opts = 
         });
       }
     } else {
-      // General Store / Gunsmith: Merchant Counter + Supply Crates + Wall Shelving!
+      // General Store / Gunsmith: Merchant Counter + DBP30 Winchester Rifle Rack + Supply Crates!
       const counterZ = rearWallZ - backDir * 1.55;
       builder.addBox('dark_timber', x0 + 1.3, floorY, counterZ - 0.42, x1 - 1.3, floorY + 1.02, counterZ + 0.42, 0.42);
       builder.addBox('planks', x0 + 1.2, floorY + 1.00, counterZ - 0.52, x1 - 1.2, floorY + 1.12, counterZ + 0.52, 0.42);
+      // DBP30 Authentic Winchester Rifle Rack mounted on rear wall behind counter
+      const rackZ = rearWallZ - backDir * 0.08;
+      builder.addBox('dbp_gun_rack', cx - 1.85, floorY + 1.25, Math.min(rackZ, rackZ - backDir * 0.14), cx + 1.85, floorY + 2.85, Math.max(rackZ, rackZ - backDir * 0.14), 0.32);
+      if (sprites) {
+        sprites.push({ id: `${bTag}_cand_store`, tex: 'bloom_candelabra', wx: cx + 1.55, wy: floorY + 1.12, wz: counterZ, w: 0.40, h: 0.58, emissive: true, mounted: true });
+      }
       // Supply crates along left & right walls
       builder.addBox('surv_woodbox', x0 + 0.55, floorY, cz - 0.65, x0 + 1.55, floorY + 0.96, cz + 0.35, 0.55);
       builder.addBox('surv_woodbox', x0 + 0.65, floorY + 0.96, cz - 0.55, x0 + 1.45, floorY + 1.72, cz + 0.25, 0.55);
@@ -1313,17 +1333,25 @@ export function buildChunkContent(cx, cz, delta) {
         role: 'hotel', enterable: true, sprites, interactables,
       });
 
-      // NEW WEIRD WEST INTERACTIVE FRONTIER BOUNTY BOARD outside the Sheriff's Jail!
+      // AUTHENTIC 3D TIMBER-FRAME FRONTIER BOUNTY BOARD with Genuine FISTFUL Wanted Poster!
       const bbx = loc.x - 7.8, bbz = loc.z + 6.8;
       const bby = sampleWorldHeight(bbx, bbz);
-      sprites.push({ id: `${loc.id}_bounty_board`, tex: 'bounty_board', wx: bbx, wy: bby, wz: bbz, w: 1.88, h: 2.48 });
+      // Twin dark-timber support posts sunk into terrain + backing board + shingle rain hood
+      builder.addBox('dark_timber', bbx - 0.96, bby - 0.55, bbz - 0.11, bbx - 0.78, bby + 2.48, bbz + 0.11, 0.45);
+      builder.addBox('dark_timber', bbx + 0.78, bby - 0.55, bbz - 0.11, bbx + 0.96, bby + 2.48, bbz + 0.11, 0.45);
+      builder.addBox('fist_planks', bbx - 0.88, bby + 0.76, bbz - 0.08, bbx + 0.88, bby + 2.28, bbz + 0.08, 0.40);
+      builder.addBox('roof_shingle', bbx - 1.12, bby + 2.34, bbz - 0.34, bbx + 1.12, bby + 2.58, bbz + 0.34, 0.42, 0, { px: 1, nx: 1, py: 1, ny: 1, pz: 1, nz: 1 });
+      // Genuine Fistful WANTED DEAD OR ALIVE poster mounted cleanly on BOTH faces!
+      builder.addSignQuad('fist_wanted', bbx - 0.78, bby + 0.88, bbz - 0.08, bbx + 0.78, bby + 2.18, -1, 0.02);
+      builder.addSignQuad('fist_wanted', bbx - 0.78, bby + 0.88, bbz + 0.08, bbx + 0.78, bby + 2.18,  1, 0.02);
+      colliders.push({ minX: bbx - 0.98, maxX: bbx + 0.98, minY: bby, maxY: bby + 2.55, minZ: bbz - 0.16, maxZ: bbz + 0.16 });
       interactables.push({
         id: `${loc.id}_bounty_board`, kind: 'bounty_board', locId: loc.id,
-        label: `Inspect ${loc.name} Frontier Bounty Board (Take Cosmic & Outlaw Contracts)`,
+        label: `Inspect ${loc.name} Frontier Bounty Board (Take BLOOM & Outlaw Contracts)`,
         wx: bbx, wy: bby + 1.1, wz: bbz, radius: 3.4,
       });
 
-      // NEW CAST-IRON FRONTIER OIL STREET LAMPS lining Main Street with warm amber glow!
+      // AUTHENTIC BLOOM CAST-IRON OIL STREET LAMPS (XLP2A0.png) lining Main Street with warm amber glow!
       for (const [lx, lz, tag] of [
         [loc.x - 7.4, loc.z - 0.6, 'nw'],
         [loc.x + 7.4, loc.z - 0.6, 'ne'],
@@ -1331,8 +1359,8 @@ export function buildChunkContent(cx, cz, delta) {
         [loc.x + 7.4, loc.z + 4.4, 'se'],
       ]) {
         const ly = sampleWorldHeight(lx, lz);
-        sprites.push({ id: `${loc.id}_lamp_${tag}`, tex: 'street_lamp', wx: lx, wy: ly, wz: lz, w: 0.64, h: 3.65, emissive: true });
-        lights.push({ wx: lx, wy: ly + 3.25, wz: lz, range: 13, color: [1.0, 0.68, 0.26] });
+        sprites.push({ id: `${loc.id}_lamp_${tag}`, tex: 'bloom_street_lamp', wx: lx, wy: ly, wz: lz, w: 0.68, h: 3.45, emissive: true });
+        lights.push({ wx: lx, wy: ly + 3.15, wz: lz, range: 13, color: [1.0, 0.68, 0.26] });
       }
 
       // Timber Water Tower + Grounded Horse Corral + Frontier Outskirts Crop Garden!
@@ -1533,10 +1561,11 @@ export function buildChunkContent(cx, cz, delta) {
           harvestNodes.push({ id: o.id, kind: o.kind, label: o.kind === 'ore_silver' ? 'Silver Ore Vein' : 'Iron Ore Vein', yieldItem: o.kind === 'ore_silver' ? 'silver_ore' : 'iron_ore', hp: 100, maxHp: 100, wx: o.ox, wy: oy, wz: o.oz, w: 2.1, h: 2.45, cx, cz });
         }
       }
-      // Flanking guards positioned cleanly clear of the portal entrance walkway (Visual Inspection Fix #5!)
-      const g1Kind = loc.id === 'weeping_cross' ? 'eldritch_wendigo' : (loc.id === 'tempio_diablo' ? 'hollow_preacher' : null);
+      // Flanking guards positioned cleanly clear of the portal entrance walkway (Authentic BLOOM horrors!)
+      const g1Kind = loc.id === 'weeping_cross' ? 'bloom_beast' : (loc.id === 'tempio_diablo' ? 'bloom_phantasm' : null);
+      const g2Kind = loc.id === 'tempio_diablo' ? 'bloom_gargoyle' : null;
       spawnPoints.push({ id: `dguard_${loc.id}_1`, wx: loc.x - 8.2, wy: sampleWorldHeight(loc.x - 8.2, loc.z + 11.5), wz: loc.z + 11.5, region: loc.id, tier: loc.tier, forceKind: g1Kind });
-      spawnPoints.push({ id: `dguard_${loc.id}_2`, wx: loc.x + 8.2, wy: sampleWorldHeight(loc.x + 8.2, loc.z + 12.2), wz: loc.z + 12.2, region: loc.id, tier: loc.tier });
+      spawnPoints.push({ id: `dguard_${loc.id}_2`, wx: loc.x + 8.2, wy: sampleWorldHeight(loc.x + 8.2, loc.z + 12.2), wz: loc.z + 12.2, region: loc.id, tier: loc.tier, forceKind: g2Kind });
 
     } else if (loc.style === 'monolith') {
       for (let m = 0; m < 5; m++) {
@@ -1547,8 +1576,9 @@ export function buildChunkContent(cx, cz, delta) {
       }
       addRealShrine(builder, sprites, lights, loc.x, loc.z, 'shrine_eschaton', [0.75, 0.32, 1.0]);
       interactables.push({ id: 'shrine_eschaton', kind: 'shrine', label: '[LEGENDARY] Commune with Eschaton Monolith (+Occult Boon)', wx: loc.x, wy: gy + 1.4, wz: loc.z, radius: 3.8 });
-      spawnPoints.push({ id: 'boss_star_leviathan', wx: loc.x + 3.8, wy: sampleWorldHeight(loc.x + 3.8, loc.z + 7.2), wz: loc.z + 7.2, region: 'eschaton_monolith', forceKind: 'star_leviathan', boss: true, tier: 'legendary' });
-      spawnPoints.push({ id: 'foe_monolith_1', wx: loc.x - 5.5, wy: sampleWorldHeight(loc.x - 5.5, loc.z + 6.5), wz: loc.z + 6.5, region: 'eschaton_monolith', forceKind: 'hollow_preacher', tier: 'legendary' });
+      spawnPoints.push({ id: 'boss_bloom_tchernobog', wx: loc.x + 3.8, wy: sampleWorldHeight(loc.x + 3.8, loc.z + 7.2), wz: loc.z + 7.2, region: 'eschaton_monolith', forceKind: 'bloom_tchernobog', boss: true, tier: 'legendary' });
+      spawnPoints.push({ id: 'foe_monolith_1', wx: loc.x - 5.5, wy: sampleWorldHeight(loc.x - 5.5, loc.z + 6.5), wz: loc.z + 6.5, region: 'eschaton_monolith', forceKind: 'bloom_phantasm', tier: 'legendary' });
+      spawnPoints.push({ id: 'foe_monolith_2', wx: loc.x + 6.2, wy: sampleWorldHeight(loc.x + 6.2, loc.z - 5.5), wz: loc.z - 5.5, region: 'eschaton_monolith', forceKind: 'bloom_gargoyle', tier: 'legendary' });
     }
   }
 

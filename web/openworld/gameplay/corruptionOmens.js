@@ -15,6 +15,7 @@ export const OMEN_DECK = Object.freeze([
   {
     id: 'omen_crimson_duelist',
     name: 'Omen of the Crimson Duelist',
+    artSpr: 'ccard_04',
     category: 'encounter_mutator',
     weight: 10,
     tier: 1,
@@ -28,6 +29,7 @@ export const OMEN_DECK = Object.freeze([
   {
     id: 'omen_brimstone_revenge',
     name: 'Omen of Brimstone Cinders',
+    artSpr: 'ccard_05',
     category: 'regional_curse',
     weight: 9,
     tier: 2,
@@ -41,6 +43,7 @@ export const OMEN_DECK = Object.freeze([
   {
     id: 'omen_ashen_shroud',
     name: 'Omen of the Ashen Shroud',
+    artSpr: 'ccard_01',
     category: 'regional_curse',
     weight: 8,
     tier: 1,
@@ -54,6 +57,7 @@ export const OMEN_DECK = Object.freeze([
   {
     id: 'omen_iron_frenzy',
     name: 'Omen of Blackpowder Frenzy',
+    artSpr: 'ccard_06',
     category: 'encounter_mutator',
     weight: 8,
     tier: 2,
@@ -67,6 +71,7 @@ export const OMEN_DECK = Object.freeze([
   {
     id: 'omen_hollow_vigil',
     name: 'Omen of the Hollow Vigil',
+    artSpr: 'ccard_02',
     category: 'boss_modifier',
     weight: 7,
     tier: 3,
@@ -80,6 +85,7 @@ export const OMEN_DECK = Object.freeze([
   {
     id: 'omen_blood_tithe',
     name: 'Pact of the Blood Tithe',
+    artSpr: 'ccard_15',
     category: 'risk_reward_boon',
     weight: 6,
     tier: 3,

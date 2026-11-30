@@ -1,6 +1,29 @@
 # Changelog — THE FRONTIER (Unified Weird West)
 
-## Master Directive Production Sprint 1 — Weird West Cosmic Horrors, Enterable 3D Interiors, Bounty Board & RDR HUD Overhaul (2026-11-26)
+## Authentic User-Source Mod Asset Replacement & Interior Ceiling Polish (2026-11-26)
+
+### Removed
+- Permanently deleted all 21 AI-generated sprites introduced in commit `41d4cd9` (`eldritch_wendigo*`, `hollow_preacher*`, `star_leviathan*`, `bounty_board`, `saloon_chandelier`, `saloon_bottles`, `saloon_swing_doors`, `street_lamp`, `biomech_repeater`), `tools/process_weird_west_assets.py`, and `/opt/cowboy-work/raw_ai_assets/` per user directive.
+
+### Added / Replaced (100% Real Assets Extracted from User-Provided Sources via `tools/extract_real_mod_assets.py`)
+- **BLOOM (`BloomProject` — Monolith *Blood* + DOOM):**
+  - 16 animated monster & boss frames (`bloom_beast` = Blood Beast Stalker, `bloom_phantasm` = Hooded Scythe Phantasm, `bloom_gargoyle` = Winged Abyssal Stone Gargoyle, `bloom_tchernobog` = Tchernobog, The Dark God Final Boss).
+  - 3 authentic lighting props (`bloom_chandelier` `OILMA0.png`, `bloom_candelabra` `XANDA0.png`, `bloom_street_lamp` `XLP2A0.png`) + `bloom_life_leech` (`LLSPA0.png`) occult relic.
+- **A Fistful of GZDoom (`FISTFUL250519.pk3`):**
+  - `fist_swing_doors` (`SALDOR1.png` batwing saloon doors), `fist_whiskey_bottle` (`whisA0.png` counter/table bottles), `fist_bottles` back-bar shelf panel inside Roy's Saloon, and a **3D timber-frame Frontier Bounty Board** displaying `fist_wanted` (`WANTED1.png`) on twin posts beneath a shingled rain hood.
+- **DBP30: The Magnificent Five (`DBP30.WAD`):**
+  - `dbp_saloon_pic` (`MFPANPIC.png` framed painting in Roy's Saloon), `dbp_gun_rack` (`MFGUNS.png` rifle rack in General Store), `dbp_bank_safe` (`MFSAFE.png` steel safe in Sheriff's Jail).
+- **DOOMRL Arsenal 1.1.5 (`doomrl_arsenal_1.1.5.pk3`):**
+  - `drla_hells_reign` (`HELRA0.png` Tchernobog Boss Trophy Relic) + all 5 real Modpack sprites (`drla_mod_power/bulk/agility/tech/exotic` from `PMOD/BMOD/AMOD/TMOD/SMODA0.png`).
+- **Corruption Cards v5.5 (`corruptioncards.pk3`):**
+  - 6 authentic Omen Card illustrations (`ccard_01/02/04/05/06/15` from `CARD01..CARD15.png`) wired into `corruptionOmens.js` and rendered in the Quests & Omens Ledger.
+
+### Fixed
+- **Enterable Building Interior Ceilings (`settlementBuilder.js`):** Enabled bottom (`ny: 1`) faces on ceiling slabs, doorway lintels, Bounty Board rain hoods, and added exposed dark-timber ceiling rafters across all enterable Saloons, General Stores, Jails, and Hotels — eliminating sky visibility from inside interiors.
+- **Bounty Board Modal Header Spacing (`westernHud.js`):** Shortened header title to `"Frontier Bounty Board"` to prevent crowding against the `"Satchel [I]"` tab button.
+- **Automated Regression Verification:** `125 / 125 PASS` across all 8 Playwright suites (`325` GPU textures, `0` console errors, `0` missing textures, `0` AI assets, `<= 125 MB` repo budget).
+
+## Master Directive Production Sprint 1 — Architecture, Enterable 3D Interiors, Bounty Board & RDR HUD Overhaul (2026-11-26)
 
 ### Added
 - **Coherent 21-Sprite Weird West & Cosmic Horror Asset Family (`web/openworld/assets/spr/`, `tools/process_weird_west_assets.py`, `spr_manifest.json` -> `240` sprites / `309` GPU textures, `123.6 KB`, `0` pink fringe):**

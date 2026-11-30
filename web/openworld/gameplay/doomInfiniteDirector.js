@@ -85,10 +85,11 @@ export const ENEMY_TYPES = {
   r667_incarnate:  { name: 'Death Incarnate (Realm667)',    source: 'Realm667', hp: 165, speed: 4.8, dmg: 18, range: 26,  gold: 36, w: 1.26, h: 2.46, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_silver' },
   r667_hellhound:  { name: 'Brimstone Hound (Realm667)',    source: 'Realm667', hp: 70,  speed: 6.2, dmg: 10, range: 3.0, gold: 12, w: 0.64, h: 1.22, ranged: false, occult: true,  faction: 'cult',      loot: 'pelt' },
 
-  // --- ORIGINAL WEIRD WEST COSMIC HORRORS & ABYSSAL BOSS (Exact PNG Aspect Ratios!) ---
-  eldritch_wendigo:{ name: 'Antlered Wendigo Stalker',      source: 'WeirdWest', hp: 165, speed: 5.9, dmg: 19, range: 7.0,  gold: 42, w: 1.42, h: 2.86, ranged: false, occult: true, faction: 'cult', loot: 'eldritch_antler' },
-  hollow_preacher: { name: 'The Hollow Preacher',           source: 'WeirdWest', hp: 145, speed: 4.3, dmg: 16, range: 30,   gold: 46, w: 1.48, h: 2.46, ranged: true,  occult: true, faction: 'cult', loot: 'ammo_silver' },
-  star_leviathan:  { name: 'Star-Spawned Railroad Leviathan', source: 'WeirdWest', hp: 460, speed: 3.6, dmg: 24, range: 36, gold: 160, w: 2.48, h: 4.40, ranged: true, occult: true, faction: 'cult', loot: 'star_ichor', boss: true, bossRewardWeapon: 'wep_biomech_repeater' },
+  // --- AUTHENTIC BLOOM (MONOLITH BLOOD + DOOM) HORRORS & ABYSSAL BOSS (Exact Source Aspect Ratios!) ---
+  bloom_beast:     { name: 'Blood Beast Stalker (BLOOM)',    source: 'BLOOM', hp: 165, speed: 5.9, dmg: 19, range: 7.0,  gold: 42,  w: 1.50, h: 2.60, ranged: false, occult: true, faction: 'cult', loot: 'bloom_beast_fang' },
+  bloom_phantasm:  { name: 'Scythe Phantasm (BLOOM)',        source: 'BLOOM', hp: 145, speed: 4.3, dmg: 16, range: 30,   gold: 46,  w: 1.88, h: 2.34, ranged: true,  occult: true, faction: 'cult', loot: 'ammo_silver' },
+  bloom_gargoyle:  { name: 'Abyssal Stone Gargoyle (BLOOM)', source: 'BLOOM', hp: 135, speed: 5.2, dmg: 15, range: 28,   gold: 40,  w: 2.48, h: 1.72, ranged: true,  flying: true, occult: true, faction: 'cult', loot: 'ammo_silver' },
+  bloom_tchernobog:{ name: 'Tchernobog, The Dark God (BLOOM)', source: 'BLOOM', hp: 460, speed: 3.6, dmg: 24, range: 36, gold: 160, w: 2.48, h: 4.05, ranged: true, occult: true, faction: 'cult', loot: 'tchernobog_sigil', boss: true, bossRewardWeapon: 'wep_drla_hells_reign' },
 };
 
 export const WEAPON_MODS = [
@@ -109,45 +110,45 @@ export const OCCULT_ARTIFACTS = [
 
 export const FRONTIER_BOUNTIES = Object.freeze([
   {
-    id: 'bounty_wendigo',
-    title: 'Antlered Wendigo of Weeping Cross',
-    targetKind: 'eldritch_wendigo',
-    targetName: 'Antlered Wendigo Stalker',
+    id: 'bounty_beast',
+    title: 'Blood Beast of Weeping Cross',
+    targetKind: 'bloom_beast',
+    targetName: 'Blood Beast Stalker (BLOOM)',
     locName: 'Weeping Cross Catacombs',
     wx: -30, wz: 185,
     rewardGold: 180,
     rewardXp: 120,
     rewardItem: 'ammo_silver',
     rewardQty: 18,
-    desc: 'A gaunt elk-skulled horror stalking the fog-shrouded graveyard south of Dustwater. Bring down the beast and return to any town Bounty Board.',
-    danger: 'HIGH · OCCULT',
+    desc: 'A savage Blood Beast stalker prowling the fog-shrouded graveyard south of Dustwater. Bring down the beast and return to any town Bounty Board.',
+    danger: 'HIGH · BLOOM',
   },
   {
-    id: 'bounty_preacher',
-    title: 'The Hollow Preacher of Tempio Diablo',
-    targetKind: 'hollow_preacher',
-    targetName: 'The Hollow Preacher',
+    id: 'bounty_phantasm',
+    title: 'The Scythe Phantasm of Tempio Diablo',
+    targetKind: 'bloom_phantasm',
+    targetName: 'Scythe Phantasm (BLOOM)',
     locName: 'Tempio Diablo Ruins',
     wx: 245, wz: 195,
     rewardGold: 240,
     rewardXp: 165,
     rewardItem: 'mod_silver',
     rewardQty: 1,
-    desc: 'An eyeless prophet swinging a smoking brass censer has rallied cultists in the eastern badlands. Silence his sermon.',
-    danger: 'SEVERE · CULT',
+    desc: 'A hooded skeletal Phantasm swinging a cursed iron scythe has rallied Blood cultists and Gargoyles in the eastern badlands. Banish it.',
+    danger: 'SEVERE · BLOOM',
   },
   {
-    id: 'bounty_leviathan',
-    title: 'Star-Spawned Railroad Leviathan',
-    targetKind: 'star_leviathan',
-    targetName: 'Star-Spawned Railroad Leviathan',
+    id: 'bounty_tchernobog',
+    title: 'Tchernobog, The Dark God',
+    targetKind: 'bloom_tchernobog',
+    targetName: 'Tchernobog, The Dark God (BLOOM)',
     locName: 'Eschaton Monolith Ruins',
     wx: 325, wz: -255,
     rewardGold: 500,
     rewardXp: 320,
-    rewardItem: 'wep_biomech_repeater',
+    rewardItem: 'wep_drla_hells_reign',
     rewardQty: 1,
-    desc: 'An abyssal titan welded from melted iron spikes and watching eyes erupted beside the Eschaton obelisks. Slay it to claim the Void-Spine Repeater.',
+    desc: 'The horned Dark God of the Cabal has manifested beside the Eschaton obelisks. Slay Tchernobog to claim the DRLA Hell\'s Reign Demonic Relic.',
     danger: 'EXTREME · BOSS',
   },
   {
@@ -368,13 +369,13 @@ export class DoomInfiniteDirector {
     if (r === 'corbucci_fort') return Math.random() < 0.5 ? 'dbp_gatling' : 'dbp_desperado';
     if (r === 'tacos_canyon') return Math.random() < 0.5 ? 'fist_rowdy' : 'fist_bandito';
     if (r === 'fort_cinder') return Math.random() < 0.5 ? 'fist_zeke' : 'dbp_cannonier';
-    if (r === 'tempio_diablo' || r === 'eschaton_monolith') return Math.random() < 0.45 ? 'hollow_preacher' : (Math.random() < 0.5 ? 'dbp_demon' : 'r667_cultist');
-    if (r === 'black_hollow_mine' || r === 'chaco_canyon') return Math.random() < 0.35 ? 'eldritch_wendigo' : (Math.random() < 0.5 ? 'r667_shadow' : 'r667_ghoul');
-    if (r === 'weeping_cross') return Math.random() < 0.45 ? 'eldritch_wendigo' : (Math.random() < 0.5 ? 'hollow_preacher' : 'fist_wraith');
+    if (r === 'tempio_diablo' || r === 'eschaton_monolith') return Math.random() < 0.45 ? 'bloom_phantasm' : (Math.random() < 0.5 ? 'bloom_gargoyle' : 'r667_cultist');
+    if (r === 'black_hollow_mine' || r === 'chaco_canyon') return Math.random() < 0.35 ? 'bloom_beast' : (Math.random() < 0.5 ? 'r667_shadow' : 'r667_ghoul');
+    if (r === 'weeping_cross') return Math.random() < 0.45 ? 'bloom_beast' : (Math.random() < 0.5 ? 'bloom_phantasm' : 'fist_wraith');
 
     const b = sp.biome || 'desert_mesa';
     if (b === 'occult_rift') {
-      const pool = ['hollow_preacher', 'eldritch_wendigo', 'r667_cultist', 'r667_priest', 'dbp_cursed', 'r667_incarnate', 'fist_wraith'];
+      const pool = ['bloom_phantasm', 'bloom_beast', 'bloom_gargoyle', 'r667_cultist', 'r667_priest', 'dbp_cursed', 'r667_incarnate', 'fist_wraith'];
       return pool[Math.floor(Math.random() * pool.length)];
     }
     if (b === 'red_canyon' || b === 'sage_badlands') {
@@ -382,7 +383,7 @@ export class DoomInfiniteDirector {
       return pool[Math.floor(Math.random() * pool.length)];
     }
     if (b === 'pine_timber') {
-      const pool = ['eldritch_wendigo', 'r667_hellhound', 'r667_ghoul', 'dbp_deputy', 'fist_bandito'];
+      const pool = ['bloom_beast', 'r667_hellhound', 'r667_ghoul', 'dbp_deputy', 'fist_bandito'];
       return pool[Math.floor(Math.random() * pool.length)];
     }
     const pool = ['dbp_outlaw', 'fist_bandito', 'dbp_deputy', 'fist_rowdy', 'dbp_desperado', 'r667_ghoul'];
@@ -1277,7 +1278,7 @@ export class DoomInfiniteDirector {
       }
     }
 
-    if (e.kind === 'star_leviathan') {
+    if (e.kind === 'bloom_tchernobog') {
       if (rpg) rpg.adjustRep('marshals', 35);
       this.unlockedArtifacts.add('eschaton_shard');
     }
@@ -1320,7 +1321,7 @@ export class DoomInfiniteDirector {
   }
 
   spawnBountyTarget(def) {
-    const spec = ENEMY_TYPES[def.targetKind] || ENEMY_TYPES.eldritch_wendigo;
+    const spec = ENEMY_TYPES[def.targetKind] || ENEMY_TYPES.bloom_beast;
     const tx = def.wx;
     const tz = def.wz;
     const ty = sampleWorldHeight(tx, tz);
@@ -1362,7 +1363,7 @@ export class DoomInfiniteDirector {
     this.addXp(def.rewardXp);
     if (inventory && def.rewardItem) {
       inventory.addItem(def.rewardItem, def.rewardQty || 1, false);
-      if (def.rewardItem === 'wep_biomech_repeater' && !inventory.has('wep_winchester')) {
+      if (def.rewardItem === 'wep_drla_hells_reign' && !inventory.has('wep_winchester')) {
         inventory.addItem('wep_winchester', 1, false);
       }
     }

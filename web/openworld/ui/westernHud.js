@@ -10,6 +10,7 @@ import { WEAPON_MODS, OCCULT_ARTIFACTS, FRONTIER_BOUNTIES } from '../gameplay/do
 import { UNIFIED_WEAPONS, AMMO_TYPES } from '../gameplay/hndWeapons.js';
 import { ITEM_DEFS } from '../gameplay/unifiedInventory.js';
 import { FACTIONS, CRAFTING_RECIPES, BUILD_STRUCTURES, BARTER_STOCK, NPC_DIALOGUES } from '../gameplay/rpgSystems.js';
+import { OMEN_DECK } from '../gameplay/corruptionOmens.js';
 
 function itemSpriteUrl(id) {
   const map = {
@@ -25,10 +26,16 @@ function itemSpriteUrl(id) {
     wep_grenade: '/openworld/assets/hnd/hbmaa0.png',
     wep_staff: '/openworld/assets/hnd/dstfa0.png',
     wep_basilissa: '/openworld/assets/hnd/clwra0.png',
-    wep_biomech_repeater: '/openworld/assets/spr/biomech_repeater.png',
-    eldritch_antler: '/openworld/assets/spr/eldritch_wendigo.png',
-    star_ichor: '/openworld/assets/spr/star_leviathan.png',
-    whiskey: '/openworld/assets/spr/whiskey_btl.png',
+    wep_drla_hells_reign: '/openworld/assets/spr/drla_hells_reign.png',
+    relic_life_leech: '/openworld/assets/spr/bloom_life_leech.png',
+    bloom_beast_fang: '/openworld/assets/spr/bloom_beast_w1.png',
+    tchernobog_sigil: '/openworld/assets/spr/bloom_tchernobog_w1.png',
+    mod_power: '/openworld/assets/spr/drla_mod_power.png',
+    mod_bulk: '/openworld/assets/spr/drla_mod_bulk.png',
+    mod_agility: '/openworld/assets/spr/drla_mod_agility.png',
+    mod_tech: '/openworld/assets/spr/drla_mod_tech.png',
+    mod_silver: '/openworld/assets/spr/drla_mod_exotic.png',
+    whiskey: '/openworld/assets/spr/fist_whiskey_bottle.png',
     snake_oil: '/openworld/assets/spr/snake_oil.png',
     raw_meat: '/openworld/assets/spr/turkey_food.png',
     cooked_meat: '/openworld/assets/spr/turkey_food.png',
@@ -179,7 +186,7 @@ export class WesternHud {
       crafting: 'Camp Workbench, Construction, Modpacks & Occult Relics',
       map: 'Unified Frontier Atlas — 16 Connected Regions (Physical Travel)',
       quests: 'Bounties, Quests & Kenshi Frontier World States',
-      bounties: 'Frontier Wanted & Cosmic Horror Bounty Board',
+      bounties: 'Frontier Bounty Board',
       dialogue: 'Frontier Parley & Barter Ledger',
     };
     this.ledgerTitleEl.textContent = titles[this.activeTab] || 'Frontier Ledger';
@@ -194,17 +201,12 @@ export class WesternHud {
   _renderBountyBoard(snap) {
     const dir = snap.director;
     const activeB = dir.getActiveBounty();
-    const sprFor = (kind) => {
-      if (kind === 'eldritch_wendigo') return '/openworld/assets/spr/eldritch_wendigo.png';
-      if (kind === 'hollow_preacher') return '/openworld/assets/spr/hollow_preacher.png';
-      if (kind === 'star_leviathan') return '/openworld/assets/spr/star_leviathan.png';
-      return `/openworld/assets/spr/${kind}_w1.png`;
-    };
+    const sprFor = (kind) => `/openworld/assets/spr/${kind}_w1.png`;
     this.ledgerBodyEl.innerHTML = `
       <div class="ledger-summary-bar">
         <span>Active Contract: <b>${activeB ? `${activeB.title} (${activeB.status.toUpperCase()})` : 'None — pick a WANTED notice below'}</b></span>
         <span>Purse: <b>$${dir.gold}</b></span>
-        <span>Void-Spine Relic: <b>${snap.inventory.has('wep_biomech_repeater') ? 'OWNED (+35% Occult Firepower)' : 'Bounty Boss Trophy'}</b></span>
+        <span>DRLA Hell's Reign Relic: <b>${snap.inventory.has('wep_drla_hells_reign') ? 'OWNED (+35% Occult Firepower)' : 'Bounty Boss Trophy'}</b></span>
       </div>
       <div class="bounty-grid">
         ${FRONTIER_BOUNTIES.map((b) => {
@@ -217,8 +219,8 @@ export class WesternHud {
               : st.status === 'active'
                 ? `<button class="ww-btn-sm" style="border-color:#ff7e5f;color:#ffccb8;" data-accept-bounty="${b.id}">ACTIVE · TRACKING (${dist}m)</button>`
                 : `<button class="ww-btn-sm" style="background:#c68834;color:#1a0f06;font-weight:bold;" data-accept-bounty="${b.id}">ACCEPT CONTRACT</button>`;
-          const rewardLabel = b.rewardItem === 'wep_biomech_repeater'
-            ? `$${b.rewardGold} + ${b.rewardXp} XP + Void-Spine Repeater Relic`
+          const rewardLabel = b.rewardItem === 'wep_drla_hells_reign'
+            ? `$${b.rewardGold} + ${b.rewardXp} XP + Hell's Reign Relic (DRLA)`
             : `$${b.rewardGold} + ${b.rewardXp} XP + ${b.rewardQty}× ${ITEM_DEFS[b.rewardItem]?.name || b.rewardItem}`;
           return `
             <div class="bounty-poster ${st.status}">
@@ -620,6 +622,19 @@ export class WesternHud {
             <span class="inv-name">Guns: ${Math.round(rpg.skills.guns)} · Barter: ${Math.round(rpg.skills.barter)} · Survival: ${Math.round(rpg.skills.survival)} · Occult: ${Math.round(rpg.skills.occult)}</span>
             <div class="inv-desc">Used in NPC dialogue skill checks across Dustwater Crossing, El Passo & Fort Rio Lobo!</div>
           </div></div>
+
+          <h4 style="margin-top:14px;">Corruption Omens Deck (Corruption Cards v5.5)</h4>
+          ${OMEN_DECK.slice(0, 4).map((o) => {
+            const art = `/openworld/assets/spr/${o.artSpr || 'ccard_01'}.png`;
+            return `
+              <div class="inv-row">
+                <img class="inv-spr" src="${art}" alt="${o.name}" style="width:36px;height:44px;object-fit:contain;image-rendering:pixelated;" />
+                <div class="inv-main">
+                  <span class="inv-name">${o.name} (Tier ${o.tier})</span>
+                  <div class="inv-desc">${o.counterplay}</div>
+                </div>
+              </div>`;
+          }).join('')}
         </div>
       </div>
     `;
@@ -1133,7 +1148,7 @@ export class WesternHud {
         const ammoInfo = AMMO_TYPES[weapons.selectedAmmoType];
         cylHtml = `<div class="cyl-row">${dots} <span class="cyl-tag">${ammoInfo.label} [T] · ${weapons.revolverCocked ? 'COCKED' : 'HAMMER [V]'}</span></div>`;
       }
-      const relicBadge = state.inventory.has('wep_biomech_repeater') ? '<span style="color:#6ef0a4;font-size:11px;margin-left:5px;">★ VOID-SPINE</span>' : '';
+      const relicBadge = state.inventory.has('wep_drla_hells_reign') ? '<span style="color:#6ef0a4;font-size:11px;margin-left:5px;">★ HELL\'S REIGN</span>' : '';
       const srcTag = relicBadge ? relicBadge : `<span class="wp-src">${(def.source || 'FRONTIER').replace('High Noon Drifter', 'HND')}</span>`;
       this.hudWeaponEl.innerHTML = `
         <div class="wp-top-row">

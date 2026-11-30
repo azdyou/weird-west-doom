@@ -674,7 +674,8 @@ class UnifiedWeirdWestGame {
     const effectiveSilver = isSilver || !!(eqWepStats && eqWepStats.silverBonus);
     if (e.occult && (effectiveSilver || mod.id === 'silver_barrel')) mult *= 1.45;
     if (e.occult && this.director.hasArtifact('preacher_rosary')) mult *= 1.35;
-    if (e.occult && this.inventory.has('wep_biomech_repeater')) mult *= 1.35; // Void-Spine Lever Repeater Cosmic Relic!
+    if (e.occult && this.inventory.has('wep_drla_hells_reign')) mult *= 1.35; // DOOMRL Arsenal Hell's Reign Demonic Relic!
+    if (e.occult && this.inventory.has('relic_life_leech')) mult *= 1.25;     // BLOOM Cabal Life Leech Relic!
     if (this.player.crouching && !e.alerted) mult *= 1.75; // Blood West Stealth Ambush Crit!
     // ULTRAKILL Whip-Parry Stagger Counter-Damage Multiplier (1.75x!)
     if ((e.staggerTimer || 0) > 0 && (e.counterMult || 1.0) > 1.0) {

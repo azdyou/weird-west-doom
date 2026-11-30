@@ -1,19 +1,25 @@
 # MASTER ASSET REGISTRY — THE WEIRD WEST
 
-## Sprint 1 Production Additions (2026-11-26 — Original Weird West / Cosmic Horror Coherent Family)
-Processed via `tools/process_weird_west_assets.py` (strict `#FF00FF` flood-fill keying, 2-pass edge de-fringing, `0` pink pixels, exact natural aspect ratios, palette-quantized PNGs totaling `123.6 KB`, registered in `web/openworld/assets/spr/spr_manifest.json`, live-verified in WebGL2 & Playwright).
+## Authentic Mod Asset Expansion (2026-11-26 — 100% Real User-Provided Sources; ZERO AI Assets)
+All 21 AI-generated sprites from commit `41d4cd9` and `tools/process_weird_west_assets.py` were permanently removed. Replaced with **34 authentic sprites (`116.9 KB`) + 3 authentic interior wall textures (`7.7 KB`)** extracted directly via `tools/extract_real_mod_assets.py` from the user's real staged mod sources (`spr_manifest.json` -> `253` sprites, `325` GPU textures, `0` AI assets, `0` failed loads).
 
-| Asset Key(s) | Category | Dimensions | Size | In-Game Placement & Usage | Licensing / Status |
-|---|---|---|---|---|---|
-| `eldritch_wendigo` (`_w1`, `_w2`, `_atk`, `_dead`) | Cosmic Horror Monster | `83×168` / `115×168` | 25.3 KB | Weeping Cross, Pine Timber, Bounty Contract #1 (`wendigo_rend` lunge + blink) | Original AI-assisted & hand-processed · `Verified complete` |
-| `hollow_preacher` (`_w1`, `_w2`, `_atk`, `_dead`) | Cosmic Horror Cultist | `96×160` | 23.6 KB | Tempio Diablo, Eschaton Monolith, Bounty Contract #2 (`preacher_censer_hex` + heal/summon) | Original AI-assisted & hand-processed · `Verified complete` |
-| `star_leviathan` (`_w1`, `_w2`, `_atk`, `_dead`) | Cosmic Horror Boss | `108×192` | 43.9 KB | Eschaton Monolith Boss, Bounty Contract #3 (`460 HP`, `4.4m`, `leviathan_star_maw` + cluster barrage) | Original AI-assisted & hand-processed · `Verified complete` |
-| `bounty_board` | Town Interactive Prop | `121×160` | 8.6 KB | Mounted outside every Frontier Town Sheriff Jail (`[E]` opens Bounty Board modal) | Original AI-assisted & hand-processed · `Verified complete` |
-| `saloon_chandelier` | Interior Light Prop | `144×127` | 5.9 KB | Ceiling-mounted inside enterable Saloons & Hotels with warm amber point light | Original AI-assisted & hand-processed · `Verified complete` |
-| `saloon_bottles` | Interior Architectural Prop | `168×125` | 8.5 KB | Mounted arched-mirror back-bar whiskey/absinthe shelves behind enterable Saloon bars | Original AI-assisted & hand-processed · `Verified complete` |
-| `saloon_swing_doors` | Interior Doorway Prop | `144×111` | 5.7 KB | Framed walkable batwing saloon doors across enterable Saloon entrances | Original AI-assisted & hand-processed · `Verified complete` |
-| `street_lamp` | Town Street Fixture | `27×160` | 2.1 KB | 4 grounded cast-iron oil streetlamps lining Main Street of every frontier town | Original AI-assisted & hand-processed · `Verified complete` |
-| `biomech_repeater` | Occult Trophy Relic | `160×40` | 3.0 KB | Reward for slaying Star-Spawned Railroad Leviathan (`wep_biomech_repeater`, `+35%` Occult Firepower + Winchester unlock) | Original AI-assisted & hand-processed · `Verified complete` |
+| Asset Key(s) | Exact Source Mod | Original Source File(s) | Size | In-Game Placement & Usage |
+|---|---|---|---|---|
+| `bloom_beast_w1/w2/atk/dead` | **BLOOM** (`BloomProject`) | `Monsters/Blood/Beast/BESWA1,BESWC1,BESCG1,BESDF0.png` | 14.8 KB | Weeping Cross, Pine Timber, Bounty Contract #1 (`Blood Beast Stalker`) |
+| `bloom_phantasm_w1/w2/atk/dead` | **BLOOM** (`BloomProject`) | `Monsters/Blood/Phantasm/PHANA1,PHANC1,PHANI1,PHANO0.png` | 21.3 KB | Tempio Diablo, Eschaton Monolith, Bounty Contract #2 (`Scythe Phantasm`) |
+| `bloom_tchernobog_w1/w2/atk/dead` | **BLOOM** (`BloomProject`) | `Monsters/Blood/Tchernobog/TCHRA1,TCHRD1,TCHRJ1,TCHRQ0.png` | 27.9 KB | Eschaton Monolith Boss, Bounty Contract #3 (`Tchernobog, The Dark God`, `460 HP`) |
+| `bloom_gargoyle_w1/w2/atk/dead` | **BLOOM** (`BloomProject`) | `Monsters/Blood/Gargoyles/BGARA1,BGARC1,BGARG1,BGARR0.png` | 19.4 KB | Tempio Diablo & Eschaton Monolith flying winged gargoyle |
+| `bloom_chandelier` | **BLOOM** (`BloomProject`) | `Lights/OILMA0.png` (`46×128`) | 1.5 KB | Hanging brass candle chandelier inside enterable Saloons & Hotels |
+| `bloom_candelabra` | **BLOOM** (`BloomProject`) | `Lights/XANDA0.png` (`26×45`) | 1.2 KB | Lit brass 3-candle candelabra on Saloon bar, poker table, and General Store counter |
+| `bloom_street_lamp` | **BLOOM** (`BloomProject`) | `Lights/XLP2A0.png` (`15×75`) | 1.2 KB | 4 grounded cast-iron oil street lamps lining Main Street of every frontier town |
+| `bloom_life_leech` | **BLOOM** (`BloomProject`) | `Items/LLSPA0.png` (`16×82`) | 1.4 KB | `relic_life_leech` (`Cabal Life Leech Staff`, `+25%` Occult Firepower) |
+| `fist_swing_doors` | **A Fistful of GZDoom** | `textures/SALDOR1.png` (`64×110`) | 2.8 KB | Authentic slatted batwing saloon swinging doors across enterable Saloon entrances |
+| `fist_whiskey_bottle` | **A Fistful of GZDoom** | `sprites/Whiskey/whisA0.png` (`12×28`) | 1.1 KB | Whiskey bottles placed on Saloon bar counter & poker tables + Inventory icon |
+| `fist_wanted` & `fist_bottles` | **A Fistful of GZDoom** | `hires/WANTED1.png`, `hires/BOTTLES.png` | (existing tex) | Mounted on real 3D timber-frame Frontier Bounty Board & Saloon back-bar shelf wall |
+| `dbp_saloon_pic`, `dbp_gun_rack`, `dbp_bank_safe` | **DBP30** (`DBP30.WAD`) | `MFPANPIC.png`, `MFGUNS.png`, `MFSAFE.png` | 7.7 KB | Saloon framed painting, General Store Winchester gun rack, Sheriff's Jail steel safe |
+| `drla_hells_reign` | **DOOMRL Arsenal 1.1.5** | `weapons/demonic/hellsreign/HELRA0.png` | 5.8 KB | `wep_drla_hells_reign` (`Hell's Reign Demonic Relic`, Tchernobog Boss Bounty Reward) |
+| `drla_mod_power/bulk/agility/tech/exotic` | **DOOMRL Arsenal 1.1.5** | `modpacks/{PMOD,BMOD,AMOD,TMOD,SMOD}A0.png` | 4.9 KB | Inventory & Workbench icons for `[P]`, `[B]`, `[A]`, `[T]`, `[S]` Modpacks |
+| `ccard_01/02/04/05/06/15` | **Corruption Cards v5.5** | `graphics/cards/CARD{01,02,04,05,06,15}.png` | 16.5 KB | Authentic Corruption Omen Card artwork rendered in Quests & Omens Ledger |
 
 ---
  (UNIFIED OPEN-WORLD RPG)

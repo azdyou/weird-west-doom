@@ -623,7 +623,7 @@ export class FrontierRenderer {
       'fist_saloon', 'fist_bank', 'fist_bankwin', 'fist_general', 'fist_gunsmith',
       'fist_hotel', 'fist_jail', 'fist_jailbars', 'fist_wanted', 'fist_planks',
       'fist_corral', 'fist_bottles', 'fist_woodwin', 'fist_adobe', 'fist_door', 'fist_track',
-      'dbp_hotel', 'dbp_jail', 'dbp_corral',
+      'dbp_hotel', 'dbp_jail', 'dbp_corral', 'dbp_saloon_pic', 'dbp_gun_rack', 'dbp_bank_safe',
       'surv_craft', 'surv_furnace', 'surv_woodbox', 'surv_stonebox', 'surv_bed',
       'bark_pine', 'bark_oak', 'bark_dead', 'stump_top',
       'di_hell_wall', 'di_hell_trim', 'di_tech_wall', 'di_stone_wall', 'di_brick_wall',

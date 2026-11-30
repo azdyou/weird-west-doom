@@ -221,10 +221,11 @@ export const ENEMY_ARCHETYPE_MAP = Object.freeze({
   r667_shadow:      { archetype: 'teleporter',       attacks: ['void_blink_strike', 'di_nightmare_salvo'], clearance: 0.58 },
   r667_priest:      { archetype: 'summoner',         attacks: ['summon_vermin', 'di_hellfire_spread', 'ally_heal_chant'], clearance: 0.64 },
   r667_incarnate:   { archetype: 'stalker',          attacks: ['sound_lunge', 'di_cluster_barrage', 'heavy_stomp', 'void_blink_strike'], clearance: 0.95 },
-  // Original Weird West Cosmic Horrors (Custom Retro Pixel-Art Bestiary!)
-  eldritch_wendigo: { archetype: 'stalker',          attacks: ['wendigo_rend', 'void_blink_strike', 'claw_swipe'], clearance: 0.72, displayName: 'Antlered Wendigo' },
-  hollow_preacher:  { archetype: 'support',          attacks: ['preacher_censer_hex', 'ally_heal_chant', 'summon_vermin'], clearance: 0.68, displayName: 'Hollow Preacher' },
-  star_leviathan:   { archetype: 'heavy_bruiser',    attacks: ['leviathan_star_maw', 'di_cluster_barrage', 'heavy_stomp', 'preacher_censer_hex'], clearance: 1.25, displayName: 'Star-Spawned Railroad Leviathan' },
+  // Authentic BLOOM (Monolith Blood + DOOM) Cosmic Horrors & Bosses!
+  bloom_beast:      { archetype: 'stalker',          attacks: ['wendigo_rend', 'void_blink_strike', 'claw_swipe'], clearance: 0.72, displayName: 'Blood Beast Stalker' },
+  bloom_phantasm:   { archetype: 'support',          attacks: ['preacher_censer_hex', 'ally_heal_chant', 'summon_vermin'], clearance: 0.68, displayName: 'Scythe Phantasm' },
+  bloom_gargoyle:   { archetype: 'aerial_attacker',  attacks: ['aerial_swoop', 'di_hellfire_spread'], clearance: 0.72, displayName: 'Abyssal Stone Gargoyle' },
+  bloom_tchernobog: { archetype: 'heavy_bruiser',    attacks: ['leviathan_star_maw', 'di_cluster_barrage', 'heavy_stomp', 'preacher_censer_hex'], clearance: 1.25, displayName: 'Tchernobog, The Dark God' },
 });
 
 // Authentic DOOM Infinite Monster Traits ported directly from ZSCRIPT/zConstants.zsc (MTRAIT_*)!

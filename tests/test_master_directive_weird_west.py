@@ -36,26 +36,37 @@ def run_suite():
         page.click("#btn-new-game")
         page.wait_for_timeout(900)
 
-        # ---- M01: All 21 New Production Sprites Loaded Cleanly in WebGL2 ----
+        # ---- M01: All 34 Authentic Community Mod Sprites + 3 DBP30 Textures Loaded & ZERO AI Assets ----
         m01 = page.evaluate("""() => {
             const app = window.__WEIRD_WEST__._app;
             const req = [
-                'eldritch_wendigo','eldritch_wendigo_w1','eldritch_wendigo_w2','eldritch_wendigo_atk','eldritch_wendigo_dead',
-                'hollow_preacher','hollow_preacher_w1','hollow_preacher_w2','hollow_preacher_atk','hollow_preacher_dead',
-                'star_leviathan','star_leviathan_w1','star_leviathan_w2','star_leviathan_atk','star_leviathan_dead',
+                'bloom_beast_w1','bloom_beast_w2','bloom_beast_atk','bloom_beast_dead',
+                'bloom_phantasm_w1','bloom_phantasm_w2','bloom_phantasm_atk','bloom_phantasm_dead',
+                'bloom_tchernobog_w1','bloom_tchernobog_w2','bloom_tchernobog_atk','bloom_tchernobog_dead',
+                'bloom_gargoyle_w1','bloom_gargoyle_w2','bloom_gargoyle_atk','bloom_gargoyle_dead',
+                'bloom_chandelier','bloom_candelabra','bloom_street_lamp','bloom_life_leech',
+                'fist_swing_doors','fist_whiskey_bottle',
+                'drla_hells_reign','drla_mod_power','drla_mod_bulk','drla_mod_agility','drla_mod_tech','drla_mod_exotic',
+                'ccard_01','ccard_02','ccard_04','ccard_05','ccard_06','ccard_15',
+                'dbp_saloon_pic','dbp_gun_rack','dbp_bank_safe','fist_wanted','fist_bottles'
+            ];
+            const forbiddenAi = [
+                'eldritch_wendigo','hollow_preacher','star_leviathan',
                 'bounty_board','saloon_chandelier','saloon_bottles','saloon_swing_doors','street_lamp','biomech_repeater'
             ];
             const missing = req.filter(k => !app.renderer.textures.has(k));
             const badMeta = req.filter(k => {
                 const m = app.renderer.textureMeta.get(k);
-                return !m || m.w < 16 || m.h < 16;
+                return !m || m.w < 12 || m.h < 12;
             });
+            const leftoverAi = forbiddenAi.filter(k => app.renderer.textures.has(k));
             return {
                 totalTextures: app.renderer.textures.size,
                 failedLoads: app.renderer.failedAssetLoads,
                 missing,
                 badMeta,
-                pass: missing.length === 0 && badMeta.length === 0 && app.renderer.failedAssetLoads.length === 0
+                leftoverAi,
+                pass: missing.length === 0 && badMeta.length === 0 && leftoverAi.length === 0 && app.renderer.failedAssetLoads.length === 0
             };
         }""")
         results["M01_assets_loaded"] = m01
@@ -72,12 +83,13 @@ def run_suite():
         }""")
         results["M07_starter_revolver_only"] = m07
 
-        # ---- Capture Shot 1: Dustwater Main Street + Streetlamps + Bounty Board + Redesigned RDR HUD ----
+        # ---- Capture Shot 1: Dustwater Main Street + BLOOM Streetlamps + 3D Fistful Bounty Board + RDR HUD ----
         page.evaluate("""() => {
             const ww = window.__WEIRD_WEST__;
             ww._app.minuteOfDay = 10 * 60 + 20;
-            ww.moveTo(-2.5, 4.5, 0);
-            ww.aimAt(-13.5, 3.2, -6.5);
+            ww._app.hud.toastTimer = 0;
+            ww.moveTo(-3.2, 2.2, 0);
+            ww.aimAt(-8.4, 8.1, 6.8);
         }""")
         page.wait_for_timeout(450)
         page.screenshot(path=os.path.join(SHOT_DIR, "01_dustwater_mainstreet_hud.jpg"), type="jpeg", quality=85)
@@ -143,11 +155,11 @@ def run_suite():
             const goldBefore = app.director.gold;
             const silverBefore = app.inventory.count('ammo_silver');
 
-            // Accept Wendigo bounty via UI button!
-            const acceptBtn = document.querySelector('[data-accept-bounty="bounty_wendigo"]');
+            // Accept Blood Beast (BLOOM) bounty via UI button!
+            const acceptBtn = document.querySelector('[data-accept-bounty="bounty_beast"]');
             if (acceptBtn) acceptBtn.click();
             const activeAfterAccept = app.director.activeBountyId;
-            const spawnedTarget = app.director.enemies.find(e => e.bountyId === 'bounty_wendigo');
+            const spawnedTarget = app.director.enemies.find(e => e.bountyId === 'bounty_beast');
 
             // Close modal briefly to check active HUD bounty ribbon!
             ww.closeLedger();
@@ -164,14 +176,14 @@ def run_suite():
             if (spawnedTarget) {
                 const idx = app.director.enemies.indexOf(spawnedTarget);
                 app.director.killEnemy(idx, app.stateStore, app.rpg, null);
-                completedAfterKill = app.director.bounties.bounty_wendigo.status === 'completed';
+                completedAfterKill = app.director.bounties.bounty_beast.status === 'completed';
             }
 
             // Re-open Bounty Board & Claim reward!
             ww.openBountyBoard();
-            const claimBtn = document.querySelector('[data-claim-bounty="bounty_wendigo"]');
+            const claimBtn = document.querySelector('[data-claim-bounty="bounty_beast"]');
             if (claimBtn) claimBtn.click();
-            const claimedStatus = app.director.bounties.bounty_wendigo.status;
+            const claimedStatus = app.director.bounties.bounty_beast.status;
             const goldGain = app.director.gold - goldBefore;
             const silverGain = app.inventory.count('ammo_silver') - silverBefore;
             ww.closeLedger();
@@ -181,46 +193,50 @@ def run_suite():
                 targetSpawned: !!spawnedTarget,
                 ribbonVisible, completedAfterKill, claimedStatus,
                 goldGain, silverGain,
-                pass: tabOpen && postersCount === 4 && activeAfterAccept === 'bounty_wendigo'
+                pass: tabOpen && postersCount === 4 && activeAfterAccept === 'bounty_beast'
                       && !!spawnedTarget && ribbonVisible && completedAfterKill
                       && claimedStatus === 'claimed' && goldGain >= 180 && silverGain >= 18
             };
         }""")
         results["M03_bounty_board_loop"] = m03
 
-        # ---- M04: Cosmic Horror Enemies & Abyssal Railroad Boss + Void-Spine Repeater Relic ----
+        # ---- M04: Authentic BLOOM Cosmic Horrors & Tchernobog Boss + DRLA Hell's Reign Relic ----
         m04 = page.evaluate("""() => {
             const ww = window.__WEIRD_WEST__;
             const app = ww._app;
-            // Stage a crisp golden-afternoon close-up Cosmic Horror trio showcase!
+            // Stage a crisp golden-afternoon close-up BLOOM Bestiary showcase!
             app.minuteOfDay = 15 * 60 + 20;
             app.hud.toastTimer = 0; // clear previous toast for crisp visual framing
-            ww.moveTo(42, -56, 0);
+            ww.moveTo(42, -55, 0);
             app.director.enemies = [];
-            const wendigo = ww.spawnEnemyKind('eldritch_wendigo', 38.6, -63.2, false);
-            const preacher = ww.spawnEnemyKind('hollow_preacher', 45.4, -63.0, false);
-            const leviathan = ww.spawnEnemyKind('star_leviathan', 42.0, -65.8, true);
-            wendigo.atkPoseTimer = 1.8;
-            ww.aimAt(42.0, leviathan.wy + 2.0, -64.5);
+            const beast = ww.spawnEnemyKind('bloom_beast', 37.8, -62.5, false);
+            const phantasm = ww.spawnEnemyKind('bloom_phantasm', 46.2, -62.4, false);
+            const gargoyle = ww.spawnEnemyKind('bloom_gargoyle', 45.0, -66.0, false);
+            const tchernobog = ww.spawnEnemyKind('bloom_tchernobog', 41.6, -65.5, true);
+            beast.atkPoseTimer = 1.8;
+            tchernobog.atkPoseTimer = 1.8;
+            ww.aimAt(42.0, tchernobog.wy + 2.0, -64.5);
 
-            // Also verify claiming Leviathan bounty grants Void-Spine Repeater + unlocks Winchester!
-            app.director.bounties.bounty_leviathan.status = 'completed';
-            const claimRes = ww.claimBounty('bounty_leviathan');
-            const hasRepeaterRelic = app.inventory.has('wep_biomech_repeater');
+            // Also verify claiming Tchernobog bounty grants DRLA Hell's Reign Relic + unlocks Winchester!
+            app.director.bounties.bounty_tchernobog.status = 'completed';
+            const claimRes = ww.claimBounty('bounty_tchernobog');
+            const hasDrlaRelic = app.inventory.has('wep_drla_hells_reign');
             const unlockedWinch = app.inventory.has('wep_winchester');
 
             return {
-                wendigoArch: wendigo.archetype?.id || wendigo.archetypeId || null,
-                preacherArch: preacher.archetype?.id || preacher.archetypeId || null,
-                leviathanBoss: !!leviathan.boss,
-                leviathanHp: leviathan.maxHp,
-                leviathanH: leviathan.h,
+                beastArch: beast.archetype?.id || beast.archetypeId || null,
+                phantasmArch: phantasm.archetype?.id || phantasm.archetypeId || null,
+                gargoyleArch: gargoyle.archetype?.id || gargoyle.archetypeId || null,
+                tchernobogBoss: !!tchernobog.boss,
+                tchernobogHp: tchernobog.maxHp,
+                tchernobogH: tchernobog.h,
                 claimOk: claimRes.ok,
-                hasRepeaterRelic,
+                hasDrlaRelic,
                 unlockedWinch,
-                pass: wendigo.kind === 'eldritch_wendigo' && preacher.kind === 'hollow_preacher'
-                      && leviathan.kind === 'star_leviathan' && !!leviathan.boss && leviathan.maxHp >= 400
-                      && hasRepeaterRelic && unlockedWinch
+                pass: beast.kind === 'bloom_beast' && phantasm.kind === 'bloom_phantasm'
+                      && gargoyle.kind === 'bloom_gargoyle' && tchernobog.kind === 'bloom_tchernobog'
+                      && !!tchernobog.boss && tchernobog.maxHp >= 400
+                      && hasDrlaRelic && unlockedWinch
             };
         }""")
         page.wait_for_timeout(450)
@@ -264,7 +280,7 @@ def run_suite():
             ww._app.minuteOfDay = 10 * 60 + 30;
             ww.moveTo(-2.5, 4.5, 0);
             ww.aimAt(-13.5, 3.2, -6.5);
-            ww.acceptBounty('bounty_preacher');
+            ww.acceptBounty('bounty_phantasm');
         }""")
         for vw, vh in [(1024, 768), (1280, 720), (1920, 1080)]:
             page.set_viewport_size({"width": vw, "height": vh})
@@ -306,10 +322,10 @@ def run_suite():
 
     # Build a 2x3 Visual Inspection Contact Sheet (outside git!)
     shot_files = [
-        ("01_dustwater_mainstreet_hud.jpg", "1. Dustwater Main St · Lamps · Bounty Board · RDR HUD"),
-        ("02_saloon_interior_walkin.jpg",   "2. Walkable Saloon Interior · Back-Bar · Chandelier · Piano"),
-        ("03_bounty_board_ui.jpg",          "3. Interactive Frontier Bounty Board Modal"),
-        ("04_cosmic_horror_encounter.jpg",  "4. Cosmic Horrors: Wendigo · Preacher · Star Leviathan"),
+        ("01_dustwater_mainstreet_hud.jpg", "1. Dustwater Main St · BLOOM Lamps · 3D Fistful Bounty Board"),
+        ("02_saloon_interior_walkin.jpg",   "2. Saloon Interior · Fistful Doors/Bottles · BLOOM Chandelier"),
+        ("03_bounty_board_ui.jpg",          "3. Interactive Bounty Board (Authentic BLOOM & DRLA Assets)"),
+        ("04_cosmic_horror_encounter.jpg",  "4. BLOOM Horrors: Beast · Phantasm · Gargoyle · Tchernobog"),
         ("05_mine_headframe_braced.jpg",    "5. Braced Mine Headframe Winch Derrick (Zero Floating)"),
         ("06_hud_1024x768_clean.jpg",       "6. RDR Brass/Leather HUD at 1024x768 (Zero Overlap)"),
     ]
