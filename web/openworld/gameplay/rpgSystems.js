@@ -14,29 +14,47 @@ export const FACTIONS = [
 ];
 
 export const CRAFTING_RECIPES = [
-  { id: 'craft_lead',      name: 'Cast .45 Lead Rounds (x12)',        in: { iron_ore: 1 },                  out: { ammo_lead: 12 },      desc: 'Smelt raw Iron Ore into 12 brass .45 cartridges.' },
-  { id: 'craft_silver',    name: 'Cast .45 Silver Rounds (x8)',       in: { silver_ore: 1 },                out: { ammo_silver: 8 },     desc: 'Pure silver cartridges (+75% vs Occult & Undead).' },
-  { id: 'craft_salt',      name: 'Consecrate Salt Loads (x10)',       in: { coal: 1, wild_berries: 1 },     out: { ammo_salt: 10 },      desc: 'Blessed alkali loads that stagger supernatural foes.' },
-  { id: 'craft_shells',    name: 'Press 12ga Buckshot Shells (x8)',   in: { iron_ore: 1, coal: 1 },         out: { ammo_shells: 8 },     desc: 'Heavy shells for Winchester & Coachgun.' },
-  { id: 'craft_arrows',    name: 'Fletch Hunting Arrows (x10)',       in: { timber: 1 },                    out: { ammo_arrows: 10 },    desc: 'Silent arrows for the Frontier Bow.' },
-  { id: 'craft_grenades',  name: 'Pack Frontier Dynamite (x2)',       in: { coal: 2, iron_ore: 1 },         out: { ammo_grenades: 2 },   desc: 'High-explosive charges for grenades & TNT chains.' },
-  { id: 'craft_tonic',     name: 'Brew Frontier Salve Tonic',         in: { timber: 1, silver_ore: 1 },     out: { frontier_tonic: 1 },  desc: 'Restores +45 HP & +35 Stamina.' },
-  { id: 'craft_roast',     name: 'Cook Campfire Roast Ration',        in: { raw_meat: 1 },                  out: { roast_turkey: 1 },    desc: 'Cook hunted frontier meat (+55 Hunger, +28 HP).' },
-  { id: 'craft_berries',   name: 'Mash Survivalism Berry Mash',       in: { wild_berries: 2 },              out: { berry_mash: 1 },      desc: 'Restores +32 Hunger & +18 HP.' },
+  // --- SURVIVALISM FURNACE SMELTING (furnace.acs — requires fueled Furnace!) ---
+  { id: 'smelt_iron',      station: 'furnace',   name: 'Smelt Iron Ingot (x2)',             in: { iron_ore: 2, coal: 1 },         out: { iron_ingot: 2 },      desc: 'Smelt raw Iron Ore in a fueled Furnace into forged Iron Ingots.' },
+  { id: 'smelt_silver',    station: 'furnace',   name: 'Purify Silver Ingot (x2)',          in: { silver_ore: 2, coal: 1 },       out: { silver_ingot: 2 },    desc: 'Refine pure Silver Ore in a fueled Furnace for anti-occult forging.' },
+  { id: 'craft_lead',      station: 'furnace',   name: 'Cast .45 Lead Rounds (x12)',        in: { iron_ore: 1 },                  out: { ammo_lead: 12 },      desc: 'Cast raw Iron Ore into 12 brass .45 cartridges.' },
+  { id: 'craft_silver',    station: 'furnace',   name: 'Cast .45 Silver Rounds (x8)',       in: { silver_ore: 1 },                out: { ammo_silver: 8 },     desc: 'Pure silver cartridges (+75% vs Occult & Undead).' },
+  { id: 'craft_shells',    station: 'furnace',   name: 'Press 12ga Buckshot Shells (x8)',   in: { iron_ore: 1, coal: 1 },         out: { ammo_shells: 8 },     desc: 'Heavy brass shells for Winchester & Coachgun.' },
+  // --- SURVIVALISM WORKBENCH CRAFTING (crafting.acs — weapons, ammo & DRLA modpacks!) ---
+  { id: 'craft_bow',       station: 'workbench', name: 'Craft Frontier Hunting Bow',        in: { timber: 4, pelt: 2 },           out: { wep_bow: 1, ammo_arrows: 12 }, desc: 'Hand-carved silent hardwood hunting bow + 12 fletched arrows.' },
+  { id: 'craft_boomerang', station: 'workbench', name: 'Craft Returning Boomerang',         in: { timber: 3, iron_ingot: 1 },     out: { wep_boomerang: 1 },   desc: 'Weighted frontier boomerang that slices foes & sweeps loot.' },
+  { id: 'craft_grenade_wep', station: 'workbench', name: 'Assemble Frontier Grenade Pouch', in: { iron_ingot: 2, coal: 3 },       out: { wep_grenade: 1, ammo_grenades: 4 }, desc: 'Unlocks Frontier Grenades + 4 blackpowder charges.' },
+  { id: 'craft_smg_ammo',  station: 'workbench', name: 'Press Bandito SMG Clips (x24)',     in: { iron_ingot: 1, coal: 1 },       out: { ammo_smg: 24 },       desc: 'Rapid-fire brass cartridges for Dual Bandito SMGs.' },
+  { id: 'craft_salt',      station: 'workbench', name: 'Consecrate Salt Loads (x10)',       in: { coal: 1, wild_berries: 1 },     out: { ammo_salt: 10 },      desc: 'Blessed alkali loads that stagger supernatural foes.' },
+  { id: 'craft_grenades',  station: 'workbench', name: 'Pack Frontier Dynamite (x2)',       in: { coal: 2, iron_ore: 1 },         out: { ammo_grenades: 2 },   desc: 'High-explosive charges for grenades & TNT chains.' },
+  { id: 'craft_mod_power', station: 'workbench', name: 'Forge Power Modpack [P]',           in: { iron_ingot: 2, coal: 2 },       out: { mod_power: 1 },       desc: 'Consumable DRLA-inspired Modpack: +18% firepower or heavy armor plating.' },
+  { id: 'craft_mod_silver',station: 'workbench', name: 'Forge Occult Silver Modpack [S]',   in: { silver_ingot: 2, coal: 1 },     out: { mod_silver: 1 },      desc: 'Consecrated Weird West Modpack: +35% anti-occult damage & Assemblies.' },
+  // --- SURVIVALISM CAMPFIRE & HAND CRAFTING (basiccrafting.acs + DECORATE.FIRE!) ---
+  { id: 'craft_roast',     station: 'campfire',  name: 'Cook Campfire Roast Ration',        in: { raw_meat: 1 },                  out: { roast_turkey: 1 },    desc: 'Cook hunted frontier meat (+55 Hunger, +28 HP).' },
+  { id: 'craft_tonic',     station: 'campfire',  name: 'Brew Frontier Salve Tonic',         in: { timber: 1, silver_ore: 1 },     out: { frontier_tonic: 1 },  desc: 'Restores +45 HP & +35 Stamina.' },
+  { id: 'craft_arrows',    station: 'hand',      name: 'Fletch Hunting Arrows (x10)',       in: { timber: 1 },                    out: { ammo_arrows: 10 },    desc: 'Silent arrows for the Frontier Bow (hand-craftable anywhere).' },
+  { id: 'craft_berries',   station: 'hand',      name: 'Mash Survivalism Berry Mash',       in: { wild_berries: 2 },              out: { berry_mash: 1 },      desc: 'Restores +32 Hunger & +18 HP (hand-craftable anywhere).' },
 ];
 
-// Full Survivalism 3D Ghost Blueprint Construction Catalog (Rotatable, Validated, Dismantlable!)
+// Full Survivalism 3D Ghost Blueprint Construction Catalog
+// Grounded in asantoni/survivalism DECORATE.{BOXPLACER,CBOX,CDOOR,FURNACE,CRAFTING,FIRE}!
+// Every structure has real placement/slope validation, resource consumption, solid collision,
+// functional world interaction, dismantle material refund (~65%), and full save persistence!
 export const BUILD_STRUCTURES = [
-  { id: 'campfire',   name: 'Frontier Campfire',    radius: 1.4, cost: { timber: 2 },                         desc: 'Stone-ring fire pit for warmth, cooking & safe resting.' },
-  { id: 'bedroll',    name: 'Frontier Bedroll',     radius: 1.4, cost: { timber: 2, pelt: 1 },                desc: 'Quilted canvas bedroll to sleep through night & restore vitals.' },
-  { id: 'workbench',  name: 'Frontier Workbench',   radius: 1.6, cost: { timber: 4, iron_ore: 1 },            desc: 'Real 3D carpentry bench to craft ammo, tonics & gear anywhere.' },
-  { id: 'furnace',    name: 'Smelter Furnace',      radius: 1.5, cost: { iron_ore: 3, coal: 2 },              desc: 'Stone frontier forge smelting ore & radiating warm firelight.' },
-  { id: 'stash',      name: 'Shared Stash Chest',   radius: 1.4, cost: { timber: 3, iron_ore: 2 },            desc: 'Banded wooden Blood West shared storage trunk.' },
-  { id: 'barricade',  name: 'Timber Barricade',     radius: 1.8, cost: { timber: 3 },                         desc: 'Solid rotatable wooden breastwork blocking outlaw advance.' },
-  { id: 'lantern',    name: 'Brass Lantern Post',   radius: 1.0, cost: { timber: 1, iron_ore: 1 },            desc: 'Tall frontier timber post with warm night lantern.' },
-  { id: 'cabin',      name: 'Timber Frontier Cabin',radius: 2.8, cost: { timber: 6, iron_ore: 2 },            desc: 'Walk-in roofed timber shelter complete with bedroll & porch light!' },
-  { id: 'watchtower', name: 'Frontier Watchtower',  radius: 2.6, cost: { timber: 7, iron_ore: 2 },            desc: 'Elevated 4-leg timber lookout tower with beacon light.' },
-  { id: 'sapling',    name: 'Plant Pine Sapling',   radius: 1.0, cost: { timber: 1 },                         desc: 'Plants a living Survivalism sapling that grows into a choppable pine!' },
+  { id: 'campfire',   name: 'Frontier Campfire',    radius: 1.4, maxSlope: 0.45, cost: { timber: 2, stone: 2 },             role: 'cooking',   desc: 'Stone-ring fire pit for cooking roasts, warmth & safe resting.' },
+  { id: 'bedroll',    name: 'Frontier Bedroll',     radius: 1.4, maxSlope: 0.40, cost: { timber: 2, pelt: 1 },              role: 'rest',      desc: 'Quilted canvas bedroll to sleep through night & restore vitals.' },
+  { id: 'workbench',  name: 'Frontier Workbench',   radius: 1.6, maxSlope: 0.35, cost: { timber: 4, iron_ore: 1 },          role: 'crafting',  desc: 'Functional carpentry & gunsmithing bench for weapons, ammo & DRLA Modpacks.' },
+  { id: 'furnace',    name: 'Smelter Furnace',      radius: 1.5, maxSlope: 0.35, cost: { stone: 4, iron_ore: 2, coal: 1 },  role: 'smelting',  desc: 'Fueled stone frontier forge (load Coal/Timber) smelting ingots & silver rounds.' },
+  { id: 'stash',      name: 'Shared Stash Chest',   radius: 1.4, maxSlope: 0.40, cost: { timber: 3, iron_ore: 2 },          role: 'storage',   desc: 'Functional iron-banded storage chest linked to your Shared Stash.' },
+  { id: 'barricade',  name: 'Timber Defense Wall',  radius: 1.8, maxSlope: 0.50, cost: { timber: 3 },                       role: 'defense',   desc: 'Solid rotatable wooden breastwork blocking outlaw advance & gunfire.' },
+  { id: 'stone_wall', name: 'Stone Fort Wall',      radius: 1.8, maxSlope: 0.45, cost: { stone: 4 },                        role: 'defense',   desc: 'Heavy Survivalism masonry wall (DECORATE.CBOX Stone) with high durability.' },
+  { id: 'door',       name: 'Frontier Hinged Door', radius: 1.6, maxSlope: 0.40, cost: { timber: 3, iron_ore: 1 },          role: 'door',      desc: 'Toggleable Survivalism hinged timber door [E] (DECORATE.CDOOR) that swings open/shut!' },
+  { id: 'spikes',     name: 'Defense Spike Trap',   radius: 1.5, maxSlope: 0.45, cost: { timber: 2, iron_ore: 1 },          role: 'hazard',    desc: 'Sharpened perimeter stakes that damage & slow hostile raiders on contact!' },
+  { id: 'farm_plot',  name: 'Frontier Farm Plot',   radius: 1.7, maxSlope: 0.30, cost: { timber: 2, herb_seeds: 1 },        role: 'farming',   desc: 'Tilled soil plot that grows renewable Frontier Carrots & Wild Berries over time!' },
+  { id: 'lantern',    name: 'Brass Lantern Post',   radius: 1.0, maxSlope: 0.50, cost: { timber: 1, iron_ore: 1 },          role: 'light',     desc: 'Tall frontier timber post with warm night lantern.' },
+  { id: 'cabin',      name: 'Timber Frontier Cabin',radius: 2.8, maxSlope: 0.28, cost: { timber: 6, stone: 2, iron_ore: 2 },role: 'shelter',   desc: 'Walk-in roofed timber shelter complete with bedroll & porch light!' },
+  { id: 'watchtower', name: 'Frontier Watchtower',  radius: 2.6, maxSlope: 0.30, cost: { timber: 7, iron_ore: 2 },          role: 'lookout',   desc: 'Structurally braced 4-post timber lookout tower with ladder & beacon.' },
+  { id: 'sapling',    name: 'Plant Pine Sapling',   radius: 1.0, maxSlope: 0.50, cost: { timber: 1 },                       role: 'ecology',   desc: 'Plants a living Survivalism sapling that regrows into harvestable timber!' },
 ];
 
 // ============================================================================
@@ -365,10 +383,15 @@ for (const npc of Object.values(NPC_DIALOGUES)) {
 }
 
 export const BARTER_STOCK = [
+  // Acquirable Frontier Firearms & Weapons (Player starts ONLY with basic Revolver!)
+  'wep_winchester', 'wep_coachgun', 'wep_bow', 'wep_boomerang', 'wep_grenade',
+  // DRLA-Inspired Consumable Modpacks (NO classes!)
+  'mod_power', 'mod_bulk', 'mod_agility', 'mod_tech',
+  // Ammo, Supplies & Materials
   'ammo_lead', 'ammo_silver', 'ammo_salt', 'ammo_shells', 'ammo_smg',
   'ammo_arrows', 'ammo_grenades', 'ammo_fuel',
   'frontier_tonic', 'snake_oil', 'whiskey', 'roast_turkey', 'carrots',
-  'timber', 'iron_ore', 'silver_ore', 'coal',
+  'timber', 'stone', 'iron_ore', 'silver_ore', 'coal', 'herb_seeds',
 ];
 
 export class RpgWorldSimulation {

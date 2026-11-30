@@ -89,7 +89,7 @@ def run_suite():
 
         st0 = page.evaluate("() => window.__WEIRD_WEST__.getState()")
         shot_town = SHOTS_DIR / '01_dustwater_main_street.jpg'
-        page.screenshot(path=str(shot_town), type='jpeg', quality=92)
+        page.screenshot(path=str(shot_town), type='jpeg', quality=72)
 
         # T02: Zero console & asset errors
         ok02 = (len(console_errors) == 0 and len(page_errors) == 0
@@ -110,7 +110,7 @@ def run_suite():
             s = page.evaluate("() => window.__WEIRD_WEST__.getState()")
             approach_draws.append(s['drawCalls'])
         shot_close = SHOTS_DIR / '02_saloon_close_approach.jpg'
-        page.screenshot(path=str(shot_close), type='jpeg', quality=92)
+        page.screenshot(path=str(shot_close), type='jpeg', quality=72)
         ok04 = all(d > 50 for d in approach_draws) and approach_draws[-1] >= approach_draws[0] * 0.45
         record('T04_buildings_persist_on_approach', ok04, f"drawCalls@approach={approach_draws}")
 
@@ -118,7 +118,7 @@ def run_suite():
         page.evaluate("() => { window.__WEIRD_WEST__.moveTo(-25.5, 11.5, 0); window.__WEIRD_WEST__.stepSimulation(1.0, 0.2); }")
         page.wait_for_timeout(200)
         shot_corral = SHOTS_DIR / '03_corral_horses_fences.jpg'
-        page.screenshot(path=str(shot_corral), type='jpeg', quality=92)
+        page.screenshot(path=str(shot_corral), type='jpeg', quality=72)
         corral_check = page.evaluate("""() => {
             const r = window.__WEIRD_WEST__.testPathAndLOS(-25.5, 8.5, -25.5, 2.0, 0.65);
             const st = window.__WEIRD_WEST__.getState();
@@ -140,7 +140,7 @@ def run_suite():
             if (!tree) return { found: false };
             window.__WEIRD_WEST__.moveTo(tree.wx, tree.wz + 2.4, 0);
             window.__WEIRD_WEST__.aimAt(tree.wx, tree.wy + 1.4, tree.wz);
-            window.__WEIRD_WEST__.selectWeapon(7); // Slot 7 (Key 8) = Woodsman Felling Axe!
+            window.__WEIRD_WEST__.selectWeapon(6); // Slot 6 (Key 7) = Woodsman Felling Axe!
             window.__WEIRD_WEST__.stepSimulation(0.3, 0.15);
             let fell = false;
             for (let i = 0; i < 8; i++) {
@@ -155,7 +155,7 @@ def run_suite():
             return { found: true, fell, treesFelled: afterFell.treesFelled, timber: afterFell.timberCount, saplings: afterPlant.saplingsPlanted, regrew };
         }""")
         shot_stump = SHOTS_DIR / '04_chopped_tree_real_stump.jpg'
-        page.screenshot(path=str(shot_stump), type='jpeg', quality=92)
+        page.screenshot(path=str(shot_stump), type='jpeg', quality=72)
         record('T07_species_matched_tree_stumps', bool(tree_res.get('fell')) and 'addRealTreeStump' in sb_txt, f"{tree_res}")
 
         # T08: DBP30 Magnificent Five zero pink sprites (even for elite DBP30 foes!)
@@ -168,20 +168,20 @@ def run_suite():
         }""")
         page.wait_for_timeout(200)
         shot_dbp = SHOTS_DIR / '05_dbp30_elites_no_pink.jpg'
-        page.screenshot(path=str(shot_dbp), type='jpeg', quality=92)
+        page.screenshot(path=str(shot_dbp), type='jpeg', quality=72)
         ok08, pink_pct = check_no_pink_sprites(shot_dbp)
         record('T08_dbp30_zero_pink_sprites', ok08, f"pinkPixelPct={pink_pct}%")
 
         # T09: First-person weapon viewmodel lowered & proportioned
-        page.evaluate("() => { window.__WEIRD_WEST__.selectWeapon(1); window.__WEIRD_WEST__.stepSimulation(0.2, 0.1); }")
+        page.evaluate("() => { window.__WEIRD_WEST__.selectWeapon(0); window.__WEIRD_WEST__.stepSimulation(0.2, 0.1); }")
         st09 = page.evaluate("() => window.__WEIRD_WEST__.getState()")
         hud_txt = (ROOT / 'web/openworld/ui/westernHud.js').read_text()
-        record('T09_weapon_viewmodel_lower_proportioned', ('0.62' in hud_txt or '0.78' in hud_txt) and st09['loadedHndFrames'] >= 150,
+        record('T09_weapon_viewmodel_lower_proportioned', ('0.50' in hud_txt or '0.62' in hud_txt) and st09['loadedHndFrames'] >= 150,
                f"activeWeapon={st09['activeWeapon']} hndFrames={st09['loadedHndFrames']}")
 
         # T10: Dual SMG independent left/right layers
         dual_res = page.evaluate("""() => {
-            window.__WEIRD_WEST__.selectWeapon(4); // Dual Bandito SMGs
+            window.__WEIRD_WEST__.selectWeapon(3, true); // Dual Bandito SMGs (Slot 3 after whip moved to dedicated quick-melee!)
             window.__WEIRD_WEST__.stepSimulation(0.3, 0.1);
             const idleSt = window.__WEIRD_WEST__.getState().dualState;
             window.__WEIRD_WEST__.fireWeapon(false);
@@ -196,7 +196,7 @@ def run_suite():
         # T11 & T12: Latest Corpse Behavior (body disappears after death anim -> independent loot_satchel survives save/load!)
         corpse_res = page.evaluate("""() => {
             window.__WEIRD_WEST__.moveTo(155, 60, 0);
-            window.__WEIRD_WEST__.selectWeapon(2); // Winchester Lever-Shotgun
+            window.__WEIRD_WEST__.selectWeapon(1, true); // Winchester Lever-Shotgun
             window.__WEIRD_WEST__.stepSimulation(0.3, 0.15);
             const foe = window.__WEIRD_WEST__.spawnEnemyKind('dbp_outlaw', 155, 53.5, false);
             for (let i = 0; i < 8; i++) {
@@ -231,7 +231,7 @@ def run_suite():
             window.__WEIRD_WEST__.moveTo(1.5, 10.5, 0);
             window.__WEIRD_WEST__.stepSimulation(3.0, 0.25);
             // Fire a shot to startle birds & horses cleanly!
-            window.__WEIRD_WEST__.selectWeapon(1);
+            window.__WEIRD_WEST__.selectWeapon(0);
             window.__WEIRD_WEST__.fireWeapon(false);
             window.__WEIRD_WEST__.stepSimulation(3.5, 0.25);
             const st = window.__WEIRD_WEST__.getState();
@@ -246,7 +246,7 @@ def run_suite():
             };
         }""")
         shot_wildlife = SHOTS_DIR / '06_living_wildlife_dogs_birds.jpg'
-        page.screenshot(path=str(shot_wildlife), type='jpeg', quality=92)
+        page.screenshot(path=str(shot_wildlife), type='jpeg', quality=72)
         horse_states = set(s for h in wildlife_res['horses'] for s in h['seen'])
         dog_ok = len(wildlife_res['dogs']) >= 1 and all(d['w'] <= 0.85 and d['h'] <= 0.82 for d in wildlife_res['dogs'])
         bird_ok = wildlife_res['metrics']['takeoffsTriggered'] >= 1 or any('takeoff' in b['seen'] or 'glide' in b['seen'] for b in wildlife_res['birds'])
@@ -266,7 +266,7 @@ def run_suite():
         }""")
         page.wait_for_timeout(150)
         shot_dmg = SHOTS_DIR / '07_directional_damage_arcs.jpg'
-        page.screenshot(path=str(shot_dmg), type='jpeg', quality=92)
+        page.screenshot(path=str(shot_dmg), type='jpeg', quality=72)
         kinds_seen = set(d['kind'] for d in dmg_res)
         record('T16_directional_damage_arc_front_back_left_right', len(dmg_res) >= 4, f"indicators={len(dmg_res)}")
         record('T17_distinct_damage_audio_by_source', {'gunfire', 'melee', 'explosion', 'occult'}.issubset(kinds_seen), f"kinds={sorted(kinds_seen)}")
@@ -284,7 +284,7 @@ def run_suite():
         }""")
         page.wait_for_timeout(200)
         shot_nav = SHOTS_DIR / '08_f3_nav_debug_overlay.jpg'
-        page.screenshot(path=str(shot_nav), type='jpeg', quality=92)
+        page.screenshot(path=str(shot_nav), type='jpeg', quality=72)
         page.evaluate("() => window.__WEIRD_WEST__.toggleNavDebug(false)")
         pt = nav_res['pathTest']
         record('T18_enemies_cannot_walk_through_walls', pt['collidersChecked'] > 5 and pt['ok'], f"{pt}")
@@ -338,23 +338,23 @@ def run_suite():
                f"shield={arch_res['deputyShield']} wraithFlyAlt={arch_res['wraithAlt']}")
         record('T29_doom_infinite_weighted_traits_and_rarity', arch_res['deputyTrait'] is not None, f"eliteTrait={arch_res['deputyTrait']}")
 
-        # T30..T33: Full HND 12-Slot Arsenal, Eschaton Cylinder, Whip Parry & Slide, Hat Throw & Quickdraw!
+        # T30..T33: Full HND 11-Slot Arsenal + Dedicated Quick-Melee Whip, Eschaton Cylinder, Whip Parry & Slide, Hat Throw & Quickdraw!
         hnd_res = page.evaluate("""() => {
             const names = [];
-            for (let i = 0; i < 12; i++) {
-                window.__WEIRD_WEST__.selectWeapon(i);
+            for (let i = 0; i < 11; i++) {
+                window.__WEIRD_WEST__.selectWeapon(i, true);
                 names.push(window.__WEIRD_WEST__.getState().activeWeapon);
             }
-            window.__WEIRD_WEST__.selectWeapon(1);
+            window.__WEIRD_WEST__.selectWeapon(0); // Revolver (Slot 0!)
             window.__WEIRD_WEST__.stepSimulation(0.35, 0.1);
             window.__WEIRD_WEST__.fireWeapon(false);
             window.__WEIRD_WEST__.reloadWeapon();
             const cyl = window.__WEIRD_WEST__.getState().cylinder;
 
-            window.__WEIRD_WEST__.selectWeapon(0); // Bullwhip
-            window.__WEIRD_WEST__.stepSimulation(0.6, 0.15); // Clear draw & parry cooldown!
+            // Dedicated Quick-Melee Whip Timed Parry (works directly while holding Revolver!)
+            window.__WEIRD_WEST__.stepSimulation(0.6, 0.15); // Clear cooldown!
             window.__WEIRD_WEST__.spawnTestProjectile();
-            window.__WEIRD_WEST__.fireWeapon(true); // Timed Parry!
+            window.__WEIRD_WEST__.triggerWhipMelee(); // Dedicated Whip Quick-Melee & Parry!
             window.__WEIRD_WEST__.stepSimulation(0.25, 0.05);
             const deflected = window.__WEIRD_WEST__.getState().projectilesDeflected;
 
@@ -367,7 +367,7 @@ def run_suite():
             window.__WEIRD_WEST__.toggleQuickdraw();
             return { slotCount: names.length, cylLen: cyl.length, deflected, slideT, hatA, qdA };
         }""")
-        record('T30_hnd_full_arsenal_12_slots', hnd_res['slotCount'] == 12, f"slots={hnd_res['slotCount']}")
+        record('T30_hnd_full_arsenal_12_slots', hnd_res['slotCount'] == 11, f"slots={hnd_res['slotCount']} + dedicated whip")
         record('T31_eschaton_revolver_cylinder_reload', hnd_res['cylLen'] == 8, f"chambers={hnd_res['cylLen']}")
         record('T32_whip_timed_parry_and_ultrakill_slide', hnd_res['deflected'] >= 1 and hnd_res['slideT'] > 0, f"deflected={hnd_res['deflected']} slide={hnd_res['slideT']}")
         record('T33_hat_throw_distraction_and_quickdraw', hnd_res['hatA'] and hnd_res['qdA'], f"hat={hnd_res['hatA']} quickdraw={hnd_res['qdA']}")
@@ -381,7 +381,7 @@ def run_suite():
             if (ore) {
                 window.__WEIRD_WEST__.moveTo(ore.wx, ore.wz + 2.4, 0);
                 window.__WEIRD_WEST__.aimAt(ore.wx, ore.wy + 1.0, ore.wz);
-                window.__WEIRD_WEST__.selectWeapon(8); // Slot 8 (Key 9) = Prospector Pickaxe!
+                window.__WEIRD_WEST__.selectWeapon(7); // Slot 7 (Key 8) = Prospector Pickaxe!
                 window.__WEIRD_WEST__.stepSimulation(0.35, 0.15);
                 for (let i = 0; i < 8; i++) {
                     window.__WEIRD_WEST__.fireWeapon(false);
@@ -445,20 +445,20 @@ def run_suite():
         page.evaluate("() => window.__WEIRD_WEST__.openTab('inventory')")
         page.wait_for_timeout(200)
         inv_thumbs = page.locator('img.inv-thumb').count()
-        page.screenshot(path=str(SHOTS_DIR / '09_visual_inventory_sprites.jpg'), type='jpeg', quality=92)
+        page.screenshot(path=str(SHOTS_DIR / '09_visual_inventory_sprites.jpg'), type='jpeg', quality=72)
         record('T42_visually_interactive_inventory_sprites', inv_thumbs >= 4, f"spriteThumbnails={inv_thumbs}")
 
         # T43: Visually Interactive Dialogue with Framed NPC Portrait & Barter!
         page.evaluate("() => window.__WEIRD_WEST__.openDialogue('sheriff_vance')")
         page.wait_for_timeout(200)
         dlg_imgs = page.locator('.dlg-box img').count()
-        page.screenshot(path=str(SHOTS_DIR / '10_visual_dialogue_portrait.jpg'), type='jpeg', quality=92)
+        page.screenshot(path=str(SHOTS_DIR / '10_visual_dialogue_portrait.jpg'), type='jpeg', quality=72)
         record('T43_visually_interactive_dialogue_portrait_and_barter', dlg_imgs >= 1, f"portraitImages={dlg_imgs}")
 
         # T44: Visually Interactive World Map & Quests Ledger!
         page.evaluate("() => window.__WEIRD_WEST__.openTab('map')")
         page.wait_for_timeout(200)
-        page.screenshot(path=str(SHOTS_DIR / '11_world_atlas_map.jpg'), type='jpeg', quality=92)
+        page.screenshot(path=str(SHOTS_DIR / '11_world_atlas_map.jpg'), type='jpeg', quality=72)
         page.evaluate("() => window.__WEIRD_WEST__.openTab('quests')")
         page.wait_for_timeout(150)
         page.evaluate("() => window.__WEIRD_WEST__.closeLedger()")

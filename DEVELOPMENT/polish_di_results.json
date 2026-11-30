@@ -7,7 +7,7 @@
   {
     "test": "P02_weapon_environmental_lighting_day_dusk_night",
     "passed": true,
-    "detail": "day=[0.8352158852349856, 0.7404882998083891, 0.6334324569885577] dusk=[0.48497449000463244, 0.4094585099361145, 0.3715175081276733] night=[0.48497449000463244, 0.4094585099361145, 0.3715175081276733]"
+    "detail": "day=[0.8352157085066625, 0.7404881057439744, 0.6334322764437461] dusk=[0.48497449000463244, 0.4094585099361145, 0.3715175081276733] night=[0.48497449000463244, 0.4094585099361145, 0.3715175081276733]"
   },
   {
     "test": "P03_fx_transparency_and_zero_missing_di_assets",
@@ -27,7 +27,7 @@
   {
     "test": "P06_doom_infinite_randomized_floor1_entered",
     "passed": true,
-    "detail": "floor=1 rooms=12 summary={'title': 'DOOM Infinite Hell Crypt', 'floor': 1, 'curseLabel': 'Curse of Brimstone Surge', 'challengeLabel': 'Relic Seeker', 'roomsDiscovered': 1, 'totalRooms': 12, 'enemiesAlive': 11, 'hasSkullKey': False, 'doorUnlocked': False, 'bossDefeated': False, 'switchesPulled': 0, 'totalSwitches': 1, 'secretFound': False, 'trapsActive': 6}"
+    "detail": "floor=1 rooms=12 summary={'title': 'DOOM Infinite Hell Crypt', 'floor': 1, 'curseLabel': 'Curse of Brimstone Surge', 'challengeLabel': 'Relic Seeker', 'roomsDiscovered': 1, 'totalRooms': 12, 'enemiesAlive': 11, 'hasSkullKey': False, 'doorUnlocked': False, 'bossDefeated': False, 'switchesPulled': 0, 'totalSwitches': 1, 'secretFound': False, 'trapsActive': 6, 'grammarMode': 'doom_infinite_grid'}"
   },
   {
     "test": "P07_skull_key_pickup_and_doom_ambush",

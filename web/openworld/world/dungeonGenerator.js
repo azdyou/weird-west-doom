@@ -12,6 +12,7 @@
 
 import { mulberry32 } from '../engine/math.js';
 import { BoxBatchBuilder } from './settlementBuilder.js';
+import { generateObsidianGrammarLayout } from './obsidianGrammarDungeon.js';
 
 export const DUNGEON_ARCHETYPES = Object.freeze({
   mine_tunnel: {
@@ -768,6 +769,30 @@ export class DungeonExpedition {
       totalSwitches: this.switches.length,
       secretFound: this.secretDoorOpen,
       trapsActive: this.floorTraps.filter((t) => !t.disarmed).length,
+      grammarMode: this.obsidianLayout?.mode || 'doom_infinite_grid',
     };
   }
 }
+
+// Clean-Room OBSIDIAN Shape-Grammar / Cellular-Automata Playable Dungeon Factory
+// Builds a fully walkable, solid-walled WebGL2 dungeon using `obsidianGrammarDungeon.js`
+// fused with DOOM Infinite DynaMap 2.0 encounter & hazard layers!
+export function buildObsidianGrammarDungeon(_gl, dungeonId, opts = {}) {
+  const seed = opts.seed || 424242;
+  const theme = opts.theme || 'mine_tunnel';
+  const mode = opts.mode || 'shape_grammar';
+  const layout = generateObsidianGrammarLayout(seed, theme, { mode });
+  const syntheticLoc = {
+    id: dungeonId || `obsidian_${seed}`,
+    name: opts.name || `Obsidian Grammar Delve (${mode})`,
+    x: (seed % 900) - 450,
+    z: ((seed >> 8) % 900) - 450,
+    dungeonType: theme,
+    theme,
+    tier: 'rare',
+  };
+  const inst = new DungeonExpedition(syntheticLoc, 1, opts.floor || 1);
+  inst.obsidianLayout = layout;
+  return inst;
+}
+

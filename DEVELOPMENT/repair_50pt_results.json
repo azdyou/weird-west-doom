@@ -1,7 +1,7 @@
 {
   "total": 50,
-  "passed": 49,
-  "failed": 1,
+  "passed": 50,
+  "failed": 0,
   "results": [
     {
       "id": "T01_backup_and_single_repo",
@@ -25,13 +25,13 @@
       "id": "T04_buildings_persist_on_approach",
       "status": "PASS",
       "passed": true,
-      "detail": "drawCalls@approach=[143, 140, 137, 168]"
+      "detail": "drawCalls@approach=[156, 149, 146, 183]"
     },
     {
       "id": "T05_corral_fence_posts_and_colliders",
       "status": "PASS",
       "passed": true,
-      "detail": "nearbyColliders=27 corralHorses=11"
+      "detail": "nearbyColliders=28 corralHorses=11"
     },
     {
       "id": "T06_cow_skull_grounded_and_scaled",
@@ -43,7 +43,7 @@
       "id": "T07_species_matched_tree_stumps",
       "status": "PASS",
       "passed": true,
-      "detail": "{'found': True, 'fell': True, 'treesFelled': 1, 'timber': 13, 'saplings': 1, 'regrew': True}"
+      "detail": "{'found': True, 'fell': True, 'treesFelled': 1, 'timber': 16, 'saplings': 1, 'regrew': True}"
     },
     {
       "id": "T08_dbp30_zero_pink_sprites",
@@ -85,13 +85,13 @@
       "id": "T14_living_town_dog_realistic_scale",
       "status": "PASS",
       "passed": true,
-      "detail": "dogs=[{'id': 'poi_dog_poi_1879_bandit_camp_2', 'w': 0.52, 'h': 0.78, 'state': 'walk', 'seen': ['patrol', 'sniff', 'walk']}, {'id': 'dustwater_dog', 'w': 0.68, 'h': 0.76, 'state': 'idle', 'seen': ['idle']}, {'id': 'fort_rio_lobo_dog', 'w': 0.68, 'h': 0.76, 'state': 'idle', 'seen': ['idle', 'sniff']}]"
+      "detail": "dogs=[{'id': 'poi_dog_poi_1879_bandit_camp_2', 'w': 0.52, 'h': 0.78, 'state': 'sniff', 'seen': ['patrol', 'walk', 'sniff']}, {'id': 'dustwater_dog', 'w': 0.68, 'h': 0.76, 'state': 'sniff', 'seen': ['idle', 'sniff']}, {'id': 'fort_rio_lobo_dog', 'w': 0.68, 'h': 0.76, 'state': 'idle', 'seen': ['idle', 'sniff']}]"
     },
     {
       "id": "T15_living_birds_staggered_takeoff_and_flight",
       "status": "PASS",
       "passed": true,
-      "detail": "takeoffs=5 birds=54"
+      "detail": "takeoffs=5 birds=55"
     },
     {
       "id": "T16_directional_damage_arc_front_back_left_right",
@@ -109,7 +109,7 @@
       "id": "T18_enemies_cannot_walk_through_walls",
       "status": "PASS",
       "passed": true,
-      "detail": "{'los': False, 'ok': True, 'direct': False, 'pathLen': 15, 'collidersChecked': 29}"
+      "detail": "{'los': False, 'ok': True, 'direct': False, 'pathLen': 15, 'collidersChecked': 30}"
     },
     {
       "id": "T19_enemies_cannot_shoot_through_walls",
@@ -121,7 +121,7 @@
       "id": "T20_astar_pathfinding_around_obstacles",
       "status": "PASS",
       "passed": true,
-      "detail": "{'los': False, 'ok': True, 'direct': False, 'pathLen': 15, 'collidersChecked': 29}"
+      "detail": "{'los': False, 'ok': True, 'direct': False, 'pathLen': 15, 'collidersChecked': 30}"
     },
     {
       "id": "T21_nav_debug_overlay_f3",
@@ -175,13 +175,13 @@
       "id": "T29_doom_infinite_weighted_traits_and_rarity",
       "status": "PASS",
       "passed": true,
-      "detail": "eliteTrait=titan"
+      "detail": "eliteTrait=regen"
     },
     {
       "id": "T30_hnd_full_arsenal_12_slots",
       "status": "PASS",
       "passed": true,
-      "detail": "slots=12"
+      "detail": "slots=11 + dedicated whip"
     },
     {
       "id": "T31_eschaton_revolver_cylinder_reload",
@@ -193,7 +193,7 @@
       "id": "T32_whip_timed_parry_and_ultrakill_slide",
       "status": "PASS",
       "passed": true,
-      "detail": "deflected=3 slide=0.68"
+      "detail": "deflected=1 slide=0.68"
     },
     {
       "id": "T33_hat_throw_distraction_and_quickdraw",
@@ -205,7 +205,7 @@
       "id": "T34_tree_chopping_falling_and_sapling_regrowth",
       "status": "PASS",
       "passed": true,
-      "detail": "{'found': True, 'fell': True, 'treesFelled': 1, 'timber': 13, 'saplings': 1, 'regrew': True}"
+      "detail": "{'found': True, 'fell': True, 'treesFelled': 1, 'timber': 16, 'saplings': 1, 'regrew': True}"
     },
     {
       "id": "T35_ore_mining_and_smelting_crafting",
@@ -253,7 +253,7 @@
       "id": "T42_visually_interactive_inventory_sprites",
       "status": "PASS",
       "passed": true,
-      "detail": "spriteThumbnails=27"
+      "detail": "spriteThumbnails=14"
     },
     {
       "id": "T43_visually_interactive_dialogue_portrait_and_barter",
@@ -271,7 +271,7 @@
       "id": "T45_dynamic_night_encounters_out_of_fov",
       "status": "PASS",
       "passed": true,
-      "detail": "{'enemiesCount': 7, 'nightSpawns': 3, 'corpsesCount': 0, 'corpsesCleaned': 2, 'dangerRating': 0.58}"
+      "detail": "{'enemiesCount': 7, 'nightSpawns': 2, 'corpsesCount': 0, 'corpsesCleaned': 2, 'dangerRating': 0.58}"
     },
     {
       "id": "T46_human_music_and_biome_ambience_director",
@@ -295,13 +295,13 @@
       "id": "T49_performance_budget_and_memory",
       "status": "PASS",
       "passed": true,
-      "detail": "drawCalls=163 consoleErrors=0 errs=[]"
+      "detail": "drawCalls=172 consoleErrors=0 errs=[]"
     },
     {
       "id": "T50_repo_size_and_clean_provenance",
-      "status": "FAIL",
-      "passed": false,
-      "detail": "repoSizeMB=130"
+      "status": "PASS",
+      "passed": true,
+      "detail": "repoSizeMB=125"
     }
   ]
 }

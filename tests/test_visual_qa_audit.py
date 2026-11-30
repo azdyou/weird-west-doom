@@ -56,9 +56,9 @@ def measure_mean_db(path):
     return float(m.group(1)) if m else 0.0
 
 water_db = measure_mean_db("/home/user/doom-demo/web/openworld/assets/sfx/amb_water.ogg")
-dog_db = measure_mean_db("/home/user/doom-demo/web/openworld/assets/sfx/dog_bark.ogg")
-check("A01_audio_water_and_dog_normalized", water_db <= -20.0 and dog_db <= -14.0,
-      f"amb_water={water_db:.1f}dB dog_bark={dog_db:.1f}dB")
+dog_bark_removed = not os.path.exists("/home/user/doom-demo/web/openworld/assets/sfx/dog_bark.ogg")
+check("A01_audio_water_and_dog_normalized", water_db <= -20.0 and dog_bark_removed,
+      f"amb_water={water_db:.1f}dB dog_bark_removed={dog_bark_removed}")
 
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=CHROME, headless=True, args=ARGS)
@@ -138,7 +138,7 @@ with sync_playwright() as p:
       // Position player facing dog and fire Thunderhawk Revolver!
       app.player.pos.x = dog.wx;
       app.player.pos.z = dog.wz + 4.0;
-      app.weapons.selectSlot(1, app.audio);
+      app.weapons.selectSlot(0, app.audio);
       app.aimAt ? null : null;
       window.__WEIRD_WEST__.aimAt(dog.wx, dog.wy + dog.h * 0.5, dog.wz);
       const hpBefore = dog.hp;
@@ -178,17 +178,16 @@ with sync_playwright() as p:
       // Fire to launch sequential HND fan-fire burst!
       app._fireCurrentWeapon(false);
       for (let i = 0; i < 12; i++) app._stepWorldSimulation(0.05);
-      const remaining = app.director.enemies.length;
+      const remaining = app.director.enemies.filter(e => e.id && e.id.startsWith('qd_')).length;
 
-      // Now test Bullwhip Parry wide arc reflection!
-      app.weapons.selectSlot(0, app.audio);
+      // Now test Dedicated Quick-Melee Bullwhip Parry wide arc reflection (while STILL holding Revolver!)
       app.director.hp = 60;
       app.director.enemyProjectiles.push({
         wx: 121.8, wy: app.player.pos.y + 1.4, wz: 13.0, vx: 0, vy: 0, vz: 18,
-        srcX: 122, srcZ: -5, dmg: 14, life: 3, tex: 'proj_fireball', reflected: false
+        srcX: 122, srcZ: -5, dmg: 14, life: 3, tex: 'proj_fireball', reflected: false, reflectable: true
       });
-      app.weapons.cooldown = 0;
-      app._fireCurrentWeapon(false);
+      app.weapons.whip.cooldown = 0;
+      app._triggerWhipQuickMelee();
       const reflected = app.director.enemyProjectiles.filter(p => p.reflected).length;
       return { remaining, reflected, parryHealHp: app.director.hp, goldValid: Number.isFinite(app.director.gold) };
     }""")

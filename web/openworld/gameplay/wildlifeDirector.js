@@ -320,17 +320,14 @@ export class WildlifeDirector {
         if (a.biteCd <= 0) {
           a.biteCd = 1.25;
           this.metrics.dogBites++;
-          audio?.playAttackSfx('dog_bite', 0.65);
+          if (audio?.playSpatialEvent) audio.playSpatialEvent('enemy.hound.attack', a.wx, a.wy, a.wz, { volumeMult: 0.9 });
+          else audio?.playAttackSfx('dog_bite', 0.60);
           director?.applyPlayerDamage(7, a.wx, a.wz, 'melee', audio);
         }
       } else {
         a.state = 'run';
         a.historyStates.add('run');
-        if (a.soundCd <= 0 && distP < 12) {
-          audio?.playAttackSfx('dog_bark', 0.55);
-          this.metrics.dogBarks++;
-          a.soundCd = 3.2;
-        }
+        // Offending dogs.wad::DSDOGSEE (`dog_bark`) permanently removed — silent focused stalk/charge!
         this._moveGrounded(a, 5.4, dt, cols);
       }
     } else if (a.friendly) {

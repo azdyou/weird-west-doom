@@ -716,7 +716,7 @@ export class WesternHud {
     const W = this.canvas.width, H = this.canvas.height;
     ctx.clearRect(0, 0, W, H);
 
-    const { director, weapons, playerPos, yaw, timeStr, regionName, interactPrompt, harvestTarget, inDungeon, moveBob, buildMode, weaponLight, dungeonInfo } = state;
+    const { director, weapons, inventory: inv, playerPos, yaw, timeStr, regionName, interactPrompt, harvestTarget, inDungeon, moveBob, buildMode, weaponLight, dungeonInfo } = state;
 
     // 1. Quickdraw Vignette, Basilissa Aura, Damage Flash & ULTRAKILL Parry Impact Flash!
     if (weapons.quickdrawActive) {
@@ -831,6 +831,44 @@ export class WesternHud {
         this._drawLitWeaponSprite(ctx, draw.img, dx, dy, targetW, targetH, wLight, weapons.muzzleFlash || 0, false);
         ctx.restore();
       }
+      ctx.restore();
+    }
+
+    // 2A. Dedicated Quick-Melee Whip & ULTRAKILL Timed Parry Overlay (Independent of Firearm Slot!)
+    const whipDraw = weapons.getWhipOverlayDrawInfo ? weapons.getWhipOverlayDrawInfo() : null;
+    if (whipDraw && whipDraw.img) {
+      ctx.save();
+      const wScale = (H / 200) * 0.56;
+      const dw = whipDraw.w * wScale;
+      const dh = whipDraw.h * wScale;
+      const dx = W * 0.5 - dw * 0.58 + bobX * 0.5;
+      const dy = (H - 62) - dh + 14 + bobY;
+      ctx.beginPath();
+      ctx.rect(0, 0, W, H - 56);
+      ctx.clip();
+      this._drawLitWeaponSprite(ctx, whipDraw.img, dx, dy, dw, dh, wLight, whipDraw.parried ? 0.85 : 0.15, false);
+      ctx.restore();
+    }
+
+    // Crisp toggleable ULTRAKILL Parry Rim Flash + Style Banner (subtle, never blinding!)
+    if (weapons.parryFlash > 0.01) {
+      ctx.save();
+      const alpha = Math.min(0.28, weapons.parryFlash * 1.15);
+      ctx.strokeStyle = `rgba(255, 224, 110, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, W - 10, H - 10);
+      ctx.restore();
+    }
+    if (weapons.parryBannerTimer > 0.01 && weapons.parryBannerText) {
+      ctx.save();
+      const a = Math.min(1, weapons.parryBannerTimer * 2.0);
+      ctx.globalAlpha = a;
+      ctx.font = 'bold 20px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#1b1108';
+      ctx.fillText(weapons.parryBannerText, W * 0.5 + 2, H * 0.34 + 2);
+      ctx.fillStyle = '#ffd966';
+      ctx.fillText(weapons.parryBannerText, W * 0.5, H * 0.34);
       ctx.restore();
     }
 
@@ -981,17 +1019,24 @@ export class WesternHud {
         <div class="wp-title">${def.name} <span class="wp-src">${def.source}</span></div>
         <div class="wp-ammo">${def.mag > 0 ? `${weapons.magAmmo[def.key] ?? 0} / ${ammoReserve}` : ammoReserve} <span class="wp-st">${weapons.state.toUpperCase()}</span></div>
         ${cylHtml}
-        <div class="wp-hints">[R] Reload · [Q] Deadeye · [B] Build · [Tab] Ledger</div>
+        <div class="wp-hints">[F/RMB] Whip Parry · [R] Reload · [Q] Deadeye · [B] Build · [U] Armor</div>
       `;
     }
 
     if (this.hudHotbarEl) {
-      const shortNames = ['Whip', 'Revolver', 'Winch.', 'Coach', 'SMGs', 'Boom.', 'Bow', 'TNT', 'Staff', 'Mask', 'Axe', 'Pick'];
-      this.hudHotbarEl.innerHTML = UNIFIED_WEAPONS.map((w, idx) => {
+      const shortById = {
+        revolver: 'Revolver', winchester: 'Winch.', coachgun: 'Coach', smgs: 'SMGs',
+        boomerang: 'Boom.', bow: 'Bow', axe: 'Axe', pickaxe: 'Pick',
+        grenade: 'TNT', staff: 'Staff', basilissa: 'Mask',
+      };
+      const ownedHtml = UNIFIED_WEAPONS.map((w, idx) => {
+        const owned = !w.itemId || inv.has(w.itemId);
+        if (!owned) return ''; // Show ONLY owned firearms & tools (Revolver-only starter!)
         const active = idx === weapons.currentSlot;
-        const lbl = idx < 9 ? `${idx + 1}` : idx === 9 ? '0' : idx === 10 ? '-' : '=';
-        return `<span class="hb-slot ${active ? 'active' : ''}"><b>${lbl}</b> ${shortNames[idx] || w.name.split(' ')[0]}</span>`;
+        return `<span class="hb-slot ${active ? 'active' : ''}"><b>${w.key}</b> ${shortById[w.id] || w.name.split(' ')[0]}</span>`;
       }).join('');
+      const whipBadge = `<span class="hb-slot whip-melee ${weapons.whip?.active ? 'active' : ''}" title="Dedicated Quick-Melee & Timed Parry (0 Ammo)"><b>F</b> Whip</span>`;
+      this.hudHotbarEl.innerHTML = ownedHtml + whipBadge;
     }
 
     if (this.promptEl) {

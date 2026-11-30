@@ -1343,45 +1343,89 @@ print(f"[3/4] Extracted real world sprites: {len(spr_manifest['sprites'])} PNGs 
 # 4. EXTRACT & TRANSCODE REAL AUTHENTIC GAME AUDIO (HND + FISTFUL + SURVIVALISM)
 # ==============================================================================
 SFX_JOBS = [
-    # High Noon Drifter Weapons & Character Mechanics
+    # --- High Noon Drifter: Revolver (3 DISTINCT firing variations + cocking + cylinder + casings!) ---
     (HND_PK3,  "REVOFIR1", "hnd_revolver_fire",     None),
+    (HND_PK3,  "REVOFIR2", "hnd_revolver_fire2",    None),
+    (HND_PK3,  "REVOFIR3", "hnd_revolver_fire3",    None),
     (HND_PK3,  "REVOCOCK", "hnd_revolver_cock",     None),
+    (HND_PK3,  "REVOCOK2", "hnd_revolver_cock2",    None),
     (HND_PK3,  "REVOOPEN", "hnd_revolver_open",     None),
     (HND_PK3,  "REVOLOAD", "hnd_revolver_load",     None),
     (HND_PK3,  "REVOCLOS", "hnd_revolver_close",    None),
     (HND_PK3,  "REVSPIN1", "hnd_revolver_spin",     None),
     (HND_PK3,  "DRYREVOL", "hnd_dry_click",         None),
+    (HND_PK3,  "CASINGB1", "hnd_casing_brass1",     None),
+    (HND_PK3,  "CASINGB2", "hnd_casing_brass2",     None),
     (HND_PK3,  "DRAWBELL", "hnd_quickdraw_bell",    2.2),
     (HND_PK3,  "SLOWDOWN", "hnd_quickdraw_slow",    1.8),
     (HND_PK3,  "SLOWTRGT", "hnd_quickdraw_target",  None),
+    # --- High Noon Drifter: Winchester Lever-Action Rifle (fire + lever + open/close + shells + casings!) ---
     (HND_PK3,  "SHTGFIRE", "hnd_winchester_fire",   None),
     (HND_PK3,  "SHTGCOCK", "hnd_winchester_cock",   None),
+    (HND_PK3,  "SHTGOPEN", "hnd_winchester_open",   None),
+    (HND_PK3,  "SHTGCLOS", "hnd_winchester_close",  None),
     (HND_PK3,  "SHELL_1",  "hnd_shell_load",        None),
+    (HND_PK3,  "SHELL_2",  "hnd_shell_load2",       None),
+    (HND_PK3,  "CASINGS1", "hnd_casing_shell1",     None),
+    (HND_PK3,  "DRYSHOTY", "hnd_dry_rifle",         None),
+    # --- High Noon Drifter: Coachgun Double-Barrel Shotgun (2 distinct blasts + breech + eject!) ---
     (HND_PK3,  "DSHTFIRE", "hnd_coachgun_fire",     None),
+    (HND_PK3,  "DSHTFIR2", "hnd_coachgun_fire2",    None),
     (HND_PK3,  "DSHTOPEN", "hnd_coachgun_open",     None),
+    (HND_PK3,  "DSHTCLOS", "hnd_coachgun_close",    None),
+    (HND_PK3,  "DSHTSHEL", "hnd_coachgun_shell",    None),
+    (HND_PK3,  "DRYCOACH", "hnd_dry_shotgun",       None),
+    # --- High Noon Drifter: Dual Bandito SMGs (2 distinct L/R voices + reload + mag bounce!) ---
     (HND_PK3,  "SPIKFIRE", "hnd_smg_fire",          None),
+    (HND_PK3,  "SPIKFIR1", "hnd_smg_fire2",         None),
     (HND_PK3,  "SPIKLOAD", "hnd_smg_reload",        None),
+    (HND_PK3,  "SPIKLOA1", "hnd_smg_reload2",       None),
+    (HND_PK3,  "MAGBONC1", "hnd_mag_drop",          None),
+    (HND_PK3,  "DRYSMGS",  "hnd_dry_smg",           None),
+    # --- High Noon Drifter: Dedicated Quick-Melee Whip (Swing x2, Flesh Impact x2, World Impact, PARRY x2!) ---
     (HND_PK3,  "WHIPSWNG", "hnd_whip_swing",        None),
+    (HND_PK3,  "WHIBSWNG", "hnd_whip_swing2",       None),
     (HND_PK3,  "WHIPHIT",  "hnd_whip_hit",          None),
+    (HND_PK3,  "WHIBHIT",  "hnd_whip_hit2",         None),
+    (HND_PK3,  "WHIPHITW", "hnd_whip_wall",         None),
+    (HND_PK3,  "DFLCT1",   "hnd_whip_parry",        None),
+    (HND_PK3,  "DFLCT2",   "hnd_whip_parry2",       None),
+    (HND_PK3,  "WHIPDASH", "hnd_whip_dash",         None),
+    # --- Other HND Arsenal & Impacts/Ricochets ---
     (HND_PK3,  "BOOMTHRW", "hnd_boomerang_throw",   None),
     (HND_PK3,  "BOOMCTCH", "hnd_boomerang_catch",   None),
     (HND_PK3,  "BOWFIRE",  "hnd_bow_fire",          None),
     (HND_PK3,  "BOWFLEX",  "hnd_bow_draw",          None),
+    (HND_PK3,  "ARROHIT1", "hnd_arrow_hit",         None),
     (HND_PK3,  "GRENTHRO", "hnd_grenade_throw",     None),
     (HND_PK3,  "GRENBOOM", "hnd_grenade_boom",      None),
     (HND_PK3,  "FLAMSTRT", "hnd_staff_fire",        1.2),
     (HND_PK3,  "AMASKGET", "hnd_basilissa_morph",   None),
     (HND_PK3,  "BASPOUND", "hnd_basilissa_attack",  None),
+    (HND_PK3,  "CLAWSWNG", "hnd_claw_swing",        None),
+    (HND_PK3,  "CLAWHIT",  "hnd_claw_hit",          None),
     (HND_PK3,  "THROWHAT", "hnd_hat_throw",         None),
     (HND_PK3,  "CORZSLID", "hnd_combat_slide",      None),
     (HND_PK3,  "BULLHIT1", "hnd_bullet_hit",        None),
-    # A Fistful of GZDoom Saloon Music & Frontier Environmental Foley!
+    (HND_PK3,  "BULLHIT2", "hnd_bullet_hit2",       None),
+    (HND_PK3,  "WALLHIT1", "hnd_wall_hit",          None),
+    (HND_PK3,  "WALLHIT2", "hnd_wall_hit2",         None),
+    # --- A Fistful of GZDoom: Distinct Enemy Weapons, Ricochets & Frontier Foley! ---
     (FIST_PK3, "DSSALOON", "fist_saloon_piano",     18.0),
     (FIST_PK3, "DSBELL",   "fist_town_bell",        2.5),
     (FIST_PK3, "DRCRK5A",  "fist_door_creak",       None),
     (FIST_PK3, "CHICACT",  "fist_chicken",          None),
     (FIST_PK3, "DSRATACT", "fist_rattler",          None),
     (FIST_PK3, "DSCOLT",   "fist_enemy_shot",       None),
+    (FIST_PK3, "PEACEM_1", "fist_enemy_revolver1",  None),
+    (FIST_PK3, "PEACEM_2", "fist_enemy_revolver2",  None),
+    (FIST_PK3, "REM58_1",  "fist_enemy_rifle1",     None),
+    (FIST_PK3, "WSHOTGN",  "fist_enemy_shotgun",    None),
+    (FIST_PK3, "GATLING_1","fist_enemy_gatling1",   None),
+    (FIST_PK3, "GATLING_2","fist_enemy_gatling2",   None),
+    (FIST_PK3, "RIC1",     "fist_ricochet1",        None),
+    (FIST_PK3, "RIC2",     "fist_ricochet2",        None),
+    (FIST_PK3, "RIC_METAL1","fist_ricochet_metal",  None),
     (FIST_PK3, "WIND3",    "amb_wind",              8.0),
     (FIST_PK3, "DSDRIP",   "amb_drip",              2.0),
     (FIST_PK3, "BMPESIT",  "amb_bird",              2.0),
@@ -1394,16 +1438,24 @@ sfx_ok = 0
 z_cache = {HND_PK3: zipfile.ZipFile(HND_PK3), FIST_PK3: zipfile.ZipFile(FIST_PK3)}
 # Audio QA balance rules: soothe harsh waterfall/bell/animal/enemy screech & prevent 0dB clipping!
 SFX_EQ_OVERRIDES = {
-    "amb_water":       "highpass=f=180,lowpass=f=1650,volume=-16dB,alimiter=limit=0.45",
-    "amb_fire":        "lowpass=f=2400,volume=-10dB,alimiter=limit=0.50",
-    "amb_wind":        "lowpass=f=2200,volume=-4dB,alimiter=limit=0.55",
-    "fist_town_bell":  "lowpass=f=3400,volume=-10dB,alimiter=limit=0.60",
-    "fist_chicken":    "lowpass=f=2800,volume=-10dB,alimiter=limit=0.55",
-    "fist_rattler":    "lowpass=f=2600,volume=-10dB,alimiter=limit=0.55",
-    "fist_enemy_shot": "lowpass=f=4200,volume=-5dB,alimiter=limit=0.72",
-    "amb_bird":        "lowpass=f=3000,volume=-10dB,alimiter=limit=0.55",
-    "amb_horse":       "lowpass=f=3200,volume=-9dB,alimiter=limit=0.58",
-    "amb_drip":        "lowpass=f=3200,volume=-8dB,alimiter=limit=0.58",
+    "amb_water":            "highpass=f=180,lowpass=f=1650,volume=-16dB,alimiter=limit=0.45",
+    "amb_fire":             "lowpass=f=2400,volume=-10dB,alimiter=limit=0.50",
+    "amb_wind":             "lowpass=f=2200,volume=-4dB,alimiter=limit=0.55",
+    "fist_town_bell":       "lowpass=f=3400,volume=-10dB,alimiter=limit=0.60",
+    "fist_chicken":         "lowpass=f=2800,volume=-10dB,alimiter=limit=0.55",
+    "fist_rattler":         "lowpass=f=2600,volume=-10dB,alimiter=limit=0.55",
+    "fist_enemy_shot":      "lowpass=f=4200,volume=-5dB,alimiter=limit=0.72",
+    "fist_enemy_revolver1": "lowpass=f=4200,volume=-5dB,alimiter=limit=0.72",
+    "fist_enemy_revolver2": "lowpass=f=4200,volume=-5dB,alimiter=limit=0.72",
+    "fist_enemy_rifle1":    "lowpass=f=4400,volume=-5dB,alimiter=limit=0.72",
+    "fist_enemy_shotgun":   "lowpass=f=3800,volume=-4dB,alimiter=limit=0.74",
+    "fist_enemy_gatling1":  "lowpass=f=4000,volume=-6dB,alimiter=limit=0.70",
+    "fist_enemy_gatling2":  "lowpass=f=4000,volume=-6dB,alimiter=limit=0.70",
+    "amb_bird":             "lowpass=f=3000,volume=-10dB,alimiter=limit=0.55",
+    "amb_horse":            "lowpass=f=3200,volume=-9dB,alimiter=limit=0.58",
+    "amb_drip":             "lowpass=f=3200,volume=-8dB,alimiter=limit=0.58",
+    "hnd_whip_parry":       "volume=-1dB,alimiter=limit=0.86",
+    "hnd_whip_parry2":      "volume=-1dB,alimiter=limit=0.86",
 }
 for pk3_path, lump, out_key, max_sec in SFX_JOBS:
     z = z_cache[pk3_path]
@@ -1415,12 +1467,17 @@ for pk3_path, lump, out_key, max_sec in SFX_JOBS:
 for z in z_cache.values():
     z.close()
 
-# Extract authentic Dog, Crow, Hawk & Rat Attack Audio directly from Fistful nested WADs — SOFTENED & NON-CLIPPING!
+# REMOVED offending dogs.wad::DSDOGSEE (`dog_bark.ogg`) completely! Delete any stale file on rebuild.
+stale_dog_bark = os.path.join(SFX_DIR, "dog_bark.ogg")
+if os.path.exists(stale_dog_bark):
+    os.remove(stale_dog_bark)
+
+# Extract authentic Dog bite/death/idle (WITHOUT offending DSDOGSEE bark!), Crow, Hawk & Rat Attack Audio!
 with zipfile.ZipFile(FIST_FULL_SRC) as zf:
     if "dogs.wad" in zf.namelist():
         dl = extract_wad_lumps(zf.read("dogs.wad"))
-        for lump_k, out_k in (("DSDOGSEE", "dog_bark"), ("DSDOGATK", "dog_bite"), ("DSDOGDIE", "dog_die"), ("DSDOGIDL", "dog_idle")):
-            if lump_k in dl and convert_audio_to_ogg(dl[lump_k], os.path.join(SFX_DIR, out_k + ".ogg"), max_sec=1.5, af_filter="lowpass=f=2400,volume=-15dB,alimiter=limit=0.50"):
+        for lump_k, out_k in (("DSDOGATK", "dog_bite"), ("DSDOGDIE", "dog_die"), ("DSDOGIDL", "dog_idle")):
+            if lump_k in dl and convert_audio_to_ogg(dl[lump_k], os.path.join(SFX_DIR, out_k + ".ogg"), max_sec=1.5, af_filter="lowpass=f=2400,volume=-12dB,alimiter=limit=0.55"):
                 sfx_ok += 1
     if "Crow.wad" in zf.namelist():
         cl = extract_wad_lumps(zf.read("Crow.wad"))

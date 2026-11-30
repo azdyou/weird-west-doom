@@ -55,35 +55,35 @@ export function rollRarityTier(locationTier = 'normal', curseRank = 0) {
   return RARITY_TIERS[0];
 }
 
-// Unified 20-Class Real-Asset Bestiary (Walk1 / Walk2 / Attack / Death frames!)
+// Unified 22-Class Real-Asset Bestiary (Exact PNG Aspect-Matched Proportions — Visual Inspection Fix #5!)
 export const ENEMY_TYPES = {
-  // --- DBP30: THE MAGNIFICENT FIVE (ALL 8 CLASSES!) ---
-  dbp_outlaw:      { name: 'Sunrise Outlaw (DBP30)',        source: 'DBP30',    hp: 65,  speed: 4.5, dmg: 8,  range: 26, gold: 12, w: 1.75, h: 2.3,  ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_lead' },
-  dbp_deputy:      { name: 'Renegade Deputy (DBP30)',       source: 'DBP30',    hp: 80,  speed: 4.7, dmg: 10, range: 28, gold: 15, w: 1.75, h: 2.35, ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_shells' },
-  dbp_gatling:     { name: 'Gatling Bandito (DBP30)',       source: 'DBP30',    hp: 115, speed: 3.9, dmg: 12, range: 30, gold: 22, w: 1.95, h: 2.45, ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_smg' },
-  dbp_desperado:   { name: 'Chaco Desperado (DBP30)',       source: 'DBP30',    hp: 85,  speed: 5.1, dmg: 11, range: 24, gold: 16, w: 1.8,  h: 2.35, ranged: true,  occult: false, faction: 'syndicate', loot: 'snake_oil' },
-  dbp_demon:       { name: 'Tempio Desert Demon (DBP30)',   source: 'DBP30',    hp: 110, speed: 5.4, dmg: 14, range: 16, gold: 20, w: 2.1,  h: 2.55, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_fuel' },
-  dbp_cannonier:   { name: 'Rio Lobo Cannonier (DBP30)',    source: 'DBP30',    hp: 135, speed: 3.6, dmg: 16, range: 32, gold: 26, w: 2.1,  h: 2.6,  ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_grenades' },
-  dbp_cursed:      { name: 'Cursed Gunslinger (DBP30)',     source: 'DBP30',    hp: 130, speed: 5.2, dmg: 14, range: 30, gold: 28, w: 1.9,  h: 2.5,  ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_silver' },
-  dbp_burt:        { name: 'Black Hand Burt (DBP30 Boss)',  source: 'DBP30',    hp: 360, speed: 4.1, dmg: 20, range: 36, gold: 90, w: 2.9,  h: 3.6,  ranged: true,  occult: false, faction: 'syndicate', loot: 'burt_badge', boss: true },
+  // --- DBP30: THE MAGNIFICENT FIVE (ALL 8 CLASSES — natural human scale & exact aspect ratios!) ---
+  dbp_outlaw:      { name: 'Sunrise Outlaw (DBP30)',        source: 'DBP30',    hp: 65,  speed: 4.5, dmg: 8,  range: 26, gold: 12, w: 1.38, h: 2.12, ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_lead', gunClass: 'revolver' },
+  dbp_deputy:      { name: 'Renegade Deputy (DBP30)',       source: 'DBP30',    hp: 80,  speed: 4.7, dmg: 10, range: 28, gold: 15, w: 1.40, h: 2.15, ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_shells', gunClass: 'shotgun' },
+  dbp_gatling:     { name: 'Gatling Bandito (DBP30)',       source: 'DBP30',    hp: 115, speed: 3.9, dmg: 12, range: 30, gold: 22, w: 1.48, h: 2.22, ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_smg', gunClass: 'gatling', rareWeaponDrop: 'wep_smgs' },
+  dbp_desperado:   { name: 'Chaco Desperado (DBP30)',       source: 'DBP30',    hp: 85,  speed: 5.1, dmg: 11, range: 24, gold: 16, w: 1.40, h: 2.15, ranged: true,  occult: false, faction: 'syndicate', loot: 'snake_oil', gunClass: 'revolver' },
+  dbp_demon:       { name: 'Tempio Desert Demon (DBP30)',   source: 'DBP30',    hp: 110, speed: 5.4, dmg: 14, range: 16, gold: 20, w: 1.54, h: 2.26, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_fuel' },
+  dbp_cannonier:   { name: 'Rio Lobo Cannonier (DBP30)',    source: 'DBP30',    hp: 135, speed: 3.6, dmg: 16, range: 32, gold: 26, w: 2.10, h: 2.05, ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_grenades', gunClass: 'shotgun' },
+  dbp_cursed:      { name: 'Cursed Gunslinger (DBP30)',     source: 'DBP30',    hp: 130, speed: 5.2, dmg: 14, range: 30, gold: 28, w: 1.02, h: 2.25, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_silver', gunClass: 'rifle' },
+  dbp_burt:        { name: 'Black Hand Burt (DBP30 Boss)',  source: 'DBP30',    hp: 360, speed: 4.1, dmg: 20, range: 36, gold: 90, w: 2.02, h: 2.85, ranged: true,  occult: false, faction: 'syndicate', loot: 'burt_badge', boss: true, gunClass: 'shotgun', bossRewardWeapon: 'wep_coachgun' },
 
   // --- A FISTFUL OF GZDOOM ENEMIES & HUNTABLE WILDLIFE ---
-  fist_bandito:    { name: 'El Passo Bandito (Fistful)',    source: 'Fistful',  hp: 70,  speed: 4.6, dmg: 9,  range: 26, gold: 13, w: 1.75, h: 2.35, ranged: true,  occult: false, faction: 'syndicate', loot: 'whiskey' },
-  fist_rowdy:      { name: 'Tacos Rowdy (Fistful)',         source: 'Fistful',  hp: 75,  speed: 5.0, dmg: 9,  range: 24, gold: 14, w: 1.75, h: 2.35, ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_lead' },
-  fist_gunslinger: { name: 'Red Mesa Gunslinger (Fistful)', source: 'Fistful',  hp: 95,  speed: 5.1, dmg: 12, range: 30, gold: 19, w: 1.8,  h: 2.4,  ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_silver' },
-  fist_zeke:       { name: 'Dynamite Zeke (Fistful)',       source: 'Fistful',  hp: 90,  speed: 4.5, dmg: 13, range: 26, gold: 18, w: 1.8,  h: 2.4,  ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_grenades' },
-  fist_wraith:     { name: 'Canyon Wraith (Fistful)',       source: 'Fistful',  hp: 105, speed: 5.4, dmg: 13, range: 22, gold: 22, w: 1.9,  h: 2.55, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_fuel' },
-  fist_maulotaur:  { name: 'Iron Maulotaur (Fistful Boss)', source: 'Fistful',  hp: 340, speed: 4.4, dmg: 22, range: 28, gold: 85, w: 3.0,  h: 3.7,  ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_silver', boss: true },
-  fist_chicken:    { name: 'Frontier Prairie Hen (Hunt)',   source: 'Fistful',  hp: 18,  speed: 3.4, dmg: 0,  range: 0,  gold: 0,  w: 1.0,  h: 0.95, ranged: false, occult: false, wildlife: true,  loot: 'raw_meat' },
-  fist_rattler:    { name: 'Canyon Plague Rat (Fistful)',   source: 'Fistful',  hp: 26,  speed: 4.5, dmg: 6,  range: 2.35, gold: 4,  w: 0.72, h: 0.56, ranged: false, occult: false, wildlife: false, loot: 'raw_meat' },
+  fist_bandito:    { name: 'El Passo Bandito (Fistful)',    source: 'Fistful',  hp: 70,  speed: 4.6, dmg: 9,  range: 26, gold: 13, w: 1.42, h: 2.12, ranged: true,  occult: false, faction: 'syndicate', loot: 'whiskey', gunClass: 'revolver' },
+  fist_rowdy:      { name: 'Tacos Rowdy (Fistful)',         source: 'Fistful',  hp: 75,  speed: 5.0, dmg: 9,  range: 24, gold: 14, w: 1.38, h: 2.12, ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_lead', gunClass: 'revolver' },
+  fist_gunslinger: { name: 'Red Mesa Gunslinger (Fistful)', source: 'Fistful',  hp: 95,  speed: 5.1, dmg: 12, range: 30, gold: 19, w: 1.40, h: 2.16, ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_silver', gunClass: 'rifle', rareWeaponDrop: 'wep_winchester' },
+  fist_zeke:       { name: 'Dynamite Zeke (Fistful)',       source: 'Fistful',  hp: 90,  speed: 4.5, dmg: 13, range: 26, gold: 18, w: 1.38, h: 2.15, ranged: true,  occult: false, faction: 'syndicate', loot: 'ammo_grenades', gunClass: 'revolver' },
+  fist_wraith:     { name: 'Canyon Wraith (Fistful)',       source: 'Fistful',  hp: 105, speed: 5.4, dmg: 13, range: 22, gold: 22, w: 1.66, h: 2.12, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_fuel' },
+  fist_maulotaur:  { name: 'Iron Maulotaur (Fistful Boss)', source: 'Fistful',  hp: 340, speed: 4.4, dmg: 22, range: 28, gold: 85, w: 1.95, h: 3.02, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_silver', boss: true, bossRewardWeapon: 'wep_basilissa' },
+  fist_chicken:    { name: 'Frontier Prairie Hen (Hunt)',   source: 'Fistful',  hp: 18,  speed: 3.4, dmg: 0,  range: 0,  gold: 0,  w: 0.92, h: 0.74, ranged: false, occult: false, wildlife: true,  loot: 'raw_meat' },
+  fist_rattler:    { name: 'Canyon Plague Rat (Fistful)',   source: 'Fistful',  hp: 26,  speed: 4.5, dmg: 6,  range: 2.35, gold: 4,  w: 0.62, h: 0.54, ranged: false, occult: false, wildlife: false, loot: 'raw_meat' },
 
-  // --- REALM667 WEIRD WEST SUPERNATURAL HORRORS ---
-  r667_ghoul:      { name: 'Alkali Ghoul (Realm667)',       source: 'Realm667', hp: 82,  speed: 5.5, dmg: 11, range: 3.2, gold: 15, w: 1.8,  h: 2.35, ranged: false, occult: true,  faction: 'cult',      loot: 'ammo_salt' },
-  r667_cultist:    { name: 'Hollow Sun Cultist (Realm667)', source: 'Realm667', hp: 90,  speed: 4.3, dmg: 12, range: 28,  gold: 18, w: 1.8,  h: 2.45, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_fuel' },
-  r667_shadow:     { name: 'Mine Shadow Fiend (Realm667)',  source: 'Realm667', hp: 95,  speed: 5.7, dmg: 13, range: 22,  gold: 20, w: 1.85, h: 2.5,  ranged: true,  occult: true,  faction: 'cult',      loot: 'silver_ore' },
-  r667_priest:     { name: 'Undead Preacher (Realm667)',    source: 'Realm667', hp: 120, speed: 4.0, dmg: 15, range: 30,  gold: 24, w: 1.9,  h: 2.55, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_silver' },
-  r667_incarnate:  { name: 'Death Incarnate (Realm667)',    source: 'Realm667', hp: 165, speed: 4.8, dmg: 18, range: 26,  gold: 36, w: 2.15, h: 2.8,  ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_silver' },
-  r667_hellhound:  { name: 'Brimstone Hound (Realm667)',    source: 'Realm667', hp: 70,  speed: 6.2, dmg: 10, range: 3.0, gold: 12, w: 1.65, h: 1.45, ranged: false, occult: true,  faction: 'cult',      loot: 'pelt' },
+  // --- REALM667 WEIRD WEST SUPERNATURAL HORRORS (Exact Aspect Ratios!) ---
+  r667_ghoul:      { name: 'Alkali Ghoul (Realm667)',       source: 'Realm667', hp: 82,  speed: 5.5, dmg: 11, range: 3.2, gold: 15, w: 1.46, h: 2.12, ranged: false, occult: true,  faction: 'cult',      loot: 'ammo_salt' },
+  r667_cultist:    { name: 'Hollow Sun Cultist (Realm667)', source: 'Realm667', hp: 90,  speed: 4.3, dmg: 12, range: 28,  gold: 18, w: 1.18, h: 2.22, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_fuel', rareWeaponDrop: 'wep_staff' },
+  r667_shadow:     { name: 'Mine Shadow Fiend (Realm667)',  source: 'Realm667', hp: 95,  speed: 5.7, dmg: 13, range: 22,  gold: 20, w: 1.48, h: 2.16, ranged: true,  occult: true,  faction: 'cult',      loot: 'silver_ore' },
+  r667_priest:     { name: 'Undead Preacher (Realm667)',    source: 'Realm667', hp: 120, speed: 4.0, dmg: 15, range: 30,  gold: 24, w: 1.28, h: 2.22, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_silver', rareWeaponDrop: 'wep_staff' },
+  r667_incarnate:  { name: 'Death Incarnate (Realm667)',    source: 'Realm667', hp: 165, speed: 4.8, dmg: 18, range: 26,  gold: 36, w: 1.26, h: 2.46, ranged: true,  occult: true,  faction: 'cult',      loot: 'ammo_silver' },
+  r667_hellhound:  { name: 'Brimstone Hound (Realm667)',    source: 'Realm667', hp: 70,  speed: 6.2, dmg: 10, range: 3.0, gold: 12, w: 0.64, h: 1.22, ranged: false, occult: true,  faction: 'cult',      loot: 'pelt' },
 };
 
 export const WEAPON_MODS = [
@@ -566,11 +566,15 @@ export class DoomInfiniteDirector {
     e.attackCds[def.id] = (def.cooldown || 1.6) * cdMult;
     this.metrics.attacksExecuted[def.id] = (this.metrics.attacksExecuted[def.id] || 0) + 1;
 
-    // Record exact attack SFX in telemetry log (verifies rats NEVER emit gunfire!)
-    const sfxKey = def.sfx || 'rat_bite';
+    // Distinct per-enemy weapon spatialized audio (NEVER one identical gunshot or dog_bark!)
+    const spec = ENEMY_TYPES[e.kind] || {};
+    let sfxKey = def.sfx || 'rat_bite';
+    if (sfxKey === 'gun_enemy_revolver' && spec.gunClass) {
+      sfxKey = `gun_enemy_${spec.gunClass}`;
+    }
     this.attackAudioLog.push({ t: performance.now(), enemyKind: e.kind, attackId: def.id, sfx: sfxKey });
     if (this.attackAudioLog.length > 60) this.attackAudioLog.shift();
-    audio?.playAttackSfx(sfxKey, def.kind === 'explode' ? 0.85 : 0.62);
+    audio?.playAttackSfx(sfxKey, def.kind === 'explode' ? 0.85 : 0.65, { x: e.wx, y: e.wy + 1.4, z: e.wz });
 
     const dxP = playerPos.x - e.wx;
     const dzP = playerPos.z - e.wz;
@@ -805,6 +809,12 @@ export class DoomInfiniteDirector {
       e.hurtFlash = Math.max(0, e.hurtFlash - dt * 4);
       e.atkPoseTimer = Math.max(0, e.atkPoseTimer - simDt);
       e.recoveryTimer = Math.max(0, (e.recoveryTimer || 0) - simDt);
+      e.staggerTimer = Math.max(0, (e.staggerTimer || 0) - simDt);
+      if (e.staggerTimer > 0) {
+        e.hurtFlash = Math.max(e.hurtFlash, 0.45);
+        continue; // Staggered by ULTRAKILL whip parry — open to 1.75x counter follow-up!
+      }
+      e.counterMult = 1.0;
       // Authentic DOOM Infinite MTRAIT_TREGEN passive regeneration
       if (e.trait?.regenRate && e.hp > 0 && e.hp < e.maxHp) {
         e.hp = Math.min(e.maxHp, e.hp + e.trait.regenRate * simDt);
@@ -1043,21 +1053,31 @@ export class DoomInfiniteDirector {
     this.metrics.aiCulled = culled;
   }
 
-  // Authentic High Noon Drifter Bullwhip Projectile Deflection (-24°/0°/+24° wide arc + close stagger!)
-  deflectNearbyProjectiles(playerPos, camFwdX, camFwdZ, audio) {
+  // Authentic High Noon Drifter Bullwhip + ULTRAKILL Timed Parry (-24°/0°/+24° wide arc!)
+  // STRICT rules:
+  //   - Reflectable projectiles (not explosive/unparryable cluster bombs) reverse at 2.6x dmg
+  //   - Parryable melee/charge attacks currently in windup are interrupted with 40 stagger dmg,
+  //     1.9s stagger + 1.75x counter follow-up window!
+  //   - Unblockable / AoE attacks (`unblockable: true`, `isAoE: true`) CANNOT be parried!
+  deflectNearbyProjectiles(playerPos, camFwdX, camFwdZ, audio, opts = {}) {
     let deflected = 0;
+    let meleeParried = 0;
+    let unparryableBlocked = 0;
     const flen = Math.hypot(camFwdX, camFwdZ) || 1;
     const fx = camFwdX / flen, fz = camFwdZ / flen;
+
     for (const pr of this.enemyProjectiles) {
       if (pr.reflected) continue;
       const dx = pr.wx - playerPos.x, dz = pr.wz - playerPos.z;
       const dist = Math.hypot(dx, dz);
-      // Wide HND whip sweep cone (~11.5m forward arc OR close 3.5m point-blank reflex parry!)
       const dot = (dx * fx + dz * fz) / Math.max(0.01, dist);
-      if (dist <= 11.5 && (dot > 0.28 || dist < 3.6)) {
+      if (dist <= 10.5 && (dot > 0.30 || dist < 3.4)) {
+        if (pr.explosive || pr.reflectable === false) {
+          unparryableBlocked++;
+          continue; // Unparryable explosive / AoE cluster cannot be reflected!
+        }
         pr.reflected = true;
         pr.parryBoost = true;
-        // Aim reflection cleanly back toward shooter if known, else straight down player crosshair!
         let rvx = fx, rvz = fz;
         if (typeof pr.srcX === 'number' && typeof pr.srcZ === 'number') {
           const sx = pr.srcX - pr.wx, sz = pr.srcZ - pr.wz;
@@ -1066,30 +1086,46 @@ export class DoomInfiniteDirector {
         }
         pr.vx = rvx * 52;
         pr.vz = rvz * 52;
-        pr.vy = (pr.vy || 0) * 0.15 + 0.20;
-        pr.dmg = Math.round((pr.dmg || 14) * 2.8);
+        pr.vy = (pr.vy || 0) * 0.15 + 0.18;
+        pr.dmg = Math.round((pr.dmg || 14) * 2.6);
         pr.life = 3.0;
         deflected++;
       }
     }
-    // Bullwhip shockwave also staggers/interrupts close enemies preparing attacks within 6.2m!
+
+    // ULTRAKILL Melee / Charge Parry Evaluation (checks enemy attack parryability metadata!)
     for (const e of this.enemies) {
       const dx = e.wx - playerPos.x, dz = e.wz - playerPos.z;
       const dist = Math.hypot(dx, dz);
       const dot = (dx * fx + dz * fz) / Math.max(0.01, dist);
-      if (dist < 6.4 && dot > 0.35 && e.windup) {
-        e.windup = null;
-        e.telegraphFlash = 0;
-        e.recoveryTimer = Math.max(e.recoveryTimer || 0, 0.85);
-        e.hurtFlash = 0.8;
+      if (dist < 6.4 && dot > 0.32 && e.windup?.def) {
+        const wDef = e.windup.def;
+        if (wDef.unblockable || (wDef.isAoE && !wDef.parryable)) {
+          // Unparryable AoE slam / explosion CANNOT be cancelled or parried by whip!
+          unparryableBlocked++;
+          continue;
+        }
+        if (wDef.parryable || wDef.interruptible) {
+          e.windup = null;
+          e.telegraphFlash = 0;
+          e.staggerTimer = 1.9;
+          e.counterMult = 1.75; // Follow-up firearm shot deals +75% counter damage!
+          e.recoveryTimer = Math.max(e.recoveryTimer || 0, 1.15);
+          e.hp = Math.max(1, e.hp - 40);
+          e.hurtFlash = 1.0;
+          meleeParried++;
+        }
       }
     }
-    if (deflected > 0) {
+
+    const totalParries = deflected + meleeParried;
+    if (totalParries > 0) {
       this.metrics.projectilesDeflected += deflected;
-      this.hp = Math.min(this.maxHp, this.hp + 20);
-      audio?.playReal('hnd_whip_hit', 0.85);
+      this.metrics.meleeParries = (this.metrics.meleeParries || 0) + meleeParried;
+      this.hp = Math.min(this.maxHp, this.hp + 18);
+      this.stamina = Math.min(this.maxStamina, this.stamina + 25);
     }
-    return deflected;
+    return opts.detailed ? { deflected, meleeParried, unparryableBlocked, total: totalParries } : totalParries;
   }
 
   killEnemy(index, stateStore, rpg, spawnDropFn) {

@@ -13,6 +13,7 @@ import {
   sampleTerrainSlope, sampleRiverInfo,
 } from './worldGen.js';
 import { getWorldPrefabInstances } from './locationPrefabs.js';
+import { getProceduralPoisForChunk } from './regionalPopulator.js';
 
 export class BoxBatchBuilder {
   constructor(ox = 0, oz = 0) {
@@ -86,7 +87,7 @@ export class BoxBatchBuilder {
     }
   }
 
-  addPitchedRoof(tex, x0, y0, z0, x1, z1, peakH, tileScale = 0.35) {
+  addPitchedRoof(tex, x0, y0, z0, x1, z1, peakH, tileScale = 0.35, gableTex = 'wood_wall') {
     const b = this._bucket(tex);
     const mx = (x0 + x1) * 0.5;
     const hw = Math.abs(x1 - x0) * 0.5;
@@ -94,18 +95,19 @@ export class BoxBatchBuilder {
     const dz = Math.abs(z1 - z0);
     const nx = peakH / len, ny = hw / len;
     const u = Math.max(1, dz * tileScale), v = Math.max(1, len * tileScale);
-    // Left & right roof slopes + solid undersides (so roofs & watchtower canopies NEVER look hollow from below!)
+    // Complete left & right pitched roof slopes + solid underside soffits (zero open holes!)
     this._quad(b, [x0, y0, z0], [x0, y0, z1], [mx, y0 + peakH, z1], [mx, y0 + peakH, z0], [-nx, ny, 0], 0, 0, u, v, 0);
     this._quad(b, [x1, y0, z1], [x1, y0, z0], [mx, y0 + peakH, z0], [mx, y0 + peakH, z1], [nx, ny, 0], 0, 0, u, v, 0);
-    // Solid underside soffit faces (prevents back-face culling when looking up at watchtower/porch canopy!)
     const bu = this._bucket('dark_timber');
     this._quad(bu, [x0, y0, z1], [x0, y0, z0], [mx, y0 + peakH, z0], [mx, y0 + peakH, z1], [ nx, -ny, 0], 0, 0, u, v, 0);
     this._quad(bu, [x1, y0, z0], [x1, y0, z1], [mx, y0 + peakH, z1], [mx, y0 + peakH, z0], [-nx, -ny, 0], 0, 0, u, v, 0);
-    // Solid front & back triangular gable end walls closing the pitched roof cleanly!
-    const bg = this._bucket('dark_timber');
+    // Solid front & back triangular gable infill walls matching building wall planks!
+    const bg = this._bucket(gableTex);
     const gu = Math.max(1, hw * 2 * tileScale), gv = Math.max(1, peakH * tileScale);
     this._quad(bg, [x0, y0, z1], [x1, y0, z1], [mx, y0 + peakH, z1], [mx, y0 + peakH, z1], [0, 0, 1], 0, 0, gu, gv, 0);
     this._quad(bg, [x1, y0, z0], [x0, y0, z0], [mx, y0 + peakH, z0], [mx, y0 + peakH, z0], [0, 0, -1], 0, 0, gu, gv, 0);
+    // Clean continuous timber ridge cap sealing the peak seam
+    this.addBox('dark_timber', mx - 0.14, y0 + peakH - 0.06, z0, mx + 0.14, y0 + peakH + 0.14, z1, 0.45);
   }
 
   // Structural 3D timber/rail beam connecting ANY two 3D joints (A -> B) cleanly
@@ -158,26 +160,125 @@ export class BoxBatchBuilder {
 
 export function addRealWorkbench(builder, colliders, wx, wz, rotY = 0) {
   const gy = sampleWorldHeight(wx, wz);
-  // Heavy 4-leg carpentry frame + Survivalism real surv_craft tabletop + lower timber shelf + iron vise!
-  builder.addRotBox('surv_craft', wx, gy + 0.92, wz, 1.05, gy + 1.08, 0.58, rotY, 0.55);
-  builder.addRotBox('dark_timber', wx, gy + 0.25, wz, 0.94, gy + 0.36, 0.46, rotY, 0.45);
   const c = Math.cos(rotY), s = Math.sin(rotY);
-  for (const [lx, lz] of [[-0.88, -0.44], [0.88, -0.44], [-0.88, 0.44], [0.88, 0.44]]) {
-    const px = wx + lx * c - lz * s;
-    const pz = wz + lx * s + lz * c;
-    builder.addRotBox('dark_timber', px, gy - 0.15, pz, 0.09, gy + 0.94, 0.09, rotY, 0.5);
+  const pt = (lx, lz) => [wx + lx * c - lz * s, wz + lx * s + lz * c];
+
+  // Grounded Frontier Carpentry & Gunsmithing Workbench (Visual Inspection Fix #2):
+  // - Thick hardwood plank tabletop (`planks` top + `dark_timber` beveled apron)
+  // - 4 sturdy corner legs (0.12x0.12) anchored below terrain + lower storage shelf
+  // - Back tool backboard with iron gunsmith vise & neatly arranged wooden tray
+  builder.addRotBox('dark_timber', wx, gy + 0.80, wz, 0.96, gy + 0.90, 0.48, rotY, 0.45);
+  builder.addRotBox('planks',      wx, gy + 0.90, wz, 1.02, gy + 1.02, 0.54, rotY, 0.42);
+  builder.addRotBox('fist_planks', wx, gy + 0.24, wz, 0.88, gy + 0.34, 0.40, rotY, 0.45);
+  for (const [lx, lz] of [[-0.84, -0.38], [0.84, -0.38], [-0.84, 0.38], [0.84, 0.38]]) {
+    const [px, pz] = pt(lx, lz);
+    builder.addRotBox('dark_timber', px, gy - 0.22, pz, 0.10, gy + 0.90, 0.10, rotY, 0.50);
   }
-  colliders.push({ minX: wx - 1.05, maxX: wx + 1.05, minY: gy, maxY: gy + 1.15, minZ: wz - 0.75, maxZ: wz + 0.75 });
+  // Rear tool rail backboard & mounted iron vise on left corner (never floating or red-blocky!)
+  const [bx, bz] = pt(0, -0.46);
+  builder.addRotBox('wood_wall', bx, gy + 1.02, bz, 0.98, gy + 1.44, 0.06, rotY, 0.45);
+  const [vx, vz] = pt(-0.72, 0.44);
+  builder.addRotBox('bank_stone', vx, gy + 0.98, vz, 0.16, gy + 1.20, 0.14, rotY, 0.65);
+  const [tx, tz] = pt(0.55, -0.14);
+  builder.addRotBox('surv_woodbox', tx, gy + 1.02, tz, 0.26, gy + 1.18, 0.20, rotY, 0.70);
+
+  colliders.push({ minX: wx - 1.04, maxX: wx + 1.04, minY: gy, maxY: gy + 1.25, minZ: wz - 0.62, maxZ: wz + 0.62 });
 }
 
-export function addRealFurnace(builder, colliders, lights, wx, wz, rotY = 0) {
+export function addRealFurnace(builder, colliders, lights, wx, wz, rotY = 0, lit = true, sprites = null, id = '') {
   const gy = sampleWorldHeight(wx, wz);
-  // Real 3D Survivalism Stone Smelter (surv_stonebox hearth + surv_furnace front + chimney flue!)
-  builder.addRotBox('surv_stonebox', wx, gy - 0.2, wz, 0.85, gy + 1.45, 0.82, rotY, 0.55);
-  builder.addRotBox('surv_furnace',  wx, gy + 0.15, wz, 0.68, gy + 1.15, 0.86, rotY, 0.75, 0.55);
-  builder.addRotBox('bank_stone',    wx, gy + 1.45, wz, 0.42, gy + 2.65, 0.42, rotY, 0.50);
-  lights.push({ wx, wy: gy + 0.9, wz, range: 13, color: [1.0, 0.50, 0.18] });
-  colliders.push({ minX: wx - 0.9, maxX: wx + 0.9, minY: gy, maxY: gy + 2.6, minZ: wz - 0.9, maxZ: wz + 0.9 });
+  const c = Math.cos(rotY), s = Math.sin(rotY);
+  const pt = (lx, lz) => [wx + lx * c - lz * s, wz + lx * s + lz * c];
+
+  // Grounded 3D Recessed Masonry Frontier Smelter Forge (Visual Inspection Fix #2):
+  // Replaces flat bright yellow block with real stone firebox piers framing a deep 3D recessed hearth!
+  // 1. Wide stone plinth anchored cleanly into ground
+  builder.addRotBox('bank_stone', wx, gy - 0.30, wz, 0.92, gy + 0.32, 0.78, rotY, 0.40);
+  // 2. Back masonry wall + Left & Right firebox stone piers framing a real 0.56m-deep open hearth!
+  const [bkX, bkZ] = pt(0, -0.44);
+  builder.addRotBox('surv_stonebox', bkX, gy + 0.32, bkZ, 0.86, gy + 1.48, 0.28, rotY, 0.45);
+  const [lfX, lfZ] = pt(-0.62, 0.14);
+  builder.addRotBox('surv_stonebox', lfX, gy + 0.32, lfZ, 0.26, gy + 1.48, 0.58, rotY, 0.45);
+  const [rtX, rtZ] = pt(0.62, 0.14);
+  builder.addRotBox('surv_stonebox', rtX, gy + 0.32, rtZ, 0.26, gy + 1.48, 0.58, rotY, 0.45);
+  // 3. Stone lintel hood & tapered chimney flue rising above the firebox
+  builder.addRotBox('bank_stone',    wx, gy + 1.24, wz, 0.90, gy + 1.56, 0.76, rotY, 0.42);
+  builder.addRotBox('surv_stonebox', wx, gy + 1.56, wz, 0.58, gy + 2.10, 0.54, rotY, 0.48);
+  builder.addRotBox('bank_stone',    wx, gy + 2.10, wz, 0.40, gy + 2.92, 0.38, rotY, 0.50);
+  // Chimney rim cap
+  builder.addRotBox('dark_timber',   wx, gy + 2.90, wz, 0.46, gy + 3.00, 0.44, rotY, 0.55);
+
+  // 4. Deep recessed glowing ember bed + dark iron grate bars inside hearth opening (NEVER a flat outer square!)
+  const [hbX, hbZ] = pt(0, 0.08);
+  builder.addRotBox(lit ? 'surv_furnace' : 'cave_rock', hbX, gy + 0.34, hbZ, 0.34, gy + 0.54, 0.28, rotY, 0.65, lit ? 0.38 : 0.0);
+  for (const gx of [-0.22, 0.0, 0.22]) {
+    const [bx, bz] = pt(gx, 0.52);
+    builder.addRotBox('dark_timber', bx, gy + 0.34, bz, 0.035, gy + 1.22, 0.035, rotY, 0.70);
+  }
+  if (lit) {
+    if (sprites) {
+      const [fx, fz] = pt(0, 0.16);
+      sprites.push({ id: `${id || 'furn'}_flame`, tex: 'campfire', animAlt: 'campfire_f2', wx: fx, wy: gy + 0.44, wz: fz, w: 0.62, h: 0.68, emissive: true });
+    }
+    lights.push({ wx: hbX, wy: gy + 0.92, wz: hbZ + 0.25, range: 13, color: [1.0, 0.48, 0.16] });
+  }
+  colliders.push({ minX: wx - 0.94, maxX: wx + 0.94, minY: gy, maxY: gy + 2.9, minZ: wz - 0.82, maxZ: wz + 0.82 });
+}
+
+export function addRealStoneWall(builder, colliders, wx, wz, rotY = 0) {
+  const gy = sampleWorldHeight(wx, wz);
+  builder.addRotBox('bank_stone',    wx, gy - 0.35, wz, 1.85, gy + 0.55, 0.46, rotY, 0.36);
+  builder.addRotBox('surv_stonebox', wx, gy + 0.55, wz, 1.80, gy + 2.05, 0.40, rotY, 0.38);
+  builder.addRotBox('bank_stone',    wx, gy + 2.05, wz, 1.86, gy + 2.24, 0.46, rotY, 0.42);
+  colliders.push({ minX: wx - 1.80, maxX: wx + 1.80, minY: gy - 0.5, maxY: gy + 2.25, minZ: wz - 0.95, maxZ: wz + 0.95 });
+}
+
+export function addRealDoor(builder, colliders, wx, wz, rotY = 0, isOpen = false) {
+  const gy = sampleWorldHeight(wx, wz);
+  const c = Math.cos(rotY), s = Math.sin(rotY);
+  const pt = (lx, lz) => [wx + lx * c - lz * s, wz + lx * s + lz * c];
+  // Solid Timber Doorframe Posts & Lintel (DECORATE.CDOOR!)
+  const [lX, lZ] = pt(-1.15, 0);
+  const [rX, rZ] = pt(1.15, 0);
+  builder.addRotBox('dark_timber', lX, gy - 0.35, lZ, 0.18, gy + 2.45, 0.24, rotY, 0.45);
+  builder.addRotBox('dark_timber', rX, gy - 0.35, rZ, 0.18, gy + 2.45, 0.24, rotY, 0.45);
+  builder.addRotBox('dark_timber', wx, gy + 2.25, wz, 1.38, gy + 2.52, 0.26, rotY, 0.45);
+  if (isOpen) {
+    // Swung open 85 degrees around left hinge post — walkable clear doorway!
+    const [dX, dZ] = pt(-1.02, 0.95);
+    builder.addRotBox('fist_planks', dX, gy + 0.04, dZ, 0.12, gy + 2.24, 0.95, rotY, 0.42);
+  } else {
+    // Closed solid timber door leaf blocking enemies & bullets!
+    builder.addRotBox('fist_planks', wx, gy + 0.04, wz, 0.98, gy + 2.24, 0.12, rotY, 0.42);
+    colliders.push({ minX: wx - 1.15, maxX: wx + 1.15, minY: gy - 0.5, maxY: gy + 2.4, minZ: wz - 0.55, maxZ: wz + 0.55 });
+  }
+}
+
+export function addRealSpikes(builder, wx, wz, rotY = 0) {
+  const gy = sampleWorldHeight(wx, wz);
+  const c = Math.cos(rotY), s = Math.sin(rotY);
+  const pt = (lx, lz) => [wx + lx * c - lz * s, wz + lx * s + lz * c];
+  builder.addRotBox('dark_timber', wx, gy - 0.12, wz, 1.45, gy + 0.22, 0.32, rotY, 0.45);
+  for (const sx of [-1.05, -0.35, 0.35, 1.05]) {
+    const [bX, bZ] = pt(sx, -0.25);
+    const [tX, tZ] = pt(sx, 0.55);
+    builder.addBeam('fist_planks', bX, gy + 0.10, bZ, tX, gy + 1.18, tZ, 0.075);
+  }
+}
+
+export function addRealFarmPlot(builder, sprites, wx, wz, rotY = 0, growthStage = 0, id = 'farm') {
+  const gy = sampleWorldHeight(wx, wz);
+  // Framed timber raised bed + rich dark soil bed + visible growing frontier crops!
+  builder.addRotBox('dark_timber', wx, gy - 0.15, wz, 1.55, gy + 0.26, 1.25, rotY, 0.45);
+  builder.addRotBox('cave_rock',   wx, gy + 0.12, wz, 1.40, gy + 0.28, 1.10, rotY, 0.55);
+  const tex = growthStage >= 2 ? 'carrots_food' : growthStage >= 1 ? 'berry_bush' : 'sapling_1';
+  const sc = growthStage >= 2 ? 1.05 : growthStage >= 1 ? 0.78 : 0.48;
+  for (const [ox, oz] of [[-0.65, -0.42], [0.65, -0.42], [-0.65, 0.42], [0.65, 0.42]]) {
+    const c = Math.cos(rotY), s = Math.sin(rotY);
+    const px = wx + ox * c - oz * s;
+    const pz = wz + ox * s + oz * c;
+    sprites.push({ id: `${id}_crop_${ox}_${oz}`, tex, wx: px, wy: gy + 0.26, wz: pz, w: 0.85 * sc, h: 0.75 * sc });
+  }
 }
 
 export function addRealChest(builder, colliders, wx, wz, rotY = 0) {
@@ -256,15 +357,14 @@ export function addRealTimberCabin(builder, colliders, lights, wx, wz, rotY = 0)
 }
 
 export function addRealWatchtower(builder, colliders, lights, wx, wz, rotY = 0) {
-  // Complete structural Frontier Watchtower:
-  // - 4 slope-grounded stone footing piers (anchored below lowest corner)
-  // - 4 heavy vertical corner timber posts rising flush into roof headers
-  // - Floor rim joists + center cross-joist supporting a solid plank deck
-  // - Structural diagonal X-bracing beams on N, E, W faces
-  // - Solid weathered plank parapet walls with handrail cap & South ladder access opening
-  // - Full grounded timber ladder (rails + rungs every 0.42m) into South deck opening
-  // - Proper pitched shingle roof seated squarely on top header beams!
-  const postOff = 1.65;
+  // Structurally Sound Frontier Watchtower (Visual Inspection Fix #3):
+  // - 4 slope-grounded stone footing piers anchored below lowest terrain corner
+  // - 4 thick continuous load-bearing vertical posts at ±1.76 rising cleanly into roof headers
+  // - Horizontal mid-height ledger girts tying all 4 posts cleanly with framed X-bracing strictly
+  //   between posts (ZERO floating planks or cantilevered beams sticking past corner posts!)
+  // - Deck rim beams & flush plank deck seated squarely on top of the 4 posts (modest 0.16m eave
+  //   supported by angled knee corbels), closed solid parapet, and grounded timber ladder!
+  const postOff = 1.76;
   const corners = [
     [wx - postOff, wz - postOff],
     [wx + postOff, wz - postOff],
@@ -277,77 +377,79 @@ export function addRealWatchtower(builder, colliders, lights, wx, wz, rotY = 0) 
     if (cy < minY) minY = cy;
     if (cy > maxY) maxY = cy;
   }
-  const baseY = maxY; // Platform height measured cleanly above highest ground corner!
-  const deckY = baseY + 4.10;
-  const roofY = deckY + 2.75;
+  const baseY = maxY;
+  const midY  = baseY + 2.15;
+  const deckY = baseY + 4.15;
+  const roofY = deckY + 2.65;
 
-  // 1. Stone foundation piers & continuous heavy timber corner posts
+  // 1. Grounded stone foundation piers & continuous heavy timber corner posts (±1.76)
   for (const [cx, cz] of corners) {
-    builder.addBox('bank_stone',  cx - 0.36, minY - 1.8, cz - 0.36, cx + 0.36, baseY + 0.38, cz + 0.36, 0.45);
-    builder.addBox('dark_timber', cx - 0.19, baseY + 0.25, cz - 0.19, cx + 0.19, roofY + 0.08, cz + 0.19, 0.45);
+    builder.addBox('bank_stone',  cx - 0.34, minY - 1.8, cz - 0.34, cx + 0.34, baseY + 0.36, cz + 0.34, 0.45);
+    builder.addBox('dark_timber', cx - 0.17, baseY + 0.24, cz - 0.17, cx + 0.17, roofY, cz + 0.17, 0.45);
   }
 
-  // 2. Horizontal mid-ties & diagonal structural X-bracing on North, West & East bays
-  const braceB = baseY + 0.48;
-  const braceT = deckY - 0.18;
-  // North bay (z = wz - postOff)
-  builder.addBeam('dark_timber', wx - postOff, braceB, wz - postOff, wx + postOff, braceT, wz - postOff, 0.09);
-  builder.addBeam('dark_timber', wx + postOff, braceB, wz - postOff, wx - postOff, braceT, wz - postOff, 0.09);
-  // West bay (x = wx - postOff)
-  builder.addBeam('dark_timber', wx - postOff, braceB, wz - postOff, wx - postOff, braceT, wz + postOff, 0.09);
-  builder.addBeam('dark_timber', wx - postOff, braceB, wz + postOff, wx - postOff, braceT, wz - postOff, 0.09);
-  // East bay (x = wx + postOff)
-  builder.addBeam('dark_timber', wx + postOff, braceB, wz - postOff, wx + postOff, braceT, wz + postOff, 0.09);
-  builder.addBeam('dark_timber', wx + postOff, braceB, wz + postOff, wx + postOff, braceT, wz - postOff, 0.09);
+  // 2. Horizontal mid-height ledger girts tying all 4 corner posts cleanly on N, W, E bays
+  builder.addBox('dark_timber', wx - postOff, midY - 0.10, wz - postOff - 0.10, wx + postOff, midY + 0.10, wz - postOff + 0.10, 0.45);
+  builder.addBox('dark_timber', wx - postOff - 0.10, midY - 0.10, wz - postOff, wx - postOff + 0.10, midY + 0.10, wz + postOff, 0.45);
+  builder.addBox('dark_timber', wx + postOff - 0.10, midY - 0.10, wz - postOff, wx + postOff + 0.10, midY + 0.10, wz + postOff, 0.45);
 
-  // 3. Floor rim girders & center cross-joist directly supporting platform deck
-  builder.addBox('dark_timber', wx - 2.10, deckY - 0.28, wz - 1.80, wx + 2.10, deckY, wz - 1.50, 0.40);
-  builder.addBox('dark_timber', wx - 2.10, deckY - 0.28, wz + 1.50, wx + 2.10, deckY, wz + 1.80, 0.40);
-  builder.addBox('dark_timber', wx - 1.80, deckY - 0.28, wz - 1.80, wx - 1.50, deckY, wz + 1.80, 0.40);
-  builder.addBox('dark_timber', wx + 1.50, deckY - 0.28, wz - 1.80, wx + 1.80, deckY, wz + 1.80, 0.40);
-  builder.addBox('dark_timber', wx - 1.70, deckY - 0.24, wz - 0.14, wx + 1.70, deckY, wz + 0.14, 0.45);
+  // Framed 2-tier diagonal structural X-bracing strictly between post centerlines (ZERO overhangs!)
+  const tiers = [[baseY + 0.40, midY], [midY, deckY - 0.16]];
+  for (const [bY, tY] of tiers) {
+    builder.addBeam('dark_timber', wx - postOff, bY, wz - postOff, wx + postOff, tY, wz - postOff, 0.07);
+    builder.addBeam('dark_timber', wx + postOff, bY, wz - postOff, wx - postOff, tY, wz - postOff, 0.07);
+    builder.addBeam('dark_timber', wx - postOff, bY, wz - postOff, wx - postOff, tY, wz + postOff, 0.07);
+    builder.addBeam('dark_timber', wx - postOff, bY, wz + postOff, wx - postOff, tY, wz - postOff, 0.07);
+    builder.addBeam('dark_timber', wx + postOff, bY, wz - postOff, wx + postOff, tY, wz + postOff, 0.07);
+    builder.addBeam('dark_timber', wx + postOff, bY, wz + postOff, wx + postOff, tY, wz - postOff, 0.07);
+  }
 
-  // 4. Solid timber plank observation deck
-  builder.addBox('planks', wx - 2.18, deckY, wz - 2.18, wx + 2.18, deckY + 0.26, wz + 2.18, 0.36);
+  // 3. Load-bearing deck rim girders seated DIRECTLY atop the 4 corner posts (±1.92) + center joist
+  builder.addBox('dark_timber', wx - 1.92, deckY - 0.24, wz - 1.92, wx + 1.92, deckY, wz - 1.60, 0.40);
+  builder.addBox('dark_timber', wx - 1.92, deckY - 0.24, wz + 1.60, wx + 1.92, deckY, wz + 1.92, 0.40);
+  builder.addBox('dark_timber', wx - 1.92, deckY - 0.24, wz - 1.92, wx - 1.60, deckY, wz + 1.92, 0.40);
+  builder.addBox('dark_timber', wx + 1.60, deckY - 0.24, wz - 1.92, wx + 1.92, deckY, wz + 1.92, 0.40);
+  builder.addBox('dark_timber', wx - 1.76, deckY - 0.22, wz - 0.14, wx + 1.76, deckY, wz + 0.14, 0.45);
 
-  // 5. Solid plank parapet walls (0% black holes!) + handrail cap, with clean South ladder opening (x in [-0.55, +0.55])
-  const paraB = deckY + 0.26, paraT = deckY + 1.24;
-  builder.addBox('fist_planks', wx - 2.14, paraB, wz - 2.14, wx + 2.14, paraT, wz - 1.94, 0.35); // North
-  builder.addBox('fist_planks', wx - 2.14, paraB, wz - 2.14, wx - 1.94, paraT, wz + 2.14, 0.35); // West
-  builder.addBox('fist_planks', wx + 1.94, paraB, wz - 2.14, wx + 2.14, paraT, wz + 2.14, 0.35); // East
-  // South parapet split around grounded ladder opening
-  builder.addBox('fist_planks', wx - 2.14, paraB, wz + 1.94, wx - 0.56, paraT, wz + 2.14, 0.35);
-  builder.addBox('fist_planks', wx + 0.56, paraB, wz + 1.94, wx + 2.14, paraT, wz + 2.14, 0.35);
-  // Handrail timber caps
-  builder.addBox('dark_timber', wx - 2.20, paraT, wz - 2.20, wx + 2.20, paraT + 0.12, wz - 1.88, 0.45);
-  builder.addBox('dark_timber', wx - 2.20, paraT, wz - 2.20, wx - 1.88, paraT + 0.12, wz + 2.20, 0.45);
-  builder.addBox('dark_timber', wx + 1.88, paraT, wz - 2.20, wx + 2.20, paraT + 0.12, wz + 2.20, 0.45);
-  builder.addBox('dark_timber', wx - 2.20, paraT, wz + 1.88, wx - 0.52, paraT + 0.12, wz + 2.20, 0.45);
-  builder.addBox('dark_timber', wx + 0.52, paraT, wz + 1.88, wx + 2.20, paraT + 0.12, wz + 2.20, 0.45);
+  // 4. Flush plank observation deck aligned tightly with the load-bearing frame (±1.98)
+  builder.addBox('planks', wx - 1.98, deckY, wz - 1.98, wx + 1.98, deckY + 0.24, wz + 1.98, 0.36);
 
-  // 6. Grounded Wooden Ladder climbing South face right onto the observation deck!
-  const ladFootY = sampleWorldHeight(wx, wz + 2.65);
-  const ladBotZ = wz + 2.75, ladTopZ = wz + 2.12;
-  const ladTopY = deckY + 0.40;
-  builder.addBeam('dark_timber', wx - 0.36, ladFootY - 0.25, ladBotZ, wx - 0.36, ladTopY, ladTopZ, 0.065);
-  builder.addBeam('dark_timber', wx + 0.36, ladFootY - 0.25, ladBotZ, wx + 0.36, ladTopY, ladTopZ, 0.065);
+  // 5. Solid plank parapet walls seated flush on deck edge + handrail cap, with clean South ladder gap
+  const paraB = deckY + 0.24, paraT = deckY + 1.18;
+  builder.addBox('fist_planks', wx - 1.94, paraB, wz - 1.94, wx + 1.94, paraT, wz - 1.76, 0.35);
+  builder.addBox('fist_planks', wx - 1.94, paraB, wz - 1.94, wx - 1.76, paraT, wz + 1.94, 0.35);
+  builder.addBox('fist_planks', wx + 1.76, paraB, wz - 1.94, wx + 1.94, paraT, wz + 1.94, 0.35);
+  builder.addBox('fist_planks', wx - 1.94, paraB, wz + 1.76, wx - 0.56, paraT, wz + 1.94, 0.35);
+  builder.addBox('fist_planks', wx + 0.56, paraB, wz + 1.76, wx + 1.94, paraT, wz + 1.94, 0.35);
+  builder.addBox('dark_timber', wx - 2.00, paraT, wz - 2.00, wx + 2.00, paraT + 0.11, wz - 1.72, 0.45);
+  builder.addBox('dark_timber', wx - 2.00, paraT, wz - 2.00, wx - 1.72, paraT + 0.11, wz + 2.00, 0.45);
+  builder.addBox('dark_timber', wx + 1.72, paraT, wz - 2.00, wx + 2.00, paraT + 0.11, wz + 2.00, 0.45);
+  builder.addBox('dark_timber', wx - 2.00, paraT, wz + 1.72, wx - 0.52, paraT + 0.11, wz + 2.00, 0.45);
+  builder.addBox('dark_timber', wx + 0.52, paraT, wz + 1.72, wx + 2.00, paraT + 0.11, wz + 2.00, 0.45);
+
+  // 6. Grounded Wooden Ladder climbing South face directly into deck opening
+  const ladFootY = sampleWorldHeight(wx, wz + 2.50);
+  const ladBotZ = wz + 2.56, ladTopZ = wz + 1.96;
+  const ladTopY = deckY + 0.36;
+  builder.addBeam('dark_timber', wx - 0.36, ladFootY - 0.25, ladBotZ, wx - 0.36, ladTopY, ladTopZ, 0.062);
+  builder.addBeam('dark_timber', wx + 0.36, ladFootY - 0.25, ladBotZ, wx + 0.36, ladTopY, ladTopZ, 0.062);
   const rungCount = Math.max(7, Math.floor((ladTopY - ladFootY) / 0.42));
   for (let r = 1; r <= rungCount; r++) {
     const t = r / (rungCount + 0.4);
     const ry = ladFootY + (ladTopY - ladFootY) * t;
     const rz = ladBotZ + (ladTopZ - ladBotZ) * t;
-    builder.addBeam('fist_planks', wx - 0.34, ry, rz, wx + 0.34, ry, rz, 0.042);
+    builder.addBeam('fist_planks', wx - 0.34, ry, rz, wx + 0.34, ry, rz, 0.040);
   }
 
-  // 7. Roof header beams connecting all 4 corner posts cleanly + pitched shingle canopy roof!
-  builder.addBox('dark_timber', wx - 1.85, roofY - 0.24, wz - 1.85, wx + 1.85, roofY + 0.04, wz - 1.48, 0.40);
-  builder.addBox('dark_timber', wx - 1.85, roofY - 0.24, wz + 1.48, wx + 1.85, roofY + 0.04, wz + 1.85, 0.40);
-  builder.addBox('dark_timber', wx - 1.85, roofY - 0.24, wz - 1.85, wx - 1.48, roofY + 0.04, wz + 1.85, 0.40);
-  builder.addBox('dark_timber', wx + 1.48, roofY - 0.24, wz - 1.85, wx + 1.85, roofY + 0.04, wz + 1.85, 0.40);
-  builder.addPitchedRoof('roof_shingle', wx - 2.55, roofY, wz - 2.55, wx + 2.55, wz + 2.55, 1.55, 0.38);
+  // 7. Roof wall-plate headers connecting all 4 corner posts + properly proportioned pitched roof (±2.14)
+  builder.addBox('dark_timber', wx - 1.92, roofY - 0.22, wz - 1.92, wx + 1.92, roofY + 0.04, wz - 1.60, 0.40);
+  builder.addBox('dark_timber', wx - 1.92, roofY - 0.22, wz + 1.60, wx + 1.92, roofY + 0.04, wz + 1.92, 0.40);
+  builder.addBox('dark_timber', wx - 1.92, roofY - 0.22, wz - 1.92, wx - 1.60, roofY + 0.04, wz + 1.92, 0.40);
+  builder.addBox('dark_timber', wx + 1.60, roofY - 0.22, wz - 1.92, wx + 1.92, roofY + 0.04, wz + 1.92, 0.40);
+  builder.addPitchedRoof('roof_shingle', wx - 2.16, roofY, wz - 2.16, wx + 2.16, wz + 2.16, 1.38, 0.38, 'fist_planks');
 
-  lights.push({ wx, wy: deckY + 2.15, wz, range: 20, color: [1.0, 0.70, 0.28] });
-  colliders.push({ minX: wx - 1.9, maxX: wx + 1.9, minY: minY - 0.5, maxY: deckY, minZ: wz - 1.9, maxZ: wz + 1.9 });
+  lights.push({ wx, wy: deckY + 2.05, wz, range: 20, color: [1.0, 0.70, 0.28] });
+  colliders.push({ minX: wx - 1.96, maxX: wx + 1.96, minY: minY - 0.5, maxY: deckY, minZ: wz - 1.96, maxZ: wz + 1.96 });
 }
 
 // ============================================================================
@@ -374,44 +476,44 @@ function addWesternBuilding(builder, colliders, lights, cx, cz, w, d, h, opts = 
   );
 
   // Deep grounded stone foundation skirt anchored well below lowest terrain corner
-  builder.addBox('bank_stone', x0 - 0.16, minCornerY - 2.4, z0 - 0.16, x1 + 0.16, gy + 0.24, z1 + 0.16, 0.30);
+  builder.addBox('bank_stone', x0 - 0.14, minCornerY - 2.4, z0 - 0.14, x1 + 0.14, gy + 0.24, z1 + 0.14, 0.30);
   builder.addBox(wallTex, x0, gy + 0.22, z0, x1, gy + h, z1, 0.24);
 
-  // Corner timber trim pilasters for crisp authentic Western architectural framing
+  // Flush corner timber trim pilasters stopping strictly at eave line (NEVER protruding out the roof!)
   for (const [tx, tz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
-    builder.addBox('dark_timber', tx - 0.12, gy + 0.22, tz - 0.12, tx + 0.12, gy + h + 0.04, tz + 0.12, 0.45);
+    builder.addBox('dark_timber', tx - 0.09, gy + 0.22, tz - 0.09, tx + 0.09, gy + h - 0.04, tz + 0.09, 0.45);
   }
 
-  const falseFrontH = opts.falseFrontH ?? 1.5;
-  if (falseFrontH > 0) {
-    const fz0 = faceZ > 0 ? z1 - 0.35 : z0;
-    const fz1 = faceZ > 0 ? z1 + 0.08 : z0 + 0.35;
-    builder.addBox(wallTex, x0 - 0.15, gy + h, fz0, x1 + 0.15, gy + h + falseFrontH, fz1, 0.24);
-    builder.addBox('dark_timber', x0 - 0.28, gy + h + falseFrontH, fz0 - 0.06, x1 + 0.28, gy + h + falseFrontH + 0.24, fz1 + 0.06, 0.3);
-  }
-
+  // Visual Inspection Fix #1:
+  // - Pitched-roof buildings get a COMPLETE, sealed gabled roof with matching plank gable walls,
+  //   neat flush eaves, and ZERO conflicting false-front parapets or protruding corner beams!
+  // - Flat-roofed false-front Western facades get a crisp flush parapet and tight cornice coping!
   if (opts.pitched) {
-    builder.addPitchedRoof(roofTex, x0 - 0.4, gy + h, z0 - 0.4, x1 + 0.4, z1 + 0.4, 2.2);
+    builder.addPitchedRoof(roofTex, x0 - 0.28, gy + h - 0.02, z0 - 0.28, x1 + 0.28, z1 + 0.28, 2.15, 0.35, wallTex);
   } else {
-    builder.addBox(roofTex, x0 - 0.25, gy + h, z0 - 0.25, x1 + 0.25, gy + h + 0.32, z1 + 0.25, 0.3);
+    const falseFrontH = opts.falseFrontH ?? 1.45;
+    builder.addBox(roofTex, x0 - 0.16, gy + h, z0 - 0.16, x1 + 0.16, gy + h + 0.28, z1 + 0.16, 0.3);
+    if (falseFrontH > 0) {
+      const fz0 = faceZ > 0 ? z1 - 0.32 : z0;
+      const fz1 = faceZ > 0 ? z1 + 0.04 : z0 + 0.32;
+      builder.addBox(wallTex, x0 - 0.04, gy + h, fz0, x1 + 0.04, gy + h + falseFrontH, fz1, 0.24);
+      builder.addBox('dark_timber', x0 - 0.10, gy + h + falseFrontH, fz0 - 0.04, x1 + 0.10, gy + h + falseFrontH + 0.20, fz1 + 0.04, 0.3);
+    }
   }
 
   // Grounded Boardwalk Porch + Continuous Timber Header Beam + Tightly Joined Posts (ZERO gap!)
-  builder.addBox('bank_stone', x0 - 0.42, minCornerY - 2.0, pz0, x1 + 0.42, gy + 0.02, pz1, 0.38);
-  builder.addBox('planks', x0 - 0.44, gy, pz0, x1 + 0.44, gy + 0.26, pz1, 0.40);
+  builder.addBox('bank_stone', x0 - 0.36, minCornerY - 2.0, pz0, x1 + 0.36, gy + 0.02, pz1, 0.38);
+  builder.addBox('planks', x0 - 0.38, gy, pz0, x1 + 0.38, gy + 0.26, pz1, 0.40);
   const postZ = faceZ > 0 ? z1 + 2.24 : z0 - 2.24;
-  // Horizontal porch header beam spanning cleanly across all 4 posts right beneath the porch roof!
-  builder.addBox('dark_timber', x0 - 0.28, gy + 3.18, postZ - 0.15, x1 + 0.28, gy + 3.42, postZ + 0.15, 0.42);
+  builder.addBox('dark_timber', x0 - 0.20, gy + 3.18, postZ - 0.14, x1 + 0.20, gy + 3.40, postZ + 0.14, 0.42);
   for (const px of [x0 + 0.40, cx - hw * 0.34, cx + hw * 0.34, x1 - 0.40]) {
-    builder.addBox('dark_timber', px - 0.12, gy + 0.24, postZ - 0.12, px + 0.12, gy + 3.22, postZ + 0.12, 0.50);
-    // Short diagonal knee braces at top of outer porch posts
+    builder.addBox('dark_timber', px - 0.11, gy + 0.24, postZ - 0.11, px + 0.11, gy + 3.22, postZ + 0.11, 0.50);
     if (px === x0 + 0.40 || px === x1 - 0.40) {
       const inward = px < cx ? 0.55 : -0.55;
-      builder.addBeam('dark_timber', px, gy + 2.68, postZ, px + inward, gy + 3.22, postZ, 0.065);
+      builder.addBeam('dark_timber', px, gy + 2.68, postZ, px + inward, gy + 3.22, postZ, 0.062);
     }
   }
-  // Porch roof seated directly flush onto the header beam & main wall!
-  builder.addBox('roof_shingle', x0 - 0.34, gy + 3.38, pz0, x1 + 0.34, gy + 3.62, pz1, 0.35);
+  builder.addBox('roof_shingle', x0 - 0.26, gy + 3.38, pz0, x1 + 0.26, gy + 3.60, pz1, 0.35);
 
   const frontZ = faceZ > 0 ? z1 + 0.05 : z0 - 0.05;
   builder.addSignQuad('fist_door', cx - 0.95, gy + 0.24, frontZ, cx + 0.95, gy + 2.85, faceZ, 0.04);
@@ -422,8 +524,11 @@ function addWesternBuilding(builder, colliders, lights, cx, cz, w, d, h, opts = 
   builder.addSignQuad(winTex, x1 - 2.7, gy + 1.35, frontZ, x1 - 1.1, gy + 2.75, faceZ, winEmit);
 
   if (opts.signTex) {
-    const sz = faceZ > 0 ? z1 + 0.14 : z0 - 0.14;
-    builder.addSignQuad(opts.signTex, cx - Math.min(3.4, hw - 0.7), gy + h + 0.15, sz, cx + Math.min(3.4, hw - 0.7), gy + h + 1.38, faceZ, 0.12);
+    // On pitched roofs mount signboard cleanly along porch fascia / upper facade instead of floating in gable peak
+    const signY0 = opts.pitched ? (gy + 3.65) : (gy + h + 0.14);
+    const signY1 = opts.pitched ? (gy + 4.78) : (gy + h + 1.34);
+    const sz = faceZ > 0 ? z1 + 0.12 : z0 - 0.12;
+    builder.addSignQuad(opts.signTex, cx - Math.min(3.2, hw - 0.7), signY0, sz, cx + Math.min(3.2, hw - 0.7), signY1, faceZ, 0.12);
   }
   if (opts.wantedPoster) {
     const wz = faceZ > 0 ? z1 + 0.08 : z0 - 0.08;
@@ -541,70 +646,80 @@ function addMineAdit(builder, colliders, lights, sprites, cx, cz, loc) {
   const gy = sampleWorldHeight(cx, cz);
   const rockTex = loc.id === 'tempio_diablo' ? 'chapel_wall'
     : loc.id === 'chaco_canyon' ? 'mesa_rock'
-    : loc.id === 'weeping_cross' ? 'bank_stone' : 'cave_rock';
+    : loc.id === 'weeping_cross' ? 'bank_stone' : 'bank_stone';
 
-  // 1. Terraced rocky mountain outcrop rising behind and over the mine portal (NOT a box shack!)
-  builder.addBox(rockTex, cx - 9.2, gy - 2.5, cz - 10.8, cx + 9.2, gy + 5.8, cz - 2.6, 0.18);
-  builder.addBox(rockTex, cx - 7.4, gy + 5.8, cz - 10.4, cx + 7.4, gy + 9.2, cz - 3.6, 0.18);
-  builder.addBox(rockTex, cx - 5.2, gy + 9.2, cz - 9.6,  cx + 5.2, gy + 11.4, cz - 4.8, 0.18);
-  // Left & Right rocky cheek buttresses framing the recessed portal mouth
-  builder.addBox(rockTex, cx - 8.6, gy - 2.0, cz - 3.4, cx - 2.4, gy + 5.2, cz + 0.2, 0.20);
-  builder.addBox(rockTex, cx + 2.4, gy - 2.0, cz - 3.4, cx + 8.6, gy + 5.2, cz + 0.2, 0.20);
-  // Overhanging rocky brow above the timber lintel
-  builder.addBox(rockTex, cx - 3.4, gy + 4.35, cz - 3.6, cx + 3.4, gy + 6.4, cz + 0.4, 0.20);
+  // Visual Inspection Fix #5 — Finished Fortified Dungeon / Mine Portal:
+  // 1. Clean finished stone fortified headwall & twin flanking buttress bastions (ZERO unfinished stepped grey cubes!)
+  builder.addBox(rockTex, cx - 8.4, gy - 2.4, cz - 9.2, cx + 8.4, gy + 5.8, cz - 4.6, 0.22);
+  // Continuous finished cornice coping & parapet cap crowning the upper fortress wall
+  builder.addBox('dark_timber', cx - 8.6, gy + 5.75, cz - 9.3, cx + 8.6, gy + 6.08, cz - 4.4, 0.35);
+  // Twin symmetrical square stone bastions flanking the recessed portal tunnel
+  builder.addBox(rockTex, cx - 8.4, gy - 2.2, cz - 4.6, cx - 2.35, gy + 5.4, cz + 0.35, 0.22);
+  builder.addBox(rockTex, cx + 2.35, gy - 2.2, cz - 4.6, cx + 8.4, gy + 5.4, cz + 0.35, 0.22);
+  builder.addBox('dark_timber', cx - 8.55, gy + 5.38, cz - 4.7, cx - 2.20, gy + 5.66, cz + 0.48, 0.38);
+  builder.addBox('dark_timber', cx + 2.20, gy + 5.38, cz - 4.7, cx + 8.55, gy + 5.66, cz + 0.48, 0.38);
+  // Finished stone arch lintel & gabled timber canopy crowning the portal opening
+  builder.addBox(rockTex, cx - 3.0, gy + 4.05, cz - 4.6, cx + 3.0, gy + 5.60, cz + 0.35, 0.22);
+  builder.addPitchedRoof('roof_shingle', cx - 3.3, gy + 5.58, cz - 4.6, cx + 3.3, cz + 0.85, 1.45, 0.35, 'dark_timber');
 
-  // 2. Heavy Timber A-Frame Mine Portal Cribbing (3 bays stepping forward into daylight!)
-  for (const bz of [-2.4, -0.8, 0.8]) {
-    builder.addBox('dark_timber', cx - 2.45, gy - 0.6, cz + bz - 0.26, cx - 1.90, gy + 4.25, cz + bz + 0.26, 0.4);
-    builder.addBox('dark_timber', cx + 1.90, gy - 0.6, cz + bz - 0.26, cx + 2.45, gy + 4.25, cz + bz + 0.26, 0.4);
-    builder.addBox('dark_timber', cx - 2.65, gy + 3.95, cz + bz - 0.30, cx + 2.65, gy + 4.50, cz + bz + 0.30, 0.35);
-    // Diagonal timber roof lagging overhead
-    builder.addBox('planks', cx - 2.35, gy + 4.50, cz + bz - 0.8, cx + 2.35, gy + 4.72, cz + bz + 0.8, 0.35);
+  // 2. Heavy Timber Portal Cribbing + DEEP RECESSED DARK TUNNEL MOUTH (NO grey blocking slab!)
+  for (const bz of [-3.4, -1.6, 0.25]) {
+    builder.addBox('dark_timber', cx - 2.35, gy - 0.5, cz + bz - 0.24, cx - 1.85, gy + 4.05, cz + bz + 0.24, 0.40);
+    builder.addBox('dark_timber', cx + 1.85, gy - 0.5, cz + bz - 0.24, cx + 2.35, gy + 4.05, cz + bz + 0.24, 0.40);
+    builder.addBox('dark_timber', cx - 2.50, gy + 3.75, cz + bz - 0.26, cx + 2.50, gy + 4.20, cz + bz + 0.26, 0.35);
   }
-  // Recessed deep dark subterranean bore inside portal (occult glow only on supernatural shrines!)
-  const boreTex = (loc.id === 'sunken_sanctum' || loc.id === 'tempio_diablo') ? 'rift_stone' : 'cave_rock';
-  const boreEmit = (loc.id === 'sunken_sanctum' || loc.id === 'tempio_diablo') ? 0.22 : 0.0;
-  builder.addBox(boreTex, cx - 1.95, gy - 0.2, cz - 2.9, cx + 1.95, gy + 3.95, cz - 2.3, 0.45, boreEmit);
+  // Recessed dark interior side walls & tunnel floor extending 4.5m back into deep dark void!
+  builder.addBox('dark_timber', cx - 1.92, gy - 0.15, cz - 4.55, cx + 1.92, gy + 0.04, cz + 0.4, 0.45);
+  const boreTex = (loc.id === 'sunken_sanctum' || loc.id === 'tempio_diablo') ? 'rift_stone' : 'dark_timber';
+  const boreEmit = (loc.id === 'sunken_sanctum' || loc.id === 'tempio_diablo') ? 0.18 : 0.0;
+  builder.addBox(boreTex, cx - 1.92, gy - 0.1, cz - 4.65, cx + 1.92, gy + 3.85, cz - 4.25, 0.55, boreEmit);
 
-  // 3. Steel Minecart Track (`fist_track`) emerging straight from the dark adit onto the apron!
-  builder.addBox('fist_track', cx - 1.05, gy + 0.02, cz - 2.4, cx + 1.05, gy + 0.14, cz + 10.5, 0.45);
-  // Timber cross-ties protruding slightly past rails
-  for (let tz = 1.6; tz <= 10.0; tz += 1.4) {
-    builder.addBox('dark_timber', cx - 1.35, gy - 0.02, cz + tz - 0.12, cx + 1.35, gy + 0.09, cz + tz + 0.12, 0.5);
-  }
-
-  // 4. Authentic 3D Ore-Filled Minecart resting on the steel rails!
-  const mcz = cz + 5.2;
-  builder.addBox('surv_woodbox', cx - 0.78, gy + 0.38, mcz - 1.05, cx + 0.78, gy + 1.32, mcz + 1.05, 0.55);
-  builder.addBox('dark_timber',  cx - 0.84, gy + 1.24, mcz - 1.10, cx + 0.84, gy + 1.38, mcz + 1.10, 0.5);
-  // Mound of silver-flecked ore heaped inside the minecart!
-  builder.addBox('cave_rock',    cx - 0.62, gy + 1.22, mcz - 0.78, cx + 0.62, gy + 1.62, mcz + 0.78, 0.65);
-  // Four dark iron minecart wheels seated directly on the rails
-  for (const [wxo, wzo] of [[-0.72, -0.65], [0.72, -0.65], [-0.72, 0.65], [0.72, 0.65]]) {
-    builder.addBox('bank_stone', cx + wxo - 0.12, gy + 0.10, mcz + wzo - 0.24, cx + wxo + 0.12, gy + 0.50, mcz + wzo + 0.24, 0.6);
+  // 3. Clean Unobstructed Central Stone-Bordered Approach Walkway & Rails!
+  builder.addBox('fist_track', cx - 1.02, gy + 0.02, cz - 4.0, cx + 1.02, gy + 0.11, cz + 9.8, 0.45);
+  for (let tz = 1.2; tz <= 9.2; tz += 1.45) {
+    builder.addBox('dark_timber', cx - 1.32, gy - 0.02, cz + tz - 0.10, cx + 1.32, gy + 0.07, cz + tz + 0.10, 0.50);
   }
 
-  // 5. Timber Headframe Winch Derrick & Pulley Beam towering beside the shaft!
-  const hx = cx - 5.4, hz = cz + 2.8;
-  for (const [ox, oz] of [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]]) {
-    builder.addBox('dark_timber', hx + ox - 0.16, gy - 0.8, hz + oz - 0.16, hx + ox + 0.16, gy + 7.2, hz + oz + 0.16, 0.45);
+  // 4. Parked 3D Ore-Filled Minecart placed cleanly on an EAST SIDE SPUR (NEVER obstructing the entrance path!)
+  const mcx = cx + 4.9, mcz = cz + 5.4;
+  const mcy = sampleWorldHeight(mcx, mcz);
+  builder.addBox('fist_track',   mcx - 0.95, mcy + 0.02, mcz - 2.0, mcx + 0.95, mcy + 0.10, mcz + 2.0, 0.45);
+  builder.addBox('surv_woodbox', mcx - 0.72, mcy + 0.34, mcz - 0.95, mcx + 0.72, mcy + 1.22, mcz + 0.95, 0.55);
+  builder.addBox('dark_timber',  mcx - 0.78, mcy + 1.16, mcz - 1.00, mcx + 0.78, mcy + 1.30, mcz + 1.00, 0.50);
+  builder.addBox('cave_rock',    mcx - 0.56, mcy + 1.15, mcz - 0.72, mcx + 0.56, mcy + 1.50, mcz + 0.72, 0.65);
+  for (const [wxo, wzo] of [[-0.66, -0.58], [0.66, -0.58], [-0.66, 0.58], [0.66, 0.58]]) {
+    builder.addBox('bank_stone', mcx + wxo - 0.11, mcy + 0.08, mcz + wzo - 0.22, mcx + wxo + 0.11, mcy + 0.44, mcz + wzo + 0.22, 0.60);
   }
-  builder.addBox('dark_timber', hx - 1.4, gy + 6.9, hz - 1.4, hx + 1.4, gy + 7.35, hz + 1.4, 0.4);
-  builder.addBox('surv_woodbox', hx - 0.55, gy + 1.2, hz - 0.55, hx + 0.55, gy + 2.0, hz + 0.55, 0.6); // Winch drum!
 
-  // 6. Terraced Spoil Piles (excavated rock rubble mounds on east flank)
-  builder.addBox('mesa_rock', cx + 5.6, gy - 0.8, cz + 1.8, cx + 9.2, gy + 1.35, cz + 5.6, 0.28);
-  builder.addBox('cave_rock', cx + 6.4, gy + 1.35, cz + 2.6, cx + 8.4, gy + 2.35, cz + 4.8, 0.35);
+  // 5. Timber Headframe Winch Derrick standing cleanly on West flank
+  const hx = cx - 5.8, hz = cz + 3.6;
+  const hy = sampleWorldHeight(hx, hz);
+  for (const [ox, oz] of [[-1.05, -1.05], [1.05, -1.05], [-1.05, 1.05], [1.05, 1.05]]) {
+    builder.addBox('dark_timber', hx + ox - 0.15, hy - 0.8, hz + oz - 0.15, hx + ox + 0.15, hy + 6.4, hz + oz + 0.15, 0.45);
+  }
+  builder.addBox('dark_timber', hx - 1.30, hy + 6.15, hz - 1.30, hx + 1.30, hy + 6.55, hz + 1.30, 0.40);
+  builder.addBox('surv_woodbox', hx - 0.52, hy + 1.1, hz - 0.52, hx + 0.52, hy + 1.9, hz + 0.52, 0.60);
 
-  // 7. Hanging Mine Portal Lanterns & Warm Shaft Illumination
-  sprites.push({ id: `${loc.id}_lanL`, tex: 'lantern', wx: cx - 2.15, wy: gy + 2.6, wz: cz + 1.15, w: 0.78, h: 1.05, emissive: true });
-  sprites.push({ id: `${loc.id}_lanR`, tex: 'lantern', wx: cx + 2.15, wy: gy + 2.6, wz: cz + 1.15, w: 0.78, h: 1.05, emissive: true });
-  lights.push({ wx: cx, wy: gy + 3.2, wz: cz + 1.6, range: 20, color: [1.0, 0.65, 0.24] });
+  // 6. Properly Mounted Iron Wall Sconces & Lit Torches anchored directly into Left & Right Stone Portal Piers!
+  for (const side of [-1, 1]) {
+    const sx = cx + side * 2.55;
+    const sz = cz + 0.48;
+    // Wall mount iron plate + angled bracket arm + torch cup physically attached to stone bastion!
+    builder.addBox('dark_timber', sx - 0.12, gy + 2.05, sz - 0.18, sx + 0.12, gy + 2.45, sz + 0.04, 0.65);
+    builder.addBox('dark_timber', sx - 0.08, gy + 2.20, sz - 0.04, sx + 0.08, gy + 2.34, sz + 0.34, 0.65);
+    builder.addBox('bank_stone',  sx - 0.11, gy + 2.26, sz + 0.22, sx + 0.11, gy + 2.58, sz + 0.44, 0.65);
+    sprites.push({
+      id: `${loc.id}_torch_${side > 0 ? 'R' : 'L'}`,
+      tex: 'campfire', animAlt: 'campfire_f2',
+      wx: sx, wy: gy + 2.54, wz: sz + 0.33, w: 0.68, h: 0.78, emissive: true,
+    });
+  }
+  lights.push({ wx: cx, wy: gy + 3.0, wz: cz + 1.4, range: 22, color: [1.0, 0.62, 0.22] });
 
-  // Collision boxes around mountain mass & headframe (leaving portal opening clear!)
-  colliders.push({ minX: cx - 9.2, maxX: cx + 9.2, minY: gy - 1, maxY: gy + 9.5, minZ: cz - 10.8, maxZ: cz - 2.6 });
-  colliders.push({ minX: cx - 8.6, maxX: cx - 2.4, minY: gy - 1, maxY: gy + 5.5, minZ: cz - 3.4, maxZ: cz + 0.2 });
-  colliders.push({ minX: cx + 2.4, maxX: cx + 8.6, minY: gy - 1, maxY: gy + 5.5, minZ: cz - 3.4, maxZ: cz + 0.2 });
+  // Solid colliders around mountain mass & flanking bastions (leaving the entire 3.8m portal mouth & approach 100% open!)
+  colliders.push({ minX: cx - 8.4, maxX: cx + 8.4, minY: gy - 1, maxY: gy + 6.2, minZ: cz - 9.2, maxZ: cz - 4.4 });
+  colliders.push({ minX: cx - 8.4, maxX: cx - 2.2, minY: gy - 1, maxY: gy + 5.6, minZ: cz - 4.6, maxZ: cz + 0.45 });
+  colliders.push({ minX: cx + 2.2, maxX: cx + 8.4, minY: gy - 1, maxY: gy + 5.6, minZ: cz - 4.6, maxZ: cz + 0.45 });
 }
 
 // ============================================================================
@@ -912,25 +1027,25 @@ export function buildChunkContent(cx, cz, delta) {
         }
       }
 
-      // Authentic Town Props (all strictly ground-anchored & exact PNG aspect ratios!)
-      sprites.push({ id: `${loc.id}_wagon`,  tex: 'wagon',       wx: loc.x + 11.5, wy: sampleWorldHeight(loc.x + 11.5, loc.z + 2.8), wz: loc.z + 2.8, w: 3.95, h: 3.20 });
+      // Authentic Town Props (strictly ground-anchored, clean clearance — ZERO barrel/furnace intersection!)
+      sprites.push({ id: `${loc.id}_wagon`,  tex: 'wagon',       wx: loc.x + 11.8, wy: sampleWorldHeight(loc.x + 11.8, loc.z + 3.2), wz: loc.z + 3.2, w: 3.95, h: 3.20 });
       sprites.push({ id: `${loc.id}_poker`,  tex: 'poker_table', wx: loc.x - 8.5,  wy: sampleWorldHeight(loc.x - 8.5, loc.z - 1.2),  wz: loc.z - 1.2, w: 1.56, h: 1.30 });
-      sprites.push({ id: `${loc.id}_barrel`, tex: 'oak_barrel',  wx: loc.x + 7.2,  wy: sampleWorldHeight(loc.x + 7.2, loc.z - 1.5),  wz: loc.z - 1.5, w: 1.02, h: 1.20 });
+      sprites.push({ id: `${loc.id}_barrel`, tex: 'oak_barrel',  wx: loc.x + 11.4, wy: sampleWorldHeight(loc.x + 11.4, loc.z - 2.6), wz: loc.z - 2.6, w: 0.96, h: 1.12 });
       // Living animated friendly Frontier Town Dog (realistic scale 0.78x0.68, NEVER oversized!)
       wildlifeSpawns.push({ id: `${loc.id}_dog`, kind: 'town_dog', wx: loc.x + 3.4, wz: loc.z + 5.8, homeX: loc.x + 2.0, homeZ: loc.z + 4.5, friendly: true });
       // Town rooftop/roadside Crow that takes off when approached!
       wildlifeSpawns.push({ id: `${loc.id}_crow`, kind: 'crow', wx: loc.x + 6.2, wz: loc.z + 9.2, homeX: loc.x + 6.2, homeZ: loc.z + 9.2 });
       addRealSignpost(builder, loc.x + 4.4, loc.z + 10.5, 0.35);
 
-      // REAL 3D TOWN CAMPFIRE, WORKBENCH, FURNACE & SHARED STASH CHEST (ZERO ugly placeholders!)
+      // REAL 3D TOWN CAMPFIRE, WORKBENCH, RECESSED SMELTER FURNACE & SHARED STASH CHEST (clean 3.4m separation!)
       addRealCampfire(builder, sprites, lights, loc.x - 4.2, loc.z + 2.2, `${loc.id}_fire`);
       interactables.push({ id: `${loc.id}_fire`, kind: 'campfire', label: `Rest & Cook at ${loc.name} Campfire`, wx: loc.x - 4.2, wy: gy + 0.9, wz: loc.z + 2.2, radius: 3.4 });
 
-      addRealWorkbench(builder, colliders, loc.x + 5.4, loc.z - 1.6, 0);
-      interactables.push({ id: `${loc.id}_bench`, kind: 'workbench', label: 'Frontier Workbench (Craft Ammo, Tonics & Gear)', wx: loc.x + 5.4, wy: gy + 1.0, wz: loc.z - 1.6, radius: 3.4 });
+      addRealWorkbench(builder, colliders, loc.x + 4.8, loc.z - 1.8, 0);
+      interactables.push({ id: `${loc.id}_bench`, kind: 'workbench', station: 'workbench', label: 'Frontier Workbench (Craft Weapons, Ammo & DRLA Modpacks)', wx: loc.x + 4.8, wy: gy + 1.0, wz: loc.z - 1.8, radius: 3.4 });
 
-      addRealFurnace(builder, colliders, lights, loc.x + 8.4, loc.z - 1.6, 0);
-      interactables.push({ id: `${loc.id}_furn`, kind: 'workbench', label: 'Frontier Smelter Furnace (Smelt Ore & Craft)', wx: loc.x + 8.4, wy: gy + 1.0, wz: loc.z - 1.6, radius: 3.4 });
+      addRealFurnace(builder, colliders, lights, loc.x + 8.6, loc.z - 1.8, 0, true, sprites, `${loc.id}_furn`);
+      interactables.push({ id: `${loc.id}_furn`, kind: 'furnace', station: 'furnace', label: 'Frontier Smelter Furnace (Smelt Ingots & Silver Rounds)', wx: loc.x + 8.6, wy: gy + 1.0, wz: loc.z - 1.8, radius: 3.4 });
 
       addRealChest(builder, colliders, loc.x - 5.2, loc.z + 6.4, 0.15);
       interactables.push({ id: `${loc.id}_stash`, kind: 'stash', label: 'Safe-Zone Shared Stash Chest (Blood West)', wx: loc.x - 5.2, wy: gy + 0.9, wz: loc.z + 6.4, radius: 3.4 });
@@ -1086,8 +1201,9 @@ export function buildChunkContent(cx, cz, delta) {
           harvestNodes.push({ id: o.id, kind: o.kind, label: o.kind === 'ore_silver' ? 'Silver Ore Vein' : 'Iron Ore Vein', yieldItem: o.kind === 'ore_silver' ? 'silver_ore' : 'iron_ore', hp: 100, maxHp: 100, wx: o.ox, wy: oy, wz: o.oz, w: 2.1, h: 2.45, cx, cz });
         }
       }
-      spawnPoints.push({ id: `dguard_${loc.id}_1`, wx: loc.x - 6, wy: gy, wz: loc.z + 9, region: loc.id, tier: loc.tier });
-      spawnPoints.push({ id: `dguard_${loc.id}_2`, wx: loc.x + 6, wy: gy, wz: loc.z + 10, region: loc.id, tier: loc.tier });
+      // Flanking guards positioned cleanly clear of the portal entrance walkway (Visual Inspection Fix #5!)
+      spawnPoints.push({ id: `dguard_${loc.id}_1`, wx: loc.x - 8.2, wy: sampleWorldHeight(loc.x - 8.2, loc.z + 11.5), wz: loc.z + 11.5, region: loc.id, tier: loc.tier });
+      spawnPoints.push({ id: `dguard_${loc.id}_2`, wx: loc.x + 8.2, wy: sampleWorldHeight(loc.x + 8.2, loc.z + 12.2), wz: loc.z + 12.2, region: loc.id, tier: loc.tier });
 
     } else if (loc.style === 'monolith') {
       for (let m = 0; m < 5; m++) {
@@ -1112,6 +1228,70 @@ export function buildChunkContent(cx, cz, delta) {
   }
 
   // --------------------------------------------------------------------------
+  // 2C. LIVING PROCEDURAL WORLD POPULATION (Hierarchical Deterministic Seeds!)
+  //     3-Tier POIs (Major / Secondary / Incidental) + Witcher 3 Organic Clues!
+  // --------------------------------------------------------------------------
+  const procPois = getProceduralPoisForChunk(cx, cz, CHUNK_SIZE);
+  for (const poi of procPois) {
+    const py = sampleWorldHeight(poi.wx, poi.wz);
+    const cacheId = `proc_cache_${poi.id}`;
+    // Organic Witcher 3-style visual/audio clues (circling birds, firelight, signposts — zero marker spam!)
+    if (poi.cue === 'circling_crows') {
+      wildlifeSpawns.push({ id: `${poi.id}_clue_bird`, kind: poi.biomeId.includes('desert') ? 'hawk' : 'crow', wx: poi.wx + 2.5, wz: poi.wz - 2.0, homeX: poi.wx, homeZ: poi.wz });
+    } else if (poi.cue === 'signpost_clue') {
+      addRealSignpost(builder, poi.wx + 2.2, poi.wz + 2.4, poi.rotY);
+    }
+
+    if (poi.tier === 'major') {
+      if (poi.prefab === 'proc_dungeon_portal' || poi.prefab === 'occult_ruin') {
+        addMineAdit(builder, colliders, lights, sprites, poi.wx, poi.wz, { id: poi.id, name: poi.name });
+        interactables.push({
+          id: `enter_${poi.id}`, kind: 'dungeon_enter', dungeonId: poi.id, dungeonMode: 'obsidian_grammar',
+          dungeonSeed: poi.seeds.dungeonSeed, dungeonName: poi.name,
+          label: `[MAJOR] Enter ${poi.name} (Procedural Obsidian Grammar Delve)`,
+          wx: poi.wx, wy: py + 1.5, wz: poi.wz + 2.4, radius: 4.5,
+        });
+      } else {
+        addRealWatchtower(builder, colliders, lights, poi.wx - 4.5, poi.wz - 4.0, poi.rotY);
+        addRealTimberCabin(builder, colliders, lights, poi.wx + 4.8, poi.wz - 2.2, poi.rotY);
+      }
+      addRealChest(builder, colliders, poi.wx + 3.2, poi.wz + 4.8, poi.rotY);
+      if (!delta?.looted?.[cacheId]) {
+        interactables.push({ id: cacheId, kind: 'chest', tier: 'legendary', label: `[MAJOR] Loot ${poi.name} Vault`, wx: poi.wx + 3.2, wy: py + 0.9, wz: poi.wz + 4.8, radius: 3.4 });
+      }
+      spawnPoints.push({ id: `${poi.id}_g1`, wx: poi.wx - 7.5, wy: sampleWorldHeight(poi.wx - 7.5, poi.wz + 10.5), wz: poi.wz + 10.5, region: poi.id, tier: 'rare' });
+      spawnPoints.push({ id: `${poi.id}_g2`, wx: poi.wx + 7.5, wy: sampleWorldHeight(poi.wx + 7.5, poi.wz + 10.5), wz: poi.wz + 10.5, region: poi.id, tier: 'rare' });
+    } else if (poi.tier === 'secondary') {
+      if (poi.prefab === 'occult_shrine') {
+        addRealShrine(builder, sprites, lights, poi.wx, poi.wz, `${poi.id}_shrine`, [0.76, 0.30, 1.0]);
+        interactables.push({ id: `${poi.id}_shrine`, kind: 'omen_altar', seedKey: poi.id, biomeId: poi.biomeId, label: `[OMEN ALTAR] Commune at ${poi.name}`, wx: poi.wx, wy: py + 1.2, wz: poi.wz, radius: 3.6 });
+      } else {
+        addRealCampfire(builder, sprites, lights, poi.wx, poi.wz, `${poi.id}_fire`);
+        addRealTimberCabin(builder, colliders, lights, poi.wx - 4.2, poi.wz - 3.4, poi.rotY);
+        interactables.push({ id: `${poi.id}_fire`, kind: 'campfire', label: `Use ${poi.name} Campfire`, wx: poi.wx, wy: py + 0.8, wz: poi.wz, radius: 3.2 });
+      }
+      addRealChest(builder, colliders, poi.wx + 2.8, poi.wz + 2.2, poi.rotY);
+      if (!delta?.looted?.[cacheId]) {
+        interactables.push({ id: cacheId, kind: 'chest', tier: 'rare', label: `[RARE] Loot ${poi.name} Cache`, wx: poi.wx + 2.8, wy: py + 0.9, wz: poi.wz + 2.2, radius: 3.2 });
+      }
+      spawnPoints.push({ id: `${poi.id}_f1`, wx: poi.wx + 5.5, wy: sampleWorldHeight(poi.wx + 5.5, poi.wz + 5.5), wz: poi.wz + 5.5, region: poi.id, tier: 'normal' });
+    } else {
+      // Incidental discovery clue: overturned wagon, lone grave, or hidden trail cache!
+      if (poi.prefab === 'incidental_wagon') {
+        sprites.push({ id: `${poi.id}_wgn`, tex: 'wagon', wx: poi.wx, wy: py, wz: poi.wz, w: 3.8, h: 3.0 });
+      } else if (poi.prefab === 'incidental_grave') {
+        sprites.push({ id: `${poi.id}_grv`, tex: 'grave_cross', wx: poi.wx, wy: py, wz: poi.wz, w: 1.25, h: 1.75 });
+      } else {
+        addRealCampfire(builder, sprites, lights, poi.wx, poi.wz, `${poi.id}_c`);
+      }
+      if (!delta?.looted?.[cacheId]) {
+        addRealChest(builder, colliders, poi.wx + 2.0, poi.wz + 1.4, poi.rotY);
+        interactables.push({ id: cacheId, kind: 'chest', tier: 'normal', label: `Search ${poi.name}`, wx: poi.wx + 2.0, wy: py + 0.85, wz: poi.wz + 1.4, radius: 3.2 });
+      }
+    }
+  }
+
+  // --------------------------------------------------------------------------
   // 3. PERSISTENT PLAYER-BUILT SURVIVALISM 3D STRUCTURES (With Rotation + Dismantle!)
   // --------------------------------------------------------------------------
   if (delta?.campfires) {
@@ -1125,13 +1305,28 @@ export function buildChunkContent(cx, cz, delta) {
         builder.addRotBox('dark_timber', c.wx, cy - 0.3, c.wz, 1.85, cy + 1.75, 0.42, rotY, 0.35);
         builder.addRotBox('fist_planks', c.wx, cy + 0.1, c.wz, 1.75, cy + 1.55, 0.50, rotY, 0.38);
         colliders.push({ minX: c.wx - 1.8, maxX: c.wx + 1.8, minY: cy - 0.5, maxY: cy + 1.8, minZ: c.wz - 1.0, maxZ: c.wz + 1.0 });
-        interactables.push({ id: sid, kind: 'built_struct', structId: sid, structKind: kind, chunkKey: `${cx},${cz}`, label: 'Timber Barricade ([X] Dismantle)', wx: c.wx, wy: cy + 1.0, wz: c.wz, radius: 3.4 });
+        interactables.push({ id: sid, kind: 'built_struct', structId: sid, structKind: kind, chunkKey: `${cx},${cz}`, label: 'Timber Defense Wall ([X] Dismantle)', wx: c.wx, wy: cy + 1.0, wz: c.wz, radius: 3.4 });
+      } else if (kind === 'stone_wall') {
+        addRealStoneWall(builder, colliders, c.wx, c.wz, rotY);
+        interactables.push({ id: sid, kind: 'built_struct', structId: sid, structKind: kind, chunkKey: `${cx},${cz}`, label: 'Stone Fort Wall ([X] Dismantle)', wx: c.wx, wy: cy + 1.1, wz: c.wz, radius: 3.4 });
+      } else if (kind === 'door') {
+        const isOpen = !!c.isOpen;
+        addRealDoor(builder, colliders, c.wx, c.wz, rotY, isOpen);
+        interactables.push({ id: sid, kind: 'toggle_door', structId: sid, structKind: kind, chunkKey: `${cx},${cz}`, isOpen, label: isOpen ? 'Frontier Door [OPEN] ([E] Close / [X] Dismantle)' : 'Frontier Door [CLOSED] ([E] Open / [X] Dismantle)', wx: c.wx, wy: cy + 1.1, wz: c.wz, radius: 3.4 });
+      } else if (kind === 'spikes') {
+        addRealSpikes(builder, c.wx, c.wz, rotY);
+        interactables.push({ id: sid, kind: 'built_struct', structId: sid, structKind: kind, chunkKey: `${cx},${cz}`, isHazard: true, label: 'Defense Spike Trap ([X] Dismantle)', wx: c.wx, wy: cy + 0.8, wz: c.wz, radius: 3.2 });
+      } else if (kind === 'farm_plot') {
+        const stage = c.growthStage ?? 1;
+        addRealFarmPlot(builder, sprites, c.wx, c.wz, rotY, stage, sid);
+        interactables.push({ id: sid, kind: 'farm_plot', structId: sid, structKind: kind, chunkKey: `${cx},${cz}`, growthStage: stage, label: stage >= 2 ? 'Frontier Farm Plot [RIPE!] ([E] Harvest / [X] Dismantle)' : 'Frontier Farm Plot [Growing] ([E] Water / [X] Dismantle)', wx: c.wx, wy: cy + 0.7, wz: c.wz, radius: 3.4 });
       } else if (kind === 'workbench') {
         addRealWorkbench(builder, colliders, c.wx, c.wz, rotY);
-        interactables.push({ id: sid, kind: 'workbench', structId: sid, structKind: kind, chunkKey: `${cx},${cz}`, label: 'Built Frontier Workbench ([E] Craft / [X] Dismantle)', wx: c.wx, wy: cy + 1.0, wz: c.wz, radius: 3.4 });
+        interactables.push({ id: sid, kind: 'workbench', station: 'workbench', structId: sid, structKind: kind, chunkKey: `${cx},${cz}`, label: 'Built Frontier Workbench ([E] Craft & Modpacks / [X] Dismantle)', wx: c.wx, wy: cy + 1.0, wz: c.wz, radius: 3.4 });
       } else if (kind === 'furnace') {
-        addRealFurnace(builder, colliders, lights, c.wx, c.wz, rotY);
-        interactables.push({ id: sid, kind: 'workbench', structId: sid, structKind: kind, chunkKey: `${cx},${cz}`, label: 'Built Smelter Furnace ([E] Craft / [X] Dismantle)', wx: c.wx, wy: cy + 1.0, wz: c.wz, radius: 3.4 });
+        const fuel = c.fuel ?? 2;
+        addRealFurnace(builder, colliders, lights, c.wx, c.wz, rotY, fuel > 0, sprites, sid);
+        interactables.push({ id: sid, kind: 'furnace', station: 'furnace', structId: sid, structKind: kind, chunkKey: `${cx},${cz}`, fuel, label: fuel > 0 ? `Built Smelter Furnace [Fuel: ${fuel}] ([E] Smelt / [X] Dismantle)` : 'Built Smelter Furnace [UNLIT] ([E] Add Coal Fuel / [X] Dismantle)', wx: c.wx, wy: cy + 1.0, wz: c.wz, radius: 3.4 });
       } else if (kind === 'stash') {
         addRealChest(builder, colliders, c.wx, c.wz, rotY);
         interactables.push({ id: sid, kind: 'stash', structId: sid, structKind: kind, chunkKey: `${cx},${cz}`, label: 'Built Stash Chest ([E] Open / [X] Dismantle)', wx: c.wx, wy: cy + 0.9, wz: c.wz, radius: 3.4 });
@@ -1214,75 +1409,105 @@ export function buildChunkContent(cx, cz, delta) {
     const pid = `prop_${cx}_${cz}_${i}`;
     const alreadyFelled = !!delta?.harvested?.[pid];
 
-    if (biome.id === 'pine_timber' || biome.id === 'river_valley' || biome.id === 'highlands' || biome.id === 'mountains' || biome.id === 'prairie') {
+    if (biome.id === 'pine_timber' || biome.id === 'river_valley' || biome.id === 'highlands' || biome.id === 'mountains') {
       if (pick < 0.52) {
-        const spKind = pick < 0.28 ? 'pine' : 'oak';
+        const spKind = pick < 0.30 ? 'pine' : 'oak';
         if (alreadyFelled) {
           addRealTreeStump(builder, sprites, wx, wz, spKind, pid);
         } else {
-          // Harmonized real-world timber canopy heights (6.4..8.2m) + natural understory cluster!
-          const tTex = pick < 0.28 ? 'df_tree_pine' : pick < 0.45 ? 'df_tree_oak' : 'tree_pine';
+          // Harmonized timberland canopy heights (5.6..7.6m) reserved strictly for forested / river biomes!
+          const tTex = pick < 0.30 ? 'df_tree_pine' : pick < 0.45 ? 'df_tree_oak' : 'tree_pine';
           const asp = tTex === 'df_tree_pine' ? 0.58 : tTex === 'df_tree_oak' ? 0.55 : 0.77;
-          const th = 6.4 + (pick * 3.4);
+          const th = 5.6 + (pick * 2.6);
           const tw = th * asp;
           sprites.push({ id: pid, tex: tTex, wx, wy, wz, w: tw, h: th });
           harvestNodes.push({ id: pid, kind: 'tree', label: spKind === 'pine' ? 'Frontier Pine Tree' : 'Frontier Oak Tree', yieldItem: 'timber', hp: 100, maxHp: 100, wx, wy, wz, w: tw, h: th, tex: tTex, cx, cz });
-          // Natural ecological companion bush / sapling beside trunk (eliminates lonely isolated trees!)
           const cx1 = wx + 1.85 * Math.cos(i * 2.1), cz1 = wz + 1.85 * Math.sin(i * 2.1);
           if (!isBlockedPropSpot(cx1, cz1)) {
-            sprites.push({ id: pid + '_u1', tex: pick < 0.24 ? 'tree_scrub' : 'bush', wx: cx1, wy: sampleWorldHeight(cx1, cz1), wz: cz1, w: 1.15, h: 1.15 });
+            sprites.push({ id: pid + '_u1', tex: pick < 0.24 ? 'tree_scrub' : 'bush', wx: cx1, wy: sampleWorldHeight(cx1, cz1), wz: cz1, w: 1.05, h: 1.05 });
           }
         }
       } else if (pick < 0.68 && !alreadyFelled) {
-        // Wild Ingredients cluster flora (exact PNG aspect: berry_bush 1.24, bush 0.43)
-        sprites.push({ id: pid, tex: 'berry_bush', wx, wy, wz, w: 1.42, h: 1.15 });
-        sprites.push({ id: pid + '_c', tex: 'bush', wx: wx + 1.1, wy: sampleWorldHeight(wx + 1.1, wz + 0.6), wz: wz + 0.6, w: 0.60, h: 1.35 });
+        sprites.push({ id: pid, tex: 'berry_bush', wx, wy, wz, w: 1.32, h: 1.08 });
         interactables.push({ id: pid, kind: 'berries', label: 'Forage Wild Frontier Berries', wx, wy: wy + 0.6, wz, radius: 2.8 });
       } else if (pick < 0.80 && !alreadyFelled) {
-        // Ore veins (strictly Pickaxe-harvestable via harvestNodes, NO [E] hand-mining!)
-        sprites.push({ id: pid, tex: 'ore_iron', wx, wy, wz, w: 1.24, h: 1.90 });
-        harvestNodes.push({ id: pid, kind: 'ore_iron', label: 'Frontier Iron Ore Vein', yieldItem: 'iron_ore', hp: 100, maxHp: 100, wx, wy, wz, w: 1.24, h: 1.90, cx, cz });
+        sprites.push({ id: pid, tex: 'ore_iron', wx, wy, wz, w: 1.18, h: 1.75 });
+        harvestNodes.push({ id: pid, kind: 'ore_iron', label: 'Frontier Iron Ore Vein', yieldItem: 'iron_ore', hp: 100, maxHp: 100, wx, wy, wz, w: 1.18, h: 1.75, cx, cz });
       } else if (pick < 0.90 && !alreadyFelled) {
         if (pick < 0.85) wildlifeSpawns.push({ id: pid + '_crow', kind: 'crow', wx, wz, homeX: wx, homeZ: wz });
         else wildlifeSpawns.push({ id: pid + '_horse', kind: hash3i(cx, cz, i) > 0.5 ? 'horse_bay' : 'horse_pinto', wx, wz, homeX: wx, homeZ: wz });
       } else if (!alreadyFelled) {
-        sprites.push({ id: pid, tex: 'tree_scrub', wx, wy, wz, w: 1.56, h: 1.20 });
-        const sx2 = wx - 1.4, sz2 = wz + 1.1;
-        if (!isBlockedPropSpot(sx2, sz2)) sprites.push({ id: pid + '_r', tex: 'rock_prop', wx: sx2, wy: sampleWorldHeight(sx2, sz2), wz: sz2, w: 1.65, h: 1.12 });
+        sprites.push({ id: pid, tex: 'tree_scrub', wx, wy, wz, w: 1.38, h: 1.08 });
+        const sx2 = wx - 1.35, sz2 = wz + 1.05;
+        if (!isBlockedPropSpot(sx2, sz2)) sprites.push({ id: pid + '_r', tex: 'rock_prop', wx: sx2, wy: sampleWorldHeight(sx2, sz2), wz: sz2, w: 1.32, h: 0.90 });
+      }
+    } else if (biome.id === 'prairie') {
+      // Visual Inspection Fix #4 — Semi-Arid Western Plains (NO lush green forest oaks/bushes next to desert towns!)
+      if (pick < 0.30) {
+        // Low dry sage scrub & frontier prairie brush
+        sprites.push({ id: pid, tex: 'tree_scrub', wx, wy, wz, w: 1.28, h: 0.98 });
+        const cx2 = wx + 1.45 * Math.cos(i * 1.9), cz2 = wz + 1.45 * Math.sin(i * 1.9);
+        if (!isBlockedPropSpot(cx2, cz2)) {
+          sprites.push({ id: pid + '_rk', tex: 'rock_prop', wx: cx2, wy: sampleWorldHeight(cx2, cz2), wz: cz2, w: 1.18, h: 0.82 });
+        }
+      } else if (pick < 0.52) {
+        if (alreadyFelled) {
+          addRealTreeStump(builder, sprites, wx, wz, 'dead', pid);
+        } else {
+          // Sparse weathered dry cottonwood / gnarled prairie timber (compact 3.5..4.6m realistic scale!)
+          const tTex = pick < 0.42 ? 'tree_gnarled' : 'tree_dead';
+          const th = 3.5 + ((pick - 0.30) * 5.0);
+          const tw = th * 0.50;
+          sprites.push({ id: pid, tex: tTex, wx, wy, wz, w: tw, h: th });
+          harvestNodes.push({ id: pid, kind: 'tree', label: 'Dry Frontier Timber Tree', yieldItem: 'timber', hp: 100, maxHp: 100, wx, wy, wz, w: tw, h: th, tex: tTex, cx, cz });
+        }
+      } else if (pick < 0.68 && !alreadyFelled) {
+        // Prickly pear / low desert cactus at plains margin
+        sprites.push({ id: pid, tex: 'cactus_flwr', wx, wy, wz, w: 0.88, h: 1.48 });
+      } else if (pick < 0.80 && !alreadyFelled) {
+        sprites.push({ id: pid, tex: 'ore_iron', wx, wy, wz, w: 1.15, h: 1.68 });
+        harvestNodes.push({ id: pid, kind: 'ore_iron', label: 'Frontier Iron Ore Vein', yieldItem: 'iron_ore', hp: 100, maxHp: 100, wx, wy, wz, w: 1.15, h: 1.68, cx, cz });
+      } else if (pick < 0.90 && !alreadyFelled) {
+        if (pick < 0.86) wildlifeSpawns.push({ id: pid + '_crow', kind: 'crow', wx, wz, homeX: wx, homeZ: wz });
+        else wildlifeSpawns.push({ id: pid + '_horse', kind: hash3i(cx, cz, i) > 0.5 ? 'horse_bay' : 'horse_pinto', wx, wz, homeX: wx, homeZ: wz });
+      } else {
+        sprites.push({ id: pid, tex: 'rock_prop', wx, wy, wz, w: 1.38, h: 0.94 });
       }
     } else if (biome.id === 'desert_mesa' || biome.id === 'red_canyon' || biome.id === 'sage_badlands' || biome.id === 'desert' || biome.id === 'badlands') {
-      if (pick < 0.34) {
-        // Natural desert cactus + sage scrub + sandstone outcrop grouping!
-        const isTall = pick < 0.21;
+      // Visual Inspection Fix #4 — Strict Arid Desert Flora & Realistic Weathered Rock Scale!
+      // ZERO lush green trees or shrubs; realistic desert cacti, compact deadwood, and properly scaled outcrops!
+      if (pick < 0.38) {
+        const isTall = pick < 0.22;
         const cTex = isTall ? 'cactus_tall' : 'cactus_flwr';
-        const ch = isTall ? (3.35 + (pick * 3.0)) : (1.65 + ((pick - 0.21) * 3.0));
-        const cw = ch * (isTall ? 0.75 : 0.53);
+        const ch = isTall ? (2.45 + (pick * 3.4)) : (1.20 + ((pick - 0.22) * 2.4));
+        const cw = ch * (isTall ? 0.72 : 0.53);
         sprites.push({ id: pid, tex: cTex, wx, wy, wz, w: cw, h: ch });
-        const cx2 = wx + 1.9 * Math.cos(i * 1.7), cz2 = wz + 1.9 * Math.sin(i * 1.7);
+        const cx2 = wx + 1.65 * Math.cos(i * 1.7), cz2 = wz + 1.65 * Math.sin(i * 1.7);
         if (!isBlockedPropSpot(cx2, cz2)) {
-          sprites.push({ id: pid + '_sub', tex: isTall ? 'cactus_flwr' : 'tree_scrub', wx: cx2, wy: sampleWorldHeight(cx2, cz2), wz: cz2, w: 1.05, h: 1.45 });
+          sprites.push({ id: pid + '_sub', tex: isTall ? 'cactus_flwr' : 'tree_scrub', wx: cx2, wy: sampleWorldHeight(cx2, cz2), wz: cz2, w: 0.92, h: 1.10 });
         }
       } else if (pick < 0.56) {
         if (alreadyFelled) {
           addRealTreeStump(builder, sprites, wx, wz, 'dead', pid);
         } else {
-          const tTex = pick < 0.45 ? 'tree_dead' : 'tree_gnarled';
-          const th = 5.0 + ((pick - 0.34) * 5.2);
+          // Sun-bleached dry desert deadwood / gnarled juniper (compact 3.1..4.2m — NEVER towering lush trees!)
+          const tTex = pick < 0.46 ? 'tree_dead' : 'tree_gnarled';
+          const th = 3.1 + ((pick - 0.38) * 5.8);
           const tw = th * 0.48;
           sprites.push({ id: pid, tex: tTex, wx, wy, wz, w: tw, h: th });
-          harvestNodes.push({ id: pid, kind: 'tree', label: 'Frontier Timber Tree', yieldItem: 'timber', hp: 100, maxHp: 100, wx, wy, wz, w: tw, h: th, tex: tTex, cx, cz });
-          const rx1 = wx + 1.6, rz1 = wz - 1.3;
-          if (!isBlockedPropSpot(rx1, rz1)) sprites.push({ id: pid + '_rk', tex: 'rock_prop', wx: rx1, wy: sampleWorldHeight(rx1, rz1), wz: rz1, w: 1.55, h: 1.06 });
+          harvestNodes.push({ id: pid, kind: 'tree', label: 'Sun-Bleached Desert Timber', yieldItem: 'timber', hp: 100, maxHp: 100, wx, wy, wz, w: tw, h: th, tex: tTex, cx, cz });
+          const rx1 = wx + 1.45, rz1 = wz - 1.15;
+          if (!isBlockedPropSpot(rx1, rz1)) sprites.push({ id: pid + '_rk', tex: 'rock_prop', wx: rx1, wy: sampleWorldHeight(rx1, rz1), wz: rz1, w: 1.16, h: 0.78 });
         }
       } else if (pick < 0.72 && !alreadyFelled) {
         const oreKind = (biome.id === 'red_canyon' || biome.id === 'badlands') ? 'ore_silver' : 'ore_iron';
-        sprites.push({ id: pid, tex: oreKind, wx, wy, wz, w: 1.24, h: 1.90 });
-        harvestNodes.push({ id: pid, kind: oreKind, label: oreKind === 'ore_silver' ? 'Silver Ore Vein' : 'Iron Ore Vein', yieldItem: oreKind === 'ore_silver' ? 'silver_ore' : 'iron_ore', hp: 100, maxHp: 100, wx, wy, wz, w: 1.24, h: 1.90, cx, cz });
+        sprites.push({ id: pid, tex: oreKind, wx, wy, wz, w: 1.16, h: 1.72 });
+        harvestNodes.push({ id: pid, kind: oreKind, label: oreKind === 'ore_silver' ? 'Silver Ore Vein' : 'Iron Ore Vein', yieldItem: oreKind === 'ore_silver' ? 'silver_ore' : 'iron_ore', hp: 100, maxHp: 100, wx, wy, wz, w: 1.16, h: 1.72, cx, cz });
       } else if (pick < 0.88) {
-        // Grouped desert sandstone talus cluster (main boulder + smaller companion stone + scrub!)
-        sprites.push({ id: pid, tex: 'rock_prop', wx, wy, wz, w: 2.25, h: 1.54 });
-        const rx2 = wx + 1.85, rz2 = wz + 0.95;
-        if (!isBlockedPropSpot(rx2, rz2)) sprites.push({ id: pid + '_r2', tex: 'tree_scrub', wx: rx2, wy: sampleWorldHeight(rx2, rz2), wz: rz2, w: 1.35, h: 1.04 });
+        // Properly proportioned weathered desert sandstone outcrops (1.15..1.48m — NEVER oversized!)
+        sprites.push({ id: pid, tex: 'rock_prop', wx, wy, wz, w: 1.42, h: 0.96 });
+        const rx2 = wx + 1.45, rz2 = wz + 0.82;
+        if (!isBlockedPropSpot(rx2, rz2)) sprites.push({ id: pid + '_r2', tex: 'tree_scrub', wx: rx2, wy: sampleWorldHeight(rx2, rz2), wz: rz2, w: 1.05, h: 0.84 });
       } else {
         wildlifeSpawns.push({ id: pid + '_bird', kind: pick < 0.94 ? 'hawk' : 'crow', wx, wz, homeX: wx, homeZ: wz });
       }

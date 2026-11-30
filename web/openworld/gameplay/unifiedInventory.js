@@ -40,13 +40,24 @@ export const ITEM_CATALOG = {
   berry_mash:     { id: 'berry_mash',     name: 'Survivalism Berry Mash',    cat: 'consumables', maxStack: 16, slots: 1, value: 10, healHp: 18, healStam: 24, healHunger: 32, desc: 'Crafted from wild Survivalism berries. Restores +32 Hunger & +18 HP.' },
   raw_meat:       { id: 'raw_meat',       name: 'Hunted Frontier Meat',      cat: 'consumables', maxStack: 12, slots: 1, value: 7,  healHp: 6,  healStam: 10, healHunger: 16, desc: 'Skinned from hunted frontier wildlife. Cook at any Campfire for +55 Hunger Roast Rations!' },
 
-  // --- GATHERED & CRAFTING MATERIALS ---
-  timber:         { id: 'timber',         name: 'Seasoned Timber Logs',      cat: 'materials',   maxStack: 40, slots: 1, value: 5,  desc: 'Chopped from real standing trees with the Woodsman Axe. Used for Campfires, Barricades & Arrows.' },
-  iron_ore:       { id: 'iron_ore',       name: 'Raw Iron Ore',              cat: 'materials',   maxStack: 40, slots: 1, value: 7,  desc: 'Mined from canyon rock veins. Smelt into .45 Lead, Buckshot Shells, and Stash Chests.' },
-  silver_ore:     { id: 'silver_ore',     name: 'Pure Silver Ore',           cat: 'materials',   maxStack: 30, slots: 1, value: 14, desc: 'Mined in Black Hollow & Chaco drifts. Cast into .45 Silver Rounds vs supernatural horrors.' },
-  coal:           { id: 'coal',           name: 'Blackpowder Coal',          cat: 'materials',   maxStack: 40, slots: 1, value: 6,  desc: 'Mined in deep drifts. Essential for crafting Dynamite Charges & Gunpowder.' },
-  wild_berries:   { id: 'wild_berries',   name: 'Wild Frontier Berries',     cat: 'materials',   maxStack: 24, slots: 1, value: 3,  desc: 'Foraged from Survivalism berry bushes. Mash into Berry Mash or tonics.' },
-  pelt:           { id: 'pelt',           name: 'Frontier Hide & Rattler Skin', cat: 'materials', maxStack: 20, slots: 1, value: 15, desc: 'Skinned from desert wildlife. High barter value at Dustwater & El Passo traders.' },
+  // --- GATHERED, SMELTED & CRAFTING MATERIALS (Survivalism Grounded!) ---
+  timber:         { id: 'timber',         name: 'Seasoned Timber Logs',      cat: 'materials',   maxStack: 40, slots: 1, value: 5,  desc: 'Chopped from real standing trees with the Woodsman Axe. Used for Workbenches, Cabins, Watchtowers & Arrows.' },
+  stone:          { id: 'stone',          name: 'Quarried Frontier Stone',   cat: 'materials',   maxStack: 40, slots: 1, value: 4,  desc: 'Quarried from frontier rock & ore outcrops. Used for Survivalism Stone Walls, Furnaces & Foundations.' },
+  iron_ore:       { id: 'iron_ore',       name: 'Raw Iron Ore',              cat: 'materials',   maxStack: 40, slots: 1, value: 7,  desc: 'Mined from canyon rock veins. Smelt at a fueled Furnace into Iron Ingots or cast .45 Lead.' },
+  iron_ingot:     { id: 'iron_ingot',     name: 'Smelted Iron Ingot',        cat: 'materials',   maxStack: 30, slots: 1, value: 16, desc: 'Refined in a Survivalism Furnace. Forges frontier weapons, steel armor plates, and reinforced doors.' },
+  silver_ore:     { id: 'silver_ore',     name: 'Pure Silver Ore',           cat: 'materials',   maxStack: 30, slots: 1, value: 14, desc: 'Mined in Black Hollow & Chaco drifts. Smelt into Silver Ingots or .45 Silver Rounds vs occult horrors.' },
+  silver_ingot:   { id: 'silver_ingot',   name: 'Purified Silver Ingot',     cat: 'materials',   maxStack: 24, slots: 1, value: 28, desc: 'Consecrated silver forged in a Furnace. Crafts anti-occult Assemblies and Silver Modpacks.' },
+  coal:           { id: 'coal',           name: 'Blackpowder Coal',          cat: 'materials',   maxStack: 40, slots: 1, value: 6,  desc: 'Mined in deep drifts. Fuels Survivalism Furnaces and crafts Dynamite Charges & Gunpowder.' },
+  wild_berries:   { id: 'wild_berries',   name: 'Wild Frontier Berries',     cat: 'materials',   maxStack: 24, slots: 1, value: 3,  desc: 'Foraged from wild bushes. Mash into Berry Mash or plant in Farm Plots.' },
+  herb_seeds:     { id: 'herb_seeds',     name: 'Desert Root & Herb Seeds',  cat: 'materials',   maxStack: 24, slots: 1, value: 5,  desc: 'Planted into Survivalism Farm Plots to grow renewable healing roots and provisions.' },
+  pelt:           { id: 'pelt',           name: 'Frontier Hide & Rattler Skin', cat: 'materials', maxStack: 20, slots: 1, value: 15, desc: 'Skinned from desert wildlife. Crafts leather dusters, bowstrings, and high-value trade goods.' },
+
+  // --- DOOMRL ARSENAL-INSPIRED CONSUMABLE MODPACKS (Applied at Workbench; NO Player Classes!) ---
+  mod_power:      { id: 'mod_power',      name: 'Power Modpack [P]',         cat: 'materials',   maxStack: 8,  slots: 1, value: 45, desc: 'Consumable weapon/armor modpack: +18% base firepower (heavier recoil) or +12% melee/ballistic plating.' },
+  mod_bulk:       { id: 'mod_bulk',       name: 'Bulk Modpack [B]',          cat: 'materials',   maxStack: 8,  slots: 1, value: 45, desc: 'Consumable modpack: +25% magazine capacity / extra pellets or +25% max armor durability.' },
+  mod_agility:    { id: 'mod_agility',    name: 'Agility Modpack [A]',       cat: 'materials',   maxStack: 8,  slots: 1, value: 48, desc: 'Consumable modpack: tighter spread & faster handling or +10% movement speed on armor/boots.' },
+  mod_tech:       { id: 'mod_tech',       name: 'Technical Modpack [T]',     cat: 'materials',   maxStack: 8,  slots: 1, value: 50, desc: 'Consumable modpack: faster reload & crit focus or faster armor active cooldowns.' },
+  mod_silver:     { id: 'mod_silver',     name: 'Occult Silver Modpack [S]', cat: 'materials',   maxStack: 6,  slots: 1, value: 65, desc: 'Weird West specialized modpack: +35% anti-occult damage & enables Silver Weapon Assemblies!' },
 
   // --- QUEST / RELICS ---
   burt_badge:     { id: 'burt_badge',     name: "Black Hand Burt's Spur",    cat: 'relics',      maxStack: 1,  slots: 1, value: 200, desc: 'Proof of defeating Black Hand Burt at Corbucci Stronghold (DBP30 MF05).' },
@@ -76,24 +87,32 @@ export class UnifiedInventory {
   seedStarterLoadout() {
     this.slots = [];
     this.stash = [];
-    // Starter Unified Gunslinger Pack — ALL iconic High Noon Drifter weapons & Survivalism tools ready to experience!
+    // REVOLVER-ONLY STARTER LOADOUT!
+    // Player begins with ONLY ONE basic revolver (Thunderhawk .45) as their sole starting firearm,
+    // plus Survivalism gathering tools (Axe & Pickaxe — NOT firearms) and basic frontier supplies.
+    // Corzo's Bullwhip is a dedicated quick-melee/parry action ([F]/[RMB]), NEVER a firearm slot.
+    // All remaining weapons (Winchester, Coachgun, Dual SMGs, Boomerang, Bow, Grenades, Staff, Basilissa)
+    // are acquired naturally via exploration, gunsmith shops, quests, crafting, enemies, and boss shrines!
     const starter = [
-      ['wep_whip', 1], ['wep_revolver', 1], ['wep_winchester', 1], ['wep_coachgun', 1],
-      ['wep_smgs', 1], ['wep_boomerang', 1], ['wep_bow', 1], ['wep_axe', 1],
-      ['wep_pickaxe', 1], ['wep_grenade', 1], ['wep_staff', 1], ['wep_basilissa', 1],
-      ['ammo_lead', 48], ['ammo_silver', 16], ['ammo_salt', 12], ['ammo_shells', 24],
-      ['ammo_smg', 72], ['ammo_arrows', 18], ['ammo_grenades', 5], ['ammo_fuel', 30],
-      ['frontier_tonic', 2], ['whiskey', 2], ['roast_turkey', 1],
-      ['timber', 5], ['iron_ore', 4], ['silver_ore', 2], ['coal', 2],
+      ['wep_revolver', 1],
+      ['wep_axe', 1], ['wep_pickaxe', 1],
+      ['ammo_lead', 32], ['ammo_silver', 6], ['ammo_salt', 4],
+      ['frontier_tonic', 2], ['whiskey', 1], ['roast_turkey', 1],
+      ['timber', 8], ['stone', 6], ['iron_ore', 4], ['coal', 3], ['herb_seeds', 2],
     ];
     for (const [id, qty] of starter) this.addItem(id, qty, false);
 
-    // Blood West Safe-Town Shared Stash starter supplies
+    // Blood West Safe-Town Shared Stash starter supplies (no free extra firearms!)
     const stashInit = [
-      ['snake_oil', 2], ['ammo_silver', 18], ['ammo_shells', 16],
-      ['timber', 6], ['iron_ore', 5], ['carrots', 4],
+      ['snake_oil', 1], ['ammo_lead', 16], ['timber', 6], ['stone', 4], ['iron_ore', 4], ['carrots', 3],
     ];
     for (const [id, qty] of stashInit) this.addItem(id, qty, true);
+  }
+
+  getOwnedFirearms() {
+    return this.slots
+      .map((s) => ITEM_CATALOG[s.id])
+      .filter((d) => d && d.cat === 'weapons' && d.weaponId && d.weaponId !== 'whip' && d.weaponId !== 'axe' && d.weaponId !== 'pickaxe');
   }
 
   getUsedSlots(isStash = false) {
@@ -215,7 +234,6 @@ export class UnifiedInventory {
   _normId(id) {
     if (id === 'wood') return 'timber';
     if (id === 'herb') return 'wild_berries';
-    if (id === 'stone') return 'coal';
     if (id === 'bandage') return 'frontier_tonic';
     return id;
   }

@@ -1,102 +1,126 @@
 // ============================================================================
 // THE WEIRD WEST — High Noon Drifter v1.2c + Guns of Eschaton Weapon Engine
-// Integrates ALL 12 actual HND weapons & Survivalism harvesting tools with:
-//   - Real multi-frame PNG animation sequences & exact Doom grAb offsets
-//   - Guns of Eschaton individual 8-chamber Revolver cylinder (Lead/Silver/Salt),
-//     manual hammer cocking, spent-casing extraction, and individual round loading
-//   - High Noon Drifter special mechanics: Deadeye Quickdraw slow-time lock-on [Z],
-//     Bullwhip projectile deflection [1 / RMB], Returning Boomerang loot-fetch [6],
-//     Hat Throw enemy distraction [T], Combat Slide [W+C], Revolver Gun Spin [X],
-//     and Mask of Basilissa demonic transformation [=]!
+//   - Starting Firearm: ONLY basic Thunderhawk .45 Revolver (slot 0 / Key [1])!
+//     All other firearms/occult weapons acquired naturally via shops, crafting,
+//     world stashes, quests, and boss/enemy drops!
+//   - Corzo's Bullwhip: Dedicated Quick-Melee & ULTRAKILL Timed Parry action
+//     ([F] or [RMB]), REMOVED from firearm slots/wheel, ZERO ammo cost,
+//     strict 220ms parry window (NO hold-to-block, NO failed-parry immunity!),
+//     authentic HND whip animation & DFLCT1/2 parry audio + hit-stop + stagger!
+//   - Frame-synced distinct weapon audio via Centralized Audio Event Registry,
+//     including independent Left & Right Dual SMG audio & PSprite layers!
 // ============================================================================
 
 export const UNIFIED_WEAPONS = [
   {
-    id: 'whip', key: '1', name: "Corzo's Bullwhip", itemId: 'wep_whip',
-    ammoItem: null, magSize: 0, fireRate: 0.34, damage: 28, range: 6.2, spread: 0.04, pellets: 1,
-    altDesc: 'Right-Lash & Deflect Projectiles', melee: true, deflects: true,
-    idleSeq: 'whip_idle', fireSeq: 'whip_fire', altSeq: 'whip_alt', reloadSeq: null,
-    fireSfx: 'hnd_whip_swing',
-  },
-  {
-    id: 'revolver', key: '2', name: 'Thunderhawk .45', itemId: 'wep_revolver',
+    id: 'revolver', key: '1', name: 'Thunderhawk .45', itemId: 'wep_revolver',
+    isFirearm: true, starterOwned: true,
     ammoItem: 'ammo_lead', magSize: 8, fireRate: 0.30, damage: 36, range: 82, spread: 0.012, pellets: 1,
-    altDesc: 'Quick Whip Deflect · [V] Cock · [G] Lead/Silver/Salt · [X] Spin',
+    altDesc: '[F/RMB] Whip Melee & Parry · [V] Cock · [G] Lead/Silver/Salt · [X] Spin',
     idleSeq: 'revolver_idle', fireSeq: 'revolver_fire', cockSeq: 'revolver_cock',
     reloadSeq: 'revolver_reload', spinSeq: 'revolver_spin', quickdrawSeq: 'revolver_quickdraw',
-    fireSfx: 'hnd_revolver_fire',
+    fireEvent: 'weapon.revolver.fire',
   },
   {
-    id: 'winchester', key: '3', name: 'Winchester Lever-Shotgun', itemId: 'wep_winchester',
+    id: 'winchester', key: '2', name: 'Winchester Lever-Rifle', itemId: 'wep_winchester',
+    isFirearm: true, starterOwned: false,
     ammoItem: 'ammo_shells', magSize: 6, fireRate: 0.62, damage: 18, range: 44, spread: 0.068, pellets: 6,
-    altDesc: 'Precision Slug Buckshot',
+    altDesc: 'Lever-Action Buckshot · [F/RMB] Whip Parry',
     idleSeq: 'winchester_idle', fireSeq: 'winchester_fire', reloadSeq: 'winchester_reload',
-    fireSfx: 'hnd_winchester_fire',
+    fireEvent: 'weapon.rifle.fire',
   },
   {
-    id: 'coachgun', key: '4', name: 'Coachgun Double-Barrel', itemId: 'wep_coachgun',
+    id: 'coachgun', key: '3', name: 'Coachgun Double-Barrel', itemId: 'wep_coachgun',
+    isFirearm: true, starterOwned: false,
     ammoItem: 'ammo_shells', magSize: 2, fireRate: 0.45, damage: 21, range: 32, spread: 0.105, pellets: 8,
     altDesc: 'Twin-Barrel Devastation Blast',
     idleSeq: 'coachgun_idle', fireSeq: 'coachgun_fire', reloadSeq: 'coachgun_reload',
-    fireSfx: 'hnd_coachgun_fire',
+    fireEvent: 'weapon.shotgun.fire',
   },
   {
-    id: 'smgs', key: '5', name: 'Dual Bandito SMGs', itemId: 'wep_smgs',
+    id: 'smgs', key: '4', name: 'Dual Bandito SMGs', itemId: 'wep_smgs',
+    isFirearm: true, starterOwned: false,
     ammoItem: 'ammo_smg', magSize: 32, fireRate: 0.11, damage: 14, range: 64, spread: 0.042, pellets: 1,
-    altDesc: 'Twin Burst Spray',
+    altDesc: 'Independent Left/Right Twin Spray',
     idleSeq: 'smgs_idle', fireSeq: 'smgs_fire', reloadSeq: 'smgs_reload',
-    fireSfx: 'hnd_smg_fire',
+    fireEvent: 'weapon.dual.fire.left',
   },
   {
-    id: 'boomerang', key: '6', name: 'Returning Boomerang', itemId: 'wep_boomerang',
+    id: 'boomerang', key: '5', name: 'Returning Boomerang', itemId: 'wep_boomerang',
+    isFirearm: false, starterOwned: false,
     ammoItem: null, magSize: 1, fireRate: 0.55, damage: 32, range: 45, spread: 0.01, pellets: 1,
     altDesc: 'Wide Loot-Retrieval Arc', projectile: 'boomerang',
     idleSeq: 'boomerang_idle', fireSeq: 'boomerang_fire', reloadSeq: null,
-    fireSfx: 'hnd_boomerang_throw',
+    fireEvent: 'weapon.boomerang.throw',
   },
   {
-    id: 'bow', key: '7', name: 'Frontier Hunting Bow', itemId: 'wep_bow',
+    id: 'bow', key: '6', name: 'Frontier Hunting Bow', itemId: 'wep_bow',
+    isFirearm: false, starterOwned: false,
     ammoItem: 'ammo_arrows', magSize: 1, fireRate: 0.55, damage: 54, range: 95, spread: 0.004, pellets: 1,
     altDesc: 'Silent 2.2x Stealth Arrow', projectile: 'arrow', silent: true,
     idleSeq: 'bow_idle', fireSeq: 'bow_fire', reloadSeq: null,
-    fireSfx: 'hnd_bow_fire',
+    fireEvent: 'weapon.bow.fire',
   },
   {
-    id: 'axe', key: '8', name: 'Woodsman Felling Axe', itemId: 'wep_axe',
+    id: 'axe', key: '7', name: 'Woodsman Felling Axe', itemId: 'wep_axe',
+    isFirearm: false, starterOwned: true,
     ammoItem: null, magSize: 0, fireRate: 0.44, damage: 34, range: 4.5, spread: 0.02, pellets: 1,
-    altDesc: 'Heavy Tree-Felling Chop', melee: true, harvestTool: 'wood',
+    altDesc: 'Heavy Tree-Felling Chop (Survivalism Tool)', melee: true, harvestTool: 'wood',
     idleSeq: 'axe_idle', fireSeq: 'axe_fire', reloadSeq: null,
-    fireSfx: 'surv_axe_swing',
+    fireEvent: 'environment.tree.swing',
   },
   {
-    id: 'pickaxe', key: '9', name: 'Prospector Pickaxe', itemId: 'wep_pickaxe',
+    id: 'pickaxe', key: '8', name: 'Prospector Pickaxe', itemId: 'wep_pickaxe',
+    isFirearm: false, starterOwned: true,
     ammoItem: null, magSize: 0, fireRate: 0.46, damage: 30, range: 4.5, spread: 0.02, pellets: 1,
-    altDesc: 'Deep Ore-Vein Strike', melee: true, harvestTool: 'ore',
+    altDesc: 'Deep Ore-Vein Strike (Survivalism Tool)', melee: true, harvestTool: 'ore',
     idleSeq: 'pickaxe_idle', fireSeq: 'pickaxe_fire', reloadSeq: null,
-    fireSfx: 'surv_pick_clang',
+    fireEvent: 'environment.ore.impact',
   },
   {
-    id: 'grenade', key: '0', name: 'Frontier Grenades', itemId: 'wep_grenade',
+    id: 'grenade', key: '9', name: 'Frontier Grenades', itemId: 'wep_grenade',
+    isFirearm: false, starterOwned: false,
     ammoItem: 'ammo_grenades', magSize: 1, fireRate: 0.72, damage: 95, range: 40, spread: 0.01, pellets: 1,
     altDesc: 'Low-Bounce Roll Charge', projectile: 'grenade',
     idleSeq: 'grenade_idle', fireSeq: 'grenade_fire', reloadSeq: null,
-    fireSfx: 'hnd_grenade_throw',
+    fireEvent: 'weapon.grenade.throw',
   },
   {
-    id: 'staff', key: '-', name: 'Dark Occult Staff', itemId: 'wep_staff',
+    id: 'staff', key: '0', name: 'Dark Occult Staff', itemId: 'wep_staff',
+    isFirearm: false, starterOwned: false,
     ammoItem: 'ammo_fuel', magSize: 20, fireRate: 0.22, damage: 42, range: 52, spread: 0.03, pellets: 1,
     altDesc: 'Brimstone Wave', projectile: 'flame',
     idleSeq: 'staff_idle', fireSeq: 'staff_fire', reloadSeq: null,
-    fireSfx: 'hnd_staff_fire',
+    fireEvent: 'weapon.staff.fire',
   },
   {
-    id: 'basilissa', key: '=', name: 'Mask of Basilissa', itemId: 'wep_basilissa',
+    id: 'basilissa', key: '-', name: 'Mask of Basilissa', itemId: 'wep_basilissa',
+    isFirearm: false, starterOwned: false,
     ammoItem: 'ammo_fuel', magSize: 0, fireRate: 0.34, damage: 64, range: 26, spread: 0.04, pellets: 1,
     altDesc: 'Transform Into Demon Basilissa', transform: true,
     idleSeq: 'basilissa_idle', fireSeq: 'basilissa_fire', reloadSeq: null,
-    fireSfx: 'hnd_basilissa_attack',
+    fireEvent: 'weapon.basilissa.attack',
   },
 ];
+
+// Dedicated Quick-Melee & ULTRAKILL Parry Whip Specification (NOT a firearm slot!)
+export const DEDICATED_WHIP_DEF = Object.freeze({
+  id: 'whip',
+  name: "Corzo's Bullwhip",
+  keybind: 'F / RMB',
+  ammoCost: 0,
+  damage: 28,
+  parryCounterDamage: 40,
+  range: 6.2,
+  parryWindowSec: 0.22,      // Strict 220ms timed parry window (no hold-to-block!)
+  cooldownSec: 0.44,         // Recovery after swing prevents spam immunity
+  hitstopSec: 0.075,         // Crisp ULTRAKILL freeze frame
+  parryHealHp: 18,           // Momentum heal reward on successful parry
+  staggerSec: 1.9,           // Enemy stagger + counter vulnerability window
+  counterDmgMult: 1.75,      // Bonus follow-up firearm damage on staggered foe
+  seqPrimary: 'whip_alt',
+  seqSwing: 'whip_fire',
+});
 
 // Guns of Eschaton individual chamber codes
 export const CHAMBER = { EMPTY: 0, LEAD: 1, SILVER: 2, SALT: 3, SPENT: 4 };
@@ -114,17 +138,18 @@ export class HndWeaponController {
     this.images = new Map();
     this.loadedCount = 0;
 
-    this.activeIdx = 1; // Starts holding High Noon Drifter Thunderhawk .45 Revolver!
+    // Slot 0 = Thunderhawk .45 Revolver (ONLY starting firearm!)
+    this.activeIdx = 0;
     this.mags = { winchester: 6, coachgun: 2, smgs: 32, staff: 20 };
 
     // Guns of Eschaton 8-chamber Thunderhawk Cylinder
-    this.chambers = [1, 1, 1, 1, 2, 2, 3, 1]; // 5 Lead, 2 Silver, 1 Salt loaded at start!
+    this.chambers = [1, 1, 1, 1, 1, 1, 2, 2]; // 6 Lead, 2 Silver loaded at start
     this.cylIdx = 0;
     this.hammerCocked = true;
-    this.selectedRoundType = CHAMBER.LEAD; // 1=Lead, 2=Silver, 3=Salt
+    this.selectedRoundType = CHAMBER.LEAD;
 
     // Live Multi-Frame Sprite Animation State Machine
-    this.animState = 'idle'; // idle | fire | alt | reload | cock | spin | quickdraw | hat
+    this.animState = 'idle';
     this.animSeq = 'revolver_idle';
     this.animFrame = 0;
     this.animTimer = 0;
@@ -135,21 +160,44 @@ export class HndWeaponController {
     this.switchProgress = 1.0;
 
     // ZScript-style Independent Left & Right PSprite Overlay Layers (Dual Bandito SMGs!)
-    this.dualTurn = 0; // 0 = left hand next, 1 = right hand next
+    this.dualTurn = 0;
     this.dualLeft  = { firing: false, frame: 0, timer: 0, recoil: 0, muzzleFlash: 0 };
     this.dualRight = { firing: false, frame: 0, timer: 0, recoil: 0, muzzleFlash: 0 };
 
-    // ULTRAKILL-Inspired Timed Parry & Hitstop + Whip Quick-Lash Overlay
+    // Dedicated Quick-Melee Whip & ULTRAKILL Timed Parry State
+    this.whip = {
+      active: false,
+      seq: DEDICATED_WHIP_DEF.seqPrimary,
+      frame: 0,
+      timer: 0,
+      frameDur: 0.044,
+      swingDuration: 0,
+      recoveryTimer: 0,      // Failed-parry vulnerability recovery (NO immunity!)
+      parryWindow: 0,        // Strictly 0.22s from discrete press — NEVER refreshed by holding key!
+      cooldown: 0,
+      keyHeld: false,        // Enforces discrete button press (NO hold-to-block!)
+      parriedThisSwing: false,
+      totalSwings: 0,
+      totalParries: 0,
+      totalMeleeHits: 0,
+      totalFailedParrySwings: 0,
+      parryFlashEnabled: true,
+    };
+
+    // Legacy alias mirrors kept synced for HUD & tests
     this.parryWindow = 0;
     this.parryCooldown = 0;
     this.parryFlash = 0;
+    this.parryBannerTimer = 0;
+    this.parryBannerText = '';
     this.hitstopTimer = 0;
     this.whipOverlayTimer = 0;
+    this.cameraShake = 0;
 
-    // High Noon Drifter Special Character Mechanics + ULTRAKILL Momentum Slide
+    // High Noon Drifter Special Mechanics + ULTRAKILL Momentum Slide
     this.quickdrawActive = false;
     this.quickdrawTimer = 0;
-    this.quickdrawTargets = []; // Array<{ foeId, name }>
+    this.quickdrawTargets = [];
     this.basilissaActive = false;
     this.basilissaTimer = 0;
     this.slideTimer = 0;
@@ -160,9 +208,7 @@ export class HndWeaponController {
     this.hatOverlayTimer = 0;
     this.crouching = false;
 
-    // Live 3D World Projectiles (Boomerang, Thrown Hat, Arrows, Grenades, Flames, Enemy Fireballs!)
     this.projectiles = [];
-    // Live Visual World FX (Explosions, Woodchips, Sparks, Muzzle Pops)
     this.effects = [];
   }
 
@@ -186,7 +232,17 @@ export class HndWeaponController {
   }
 
   getActive() {
-    return UNIFIED_WEAPONS[this.activeIdx] || UNIFIED_WEAPONS[1];
+    return UNIFIED_WEAPONS[this.activeIdx] || UNIFIED_WEAPONS[0];
+  }
+
+  getOwnedSlots(inv) {
+    if (!inv) return UNIFIED_WEAPONS.map((_, i) => i);
+    const owned = [];
+    for (let i = 0; i < UNIFIED_WEAPONS.length; i++) {
+      const w = UNIFIED_WEAPONS[i];
+      if (!w.itemId || inv.has(w.itemId)) owned.push(i);
+    }
+    return owned.length ? owned : [0];
   }
 
   selectByIndex(idx, inv) {
@@ -197,7 +253,7 @@ export class HndWeaponController {
     this.animState = 'idle';
     this.animSeq = wep.idleSeq;
     this.animFrame = 0;
-    this.cooldown = 0.16;
+    this.cooldown = 0.14;
     this.switchProgress = 0.0;
     this.dualLeft.firing = false; this.dualLeft.frame = 0; this.dualLeft.recoil = 0; this.dualLeft.muzzleFlash = 0;
     this.dualRight.firing = false; this.dualRight.frame = 0; this.dualRight.recoil = 0; this.dualRight.muzzleFlash = 0;
@@ -207,6 +263,18 @@ export class HndWeaponController {
   selectById(id, inv) {
     const idx = UNIFIED_WEAPONS.findIndex((w) => w.id === id);
     if (idx >= 0) return this.selectByIndex(idx, inv);
+    return false;
+  }
+
+  cycleOwnedWeapon(dir, inv, audio) {
+    const owned = this.getOwnedSlots(inv);
+    if (owned.length <= 1) return false;
+    const curPos = Math.max(0, owned.indexOf(this.activeIdx));
+    const nextIdx = owned[(curPos + dir + owned.length) % owned.length];
+    if (this.selectByIndex(nextIdx, inv)) {
+      audio?.playUiClick();
+      return true;
+    }
     return false;
   }
 
@@ -224,7 +292,6 @@ export class HndWeaponController {
   }
 
   getCurrentSpriteInfo() {
-    // Hat throw overlay momentarily overrides left hand if active
     const seq = this.hatOverlayTimer > 0 ? 'hat_throw' : (this.animSeq || this.getActive().idleSeq);
     const list = this.manifest?.seqs?.[seq] || this.manifest?.seqs?.[this.getActive().idleSeq];
     if (!list || list.length === 0) return null;
@@ -234,6 +301,81 @@ export class HndWeaponController {
     const meta = this.manifest?.frames?.[fn];
     if (!img || !meta) return null;
     return { fn, img, meta, seq, frameIdx: idx, frameCount: list.length };
+  }
+
+  // Independent Dedicated Whip Overlay Sprite Info (renders cleanly over ANY equipped firearm!)
+  getWhipOverlayDrawInfo() {
+    if (!this.whip.active && this.whipOverlayTimer <= 0) return null;
+    const seq = this.manifest?.seqs?.[this.whip.seq] || this.manifest?.seqs?.whip_alt || this.manifest?.seqs?.whip_fire;
+    if (!seq || seq.length === 0) return null;
+    const idx = Math.min(seq.length - 1, Math.max(0, this.whip.frame));
+    const fn = seq[idx];
+    const img = this.images.get(fn);
+    const meta = this.manifest?.frames?.[fn];
+    if (!img || !meta) return null;
+    return {
+      fn, img, w: meta.w, h: meta.h, xoff: meta.xoff || 0, yoff: meta.yoff || 0,
+      parryActive: this.whip.parryWindow > 0,
+      parried: this.whip.parriedThisSwing,
+    };
+  }
+
+  // Trigger Dedicated Quick-Melee Whip & ULTRAKILL Timed Parry (ZERO AMMO, discrete press!)
+  triggerWhipMeleeParry(audio, opts = {}) {
+    if (opts.fromKeyHold && this.whip.keyHeld) return null; // NO hold-to-block!
+    if (this.whip.cooldown > 0) return null;
+    if (opts.fromKeyHold) this.whip.keyHeld = true;
+
+    this.whip.active = true;
+    this.whip.seq = (this.whip.totalSwings % 2 === 0) ? DEDICATED_WHIP_DEF.seqPrimary : DEDICATED_WHIP_DEF.seqSwing;
+    this.whip.frame = 0;
+    this.whip.timer = 0;
+    this.whip.swingDuration = 0.28;
+    this.whip.parryWindow = DEDICATED_WHIP_DEF.parryWindowSec; // Strict 220ms timed window!
+    this.whip.cooldown = DEDICATED_WHIP_DEF.cooldownSec;
+    this.whip.recoveryTimer = DEDICATED_WHIP_DEF.cooldownSec - DEDICATED_WHIP_DEF.parryWindowSec;
+    this.whip.parriedThisSwing = false;
+    this.whip.totalSwings++;
+
+    this.parryWindow = this.whip.parryWindow;
+    this.parryCooldown = this.whip.cooldown;
+    this.whipOverlayTimer = 0.30;
+    this.recoil = Math.max(this.recoil, 0.32);
+
+    audio?.playEvent('melee.whip.swing');
+    return {
+      kind: 'whip_quick_melee',
+      weapon: 'whip',
+      dmg: DEDICATED_WHIP_DEF.damage,
+      range: DEDICATED_WHIP_DEF.range,
+      parryActive: true,
+      ammoCost: 0,
+    };
+  }
+
+  releaseWhipKey() {
+    this.whip.keyHeld = false;
+  }
+
+  // Called ONLY when a valid parryable projectile or parryable enemy melee intersects the active 220ms window!
+  triggerParrySuccess(audio, label = '+ PARRY!') {
+    this.whip.parriedThisSwing = true;
+    this.whip.parryWindow = 0;
+    this.whip.totalParries++;
+    this.parryWindow = 0;
+    this.hitstopTimer = DEDICATED_WHIP_DEF.hitstopSec; // 75ms crunchy ULTRAKILL hitstop!
+    this.parryFlash = this.whip.parryFlashEnabled ? 0.20 : 0.0;
+    this.parryBannerTimer = 1.05;
+    this.parryBannerText = label;
+    this.recoil = 0.65;
+    this.cameraShake = 0.14; // Crisp punch, NOT excessive!
+    // Authentic HND DFLCT1/DFLCT2 metallic parry ring!
+    audio?.playEvent('melee.whip.parry', { force: true });
+  }
+
+  // Legacy alias used by older call paths -> routes to dedicated non-firearm whip!
+  triggerWhipParryOverlay(audio) {
+    return !!this.triggerWhipMeleeParry(audio);
   }
 
   getLoadedChamberCount() {
@@ -254,19 +396,17 @@ export class HndWeaponController {
     if (this.getActive().id !== 'revolver') return false;
     this.hammerCocked = true;
     this.playAnim('cock', 'revolver_cock', 0.055);
-    audio?.playReal('hnd_revolver_cock', 0.72);
+    audio?.playEvent('weapon.revolver.cock');
     return true;
   }
 
   triggerGunSpin(audio) {
     if (this.getActive().id !== 'revolver') return false;
     this.playAnim('spin', 'revolver_spin', 0.065);
-    audio?.playReal('hnd_revolver_spin', 0.7);
+    audio?.playEvent('weapon.revolver.spin');
     return true;
   }
 
-  // Guns of Eschaton Revolver Reload (ejects spent casings & loads chosen Lead/Silver/Salt rounds!)
-  // or standard magazine/shell reload for Winchester, Coachgun, Dual SMGs, Dark Staff
   reload(inv, audio) {
     const wep = this.getActive();
     if (wep.id === 'revolver') {
@@ -288,9 +428,10 @@ export class HndWeaponController {
         this.hammerCocked = true;
         this.playAnim('reload', 'revolver_reload', 0.068);
         this.cooldown = 0.78;
-        audio?.playReal('hnd_revolver_open', 0.68);
-        setTimeout(() => audio?.playReal('hnd_revolver_load', 0.65), 220);
-        setTimeout(() => audio?.playReal('hnd_revolver_close', 0.68), 520);
+        audio?.playEvent('weapon.revolver.open');
+        if (ejected > 0) setTimeout(() => audio?.playEvent('weapon.revolver.casing'), 130);
+        setTimeout(() => audio?.playEvent('weapon.revolver.load'), 240);
+        setTimeout(() => audio?.playEvent('weapon.revolver.close'), 520);
         return `Thunderhawk: ejected ${ejected}, loaded ${loaded} ${CHAMBER_LABELS[this.selectedRoundType]}`;
       }
       return `Cylinder full or out of ${CHAMBER_LABELS[this.selectedRoundType]}`;
@@ -302,14 +443,26 @@ export class HndWeaponController {
     if (need <= 0) return null;
     const avail = inv.count(wep.ammoItem);
     const take = Math.min(need, avail);
-    if (take <= 0) return 'Out of ammunition!';
+    if (take <= 0) {
+      audio?.playEvent(wep.id === 'winchester' ? 'weapon.rifle.dry' : wep.id === 'coachgun' ? 'weapon.shotgun.dry' : 'weapon.dual.dry');
+      return 'Out of ammunition!';
+    }
     inv.removeItem(wep.ammoItem, take);
     this.mags[wep.id] = cur + take;
     if (wep.reloadSeq) this.playAnim('reload', wep.reloadSeq, 0.075);
     this.cooldown = 0.65;
-    if (wep.id === 'winchester') audio?.playReal('hnd_shell_load', 0.72);
-    else if (wep.id === 'coachgun') audio?.playReal('hnd_coachgun_open', 0.72);
-    else if (wep.id === 'smgs') audio?.playReal('hnd_smg_reload', 0.72);
+    if (wep.id === 'winchester') {
+      audio?.playEvent('weapon.rifle.open');
+      setTimeout(() => audio?.playEvent('weapon.rifle.reload'), 180);
+      setTimeout(() => audio?.playEvent('weapon.rifle.close'), 420);
+    } else if (wep.id === 'coachgun') {
+      audio?.playEvent('weapon.shotgun.open');
+      setTimeout(() => audio?.playEvent('weapon.shotgun.shell'), 190);
+      setTimeout(() => audio?.playEvent('weapon.shotgun.close'), 440);
+    } else if (wep.id === 'smgs') {
+      audio?.playEvent('weapon.dual.mag_drop');
+      setTimeout(() => audio?.playEvent('weapon.dual.reload'), 160);
+    }
     return `Reloaded ${wep.name} (${this.mags[wep.id]}/${wep.magSize})`;
   }
 
@@ -320,10 +473,10 @@ export class HndWeaponController {
     this.quickdrawTargets = [];
     this.quickdrawBurstQueue = [];
     this.quickdrawBurstTimer = 0;
-    this.activeIdx = 1; // Draw Thunderhawk Revolver in HND QDRW stance!
+    this.activeIdx = 0; // Slot 0 = Thunderhawk Revolver!
     this.playAnim('quickdraw', 'revolver_quickdraw', 0.07);
-    audio?.playReal('hnd_quickdraw_slow', 0.72);
-    audio?.playReal('hnd_quickdraw_bell', 0.62);
+    audio?.playEvent('ui.quickdraw.slow');
+    audio?.playEvent('ui.quickdraw.bell');
     return true;
   }
 
@@ -333,13 +486,14 @@ export class HndWeaponController {
       this.basilissaTimer = 0;
       return 'Mask of Basilissa sealed.';
     }
+    if (!inv.has('wep_basilissa')) return 'You have not discovered the Mask of Basilissa yet!';
     if (!inv.has('ammo_fuel', 5)) return 'Need 5 Brimstone Essence to awaken Basilissa!';
     inv.removeItem('ammo_fuel', 5);
     this.basilissaActive = true;
     this.basilissaTimer = 18.0;
     this.activeIdx = UNIFIED_WEAPONS.findIndex((w) => w.id === 'basilissa');
     this.playAnim('fire', 'basilissa_fire', 0.065);
-    audio?.playReal('hnd_basilissa_morph', 0.85);
+    audio?.playEvent('weapon.basilissa.morph');
     return 'MASK OF BASILISSA AWAKENED! (+45% Speed, +80% Demon Claw Power!)';
   }
 
@@ -350,25 +504,8 @@ export class HndWeaponController {
     const nz = len > 0.01 ? dirZ / len : -1;
     this.slideTimer = 0.68;
     this.slideDir = { x: nx, z: nz };
-    this.slideSpeed = 14.8; // Crisp ULTRAKILL-inspired slide burst momentum!
-    audio?.playReal('hnd_combat_slide', 0.72);
-    return true;
-  }
-
-  triggerParrySuccess(audio) {
-    this.hitstopTimer = 0.085; // 85ms crunchy ULTRAKILL hitstop freeze!
-    this.parryFlash = 0.30;
-    this.parryWindow = 0;
-    audio?.playReal('hnd_quickdraw_bell', 0.85) || audio?.playUiClick();
-  }
-
-  triggerWhipParryOverlay(audio) {
-    if (this.parryCooldown > 0) return false;
-    this.parryWindow = 0.32; // Generous 320ms HND Bullwhip parry window!
-    this.parryCooldown = 0.42;
-    this.whipOverlayTimer = 0.34;
-    this.playAnim('alt', 'whip_alt', 0.046);
-    audio?.playReal('hnd_whip_swing', 0.78);
+    this.slideSpeed = 14.8;
+    audio?.playEvent('player.slide');
     return true;
   }
 
@@ -413,14 +550,37 @@ export class HndWeaponController {
     this.switchProgress = Math.min(1.0, this.switchProgress + dt * 5.6);
     this.hatOverlayTimer = Math.max(0, this.hatOverlayTimer - dt);
     this.whipOverlayTimer = Math.max(0, this.whipOverlayTimer - dt);
-    this.parryWindow = Math.max(0, this.parryWindow - dt);
-    this.parryCooldown = Math.max(0, this.parryCooldown - dt);
     this.parryFlash = Math.max(0, this.parryFlash - dt);
+    this.parryBannerTimer = Math.max(0, this.parryBannerTimer - dt);
     this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+    this.cameraShake = Math.max(0, this.cameraShake - dt * 0.9);
     this.slideTimer = Math.max(0, this.slideTimer - dt);
     if (this.slideTimer <= 0) this.slideSpeed = Math.max(0, this.slideSpeed - dt * 24);
 
-    // Advance independent ZScript-style Left & Right PSprite layers!
+    // Update Dedicated Quick-Melee Whip state
+    const prevWin = this.whip.parryWindow;
+    this.whip.parryWindow = Math.max(0, this.whip.parryWindow - dt);
+    this.whip.cooldown = Math.max(0, this.whip.cooldown - dt);
+    this.whip.recoveryTimer = Math.max(0, this.whip.recoveryTimer - dt);
+    if (prevWin > 0 && this.whip.parryWindow <= 0 && !this.whip.parriedThisSwing) {
+      this.whip.totalFailedParrySwings++;
+    }
+    this.parryWindow = this.whip.parryWindow;
+    this.parryCooldown = this.whip.cooldown;
+
+    if (this.whip.active) {
+      const seq = this.manifest?.seqs?.[this.whip.seq];
+      this.whip.timer += dt;
+      if (this.whip.timer >= this.whip.frameDur) {
+        this.whip.timer -= this.whip.frameDur;
+        this.whip.frame++;
+        if (!seq || this.whip.frame >= seq.length) {
+          this.whip.active = false;
+          this.whip.frame = 0;
+        }
+      }
+    }
+
     this._updateDualLayer(this.dualLeft, dt);
     this._updateDualLayer(this.dualRight, dt);
 
@@ -429,7 +589,6 @@ export class HndWeaponController {
       if (this.basilissaTimer <= 0) this.basilissaActive = false;
     }
 
-    // Advance multi-frame weapon sprite animation
     if (this.animState !== 'idle') {
       const seq = this.manifest?.seqs?.[this.animSeq];
       this.animTimer += dt;
@@ -444,7 +603,6 @@ export class HndWeaponController {
       }
     }
 
-    // Advance short-lived 3D effects (explosions, woodchips, sparks)
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const fx = this.effects[i];
       fx.life -= dt;
@@ -493,8 +651,8 @@ export class HndWeaponController {
     };
   }
 
-  selectSlot(idx, audio) {
-    if (this.selectByIndex(idx)) {
+  selectSlot(idx, audio, inv = null) {
+    if (this.selectByIndex(idx, inv)) {
       audio?.playUiClick();
       return true;
     }
@@ -519,13 +677,17 @@ export class HndWeaponController {
 
   spinWeapon(audio) { return this.triggerGunSpin(audio); }
 
-  activateMaskOfBasilissa(audio, toastFn) {
+  activateMaskOfBasilissa(audio, toastFn, inv = null) {
+    if (inv && !inv.has('wep_basilissa')) {
+      toastFn?.('Mask of Basilissa not yet discovered! Defeat an Apex Boss or explore Obsidian Ruins.');
+      return;
+    }
     this.basilissaActive = !this.basilissaActive;
     this.basilissaTimer = this.basilissaActive ? 18.0 : 0;
     if (this.basilissaActive) {
       this.activeIdx = UNIFIED_WEAPONS.findIndex((w) => w.id === 'basilissa');
       this.playAnim('fire', 'basilissa_fire', 0.065);
-      audio?.playReal('hnd_basilissa_morph', 0.85);
+      audio?.playEvent('weapon.basilissa.morph');
       toastFn?.('MASK OF BASILISSA AWAKENED! (+60% Weapon Power!)');
     } else {
       toastFn?.('Mask of Basilissa sealed.');
@@ -545,17 +707,17 @@ export class HndWeaponController {
   }
 
   fire(inv, audio, isAlt = false, toastFn = null) {
-    if (this.cooldown > 0) return null;
     const def = this.getWeaponDef();
+
+    // Right-click (isAlt) triggers Dedicated Quick-Melee Whip on Revolver/Rifle/Bow/Tools (unless Coachgun twin-blast or Dual SMG twin-burst)
+    if (isAlt && def.key !== 'coachgun' && def.key !== 'smgs') {
+      return this.triggerWhipMeleeParry(audio);
+    }
+
+    if (this.cooldown > 0) return null;
 
     // 1. Thunderhawk Revolver (Guns of Eschaton 8-chamber Lead/Silver/Salt cylinder!)
     if (def.key === 'revolver') {
-      if (isAlt) {
-        // Right-Click quick-whip timed ULTRAKILL parry & melee lash while holding Revolver!
-        this.triggerWhipParryOverlay(audio);
-        this.cooldown = 0.34;
-        return { kind: 'melee', weapon: 'whip', dmg: 26, parryActive: true, isQuickWhip: true };
-      }
       const ch = this.chambers[this.cylIdx];
       if (ch === CHAMBER.EMPTY || ch === CHAMBER.SPENT) {
         let found = -1;
@@ -564,7 +726,7 @@ export class HndWeaponController {
           if (this.chambers[ci] >= 1 && this.chambers[ci] <= 3) { found = ci; break; }
         }
         if (found < 0) {
-          audio?.playReal('hnd_revolver_cock', 0.45);
+          audio?.playEvent('weapon.revolver.dry');
           toastFn?.('Thunderhawk cylinder empty — press [R] to reload!');
           return null;
         }
@@ -578,7 +740,7 @@ export class HndWeaponController {
       this.recoil = 1.0;
       this.muzzleFlash = 1.0;
       this.playAnim('fire', def.fireSeq, 0.050);
-      audio?.playReal(def.fireSfx, 0.78) || audio?.playGunshot('revolver');
+      audio?.playEvent('weapon.revolver.fire');
       const ammoType = round === CHAMBER.SILVER ? 'silver' : round === CHAMBER.SALT ? 'salt' : 'lead';
       return { kind: 'gun', weapon: 'revolver', dmg: def.dmg, pellets: 1, spread: def.spread, ammoType };
     }
@@ -601,12 +763,15 @@ export class HndWeaponController {
         if (twin) {
           this.dualLeft.firing = true;  this.dualLeft.frame = 1;  this.dualLeft.timer = 0;  this.dualLeft.recoil = 1.0;  this.dualLeft.muzzleFlash = 1.0;
           this.dualRight.firing = true; this.dualRight.frame = 1; this.dualRight.timer = 0; this.dualRight.recoil = 1.0; this.dualRight.muzzleFlash = 1.0;
+          audio?.playEvent('weapon.dual.fire.left');
+          setTimeout(() => audio?.playEvent('weapon.dual.fire.right'), 26);
         } else {
+          const firedHand = this.dualTurn === 0 ? 'left' : 'right';
           const layer = this.dualTurn === 0 ? this.dualLeft : this.dualRight;
           this.dualTurn = 1 - this.dualTurn;
           layer.firing = true; layer.frame = 1; layer.timer = 0; layer.recoil = 1.0; layer.muzzleFlash = 1.0;
+          audio?.playEvent(firedHand === 'left' ? 'weapon.dual.fire.left' : 'weapon.dual.fire.right');
         }
-        audio?.playReal(def.fireSfx, 0.76) || audio?.playGunshot('smgs');
         return { kind: 'gun', weapon: 'smgs', dmg: def.dmg, pellets: spend, spread: twin ? def.spread * 1.35 : def.spread, hand: twin ? 'both' : (this.dualTurn === 1 ? 'left' : 'right') };
       }
       const spend = (def.key === 'coachgun' && isAlt && cur >= 2) ? 2 : 1;
@@ -615,7 +780,15 @@ export class HndWeaponController {
       this.recoil = spend > 1 ? 1.5 : 1.0;
       this.muzzleFlash = 1.0;
       this.playAnim('fire', def.fireSeq, 0.052);
-      audio?.playReal(def.fireSfx, 0.78) || audio?.playGunshot(def.key);
+      if (def.key === 'coachgun') {
+        audio?.playEvent(spend > 1 ? 'weapon.shotgun.fire_both' : 'weapon.shotgun.fire');
+      } else if (def.key === 'winchester') {
+        audio?.playEvent('weapon.rifle.fire');
+        setTimeout(() => audio?.playEvent('weapon.rifle.cock'), 190);
+        setTimeout(() => audio?.playEvent('weapon.rifle.casing'), 260);
+      } else {
+        audio?.playEvent(def.fireEvent);
+      }
       return { kind: 'gun', weapon: def.key, dmg: def.dmg, pellets: def.pellets * spend, spread: def.spread };
     }
 
@@ -624,22 +797,11 @@ export class HndWeaponController {
       this.cooldown = def.fireRate;
       this.recoil = 0.6;
       this.playAnim('fire', def.fireSeq, 0.056);
-      audio?.playReal(def.fireSfx, 0.75) || audio?.playMelee(def.key);
+      audio?.playEvent(def.fireEvent);
       return { kind: 'tool', weapon: def.key, dmg: def.dmg };
     }
 
-    // 4. Corzo's Bullwhip (Authentic HND wide-arc -24/0/+24 deg projectile parry + melee lash!)
-    if (def.key === 'whip') {
-      this.cooldown = def.fireRate;
-      this.recoil = 0.55;
-      this.parryWindow = 0.32; // Generous 320ms reliable timed parry window!
-      this.parryCooldown = 0.36;
-      this.playAnim(isAlt ? 'alt' : 'fire', (isAlt && def.altSeq) ? def.altSeq : def.fireSeq, 0.048);
-      audio?.playReal(def.fireSfx, 0.80);
-      return { kind: 'melee', weapon: 'whip', dmg: isAlt ? def.dmg * 1.15 : def.dmg, parryActive: true, range: def.range };
-    }
-
-    // 5. Boomerang / Bow / Grenades / Dark Staff / Basilissa
+    // 4. Boomerang / Bow / Grenades / Dark Staff / Basilissa
     if (def.ammoItem && !inv.has(def.ammoItem, 1)) {
       toastFn?.(`Out of ${def.ammoItem}!`);
       return null;
@@ -648,7 +810,7 @@ export class HndWeaponController {
     this.cooldown = def.fireRate;
     this.recoil = 0.7;
     this.playAnim('fire', (isAlt && def.altSeq) ? def.altSeq : def.fireSeq, 0.055);
-    audio?.playReal(def.fireSfx, 0.76);
+    audio?.playEvent(def.fireEvent);
     return { kind: def.kind, weapon: def.key, dmg: def.dmg, pellets: 1, spread: def.spread };
   }
 
@@ -664,7 +826,7 @@ export class HndWeaponController {
 
   deserialize(d) {
     if (!d) return;
-    if (typeof d.activeIdx === 'number') this.activeIdx = d.activeIdx;
+    if (typeof d.activeIdx === 'number') this.activeIdx = Math.min(UNIFIED_WEAPONS.length - 1, Math.max(0, d.activeIdx));
     if (d.mags) this.mags = { ...this.mags, ...d.mags };
     if (Array.isArray(d.chambers) && d.chambers.length === 8) this.chambers = [...d.chambers];
     if (typeof d.cylIdx === 'number') this.cylIdx = d.cylIdx % 8;

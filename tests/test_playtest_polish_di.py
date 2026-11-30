@@ -92,25 +92,25 @@ def run():
                f"overlaps1280={hud_rects_1280['overlaps']} overlaps1024={hud_rects_1024['overlaps']} minFont={hud_rects_1280['minFont']}px")
 
         # Shot 1: Town vista with clean bottom HUD & world-lit Thunderhawk Revolver
-        page.evaluate("() => { window.__WEIRD_WEST__.setClock(10.5); window.__WEIRD_WEST__.selectWeapon(1); window.__WEIRD_WEST__.stepSimulation(0.2, 0.1); }")
+        page.evaluate("() => { window.__WEIRD_WEST__.setClock(10.5); window.__WEIRD_WEST__.selectWeapon(0); window.__WEIRD_WEST__.stepSimulation(0.2, 0.1); }")
         page.wait_for_timeout(200)
-        page.screenshot(path=str(SHOTS / '01_town_clean_hud_and_weapon.jpg'), type='jpeg', quality=92)
+        page.screenshot(path=str(SHOTS / '01_town_clean_hud_and_weapon.jpg'), type='jpeg', quality=72)
 
         # 2. Desert / Badlands Vista — Horizon Mountain Silhouettes + Stratified Mesas + Harmonized Cactus/Tree Scale
         page.evaluate("""() => {
             window.__WEIRD_WEST__.moveTo(155, -25, 0.72);
             window.__WEIRD_WEST__.setClock(15.5);
-            window.__WEIRD_WEST__.selectWeapon(3); // Coachgun
+            window.__WEIRD_WEST__.selectWeapon(2, true); // Coachgun
             window.__WEIRD_WEST__.stepSimulation(0.4, 0.1);
         }""")
         page.wait_for_timeout(250)
-        page.screenshot(path=str(SHOTS / '02_desert_horizon_mesas_and_scale.jpg'), type='jpeg', quality=92)
+        page.screenshot(path=str(SHOTS / '02_desert_horizon_mesas_and_scale.jpg'), type='jpeg', quality=72)
         st_day = page.evaluate('() => window.__WEIRD_WEST__.getState()')
 
         # 3. Golden-Hour Sunset Weapon Environmental Lighting Check (day light != dusk light != night light!)
         page.evaluate("() => { window.__WEIRD_WEST__.setClock(17.2); window.__WEIRD_WEST__.stepSimulation(0.15, 0.05); }")
         page.wait_for_timeout(200)
-        page.screenshot(path=str(SHOTS / '03_golden_hour_weapon_lighting.jpg'), type='jpeg', quality=92)
+        page.screenshot(path=str(SHOTS / '03_golden_hour_weapon_lighting.jpg'), type='jpeg', quality=72)
         st_dusk = page.evaluate('() => window.__WEIRD_WEST__.getState()')
         page.evaluate("() => { window.__WEIRD_WEST__.setClock(23.0); window.__WEIRD_WEST__.stepSimulation(0.15, 0.05); }")
         page.wait_for_timeout(150)
@@ -129,7 +129,7 @@ def run():
             window.__WEIRD_WEST__.stepSimulation(0.05, 0.05);
         }""")
         page.wait_for_timeout(200)
-        page.screenshot(path=str(SHOTS / '04_explosion_fx_zero_black_boxes.jpg'), type='jpeg', quality=92)
+        page.screenshot(path=str(SHOTS / '04_explosion_fx_zero_black_boxes.jpg'), type='jpeg', quality=72)
         record('P03_fx_transparency_and_zero_missing_di_assets',
                len(st_day['missingAssets']) == 0 and len(st_day['failedAssetLoads']) == 0 and st_day['loadedTextures'] >= 280,
                f"loadedTextures={st_day['loadedTextures']} missing={st_day['missingAssets']}")
@@ -145,7 +145,7 @@ def run():
             window.__WEIRD_WEST__.stepSimulation(0.9, 0.1);
             const afterDesp = window.__WEIRD_WEST__.getState();
             // Now kill an outlaw right in the open clearing 4.5m ahead to drop a classic 'gold_bag' right in view!
-            window.__WEIRD_WEST__.selectWeapon(1);
+            window.__WEIRD_WEST__.selectWeapon(0);
             window.__WEIRD_WEST__.stepSimulation(0.5, 0.1);
             const e2 = window.__WEIRD_WEST__.spawnEnemyKind('dbp_outlaw', p.x, p.z - 4.5, false);
             e2.hp = 1;
@@ -162,7 +162,7 @@ def run():
             };
         }""")
         page.wait_for_timeout(200)
-        page.screenshot(path=str(SHOTS / '05_restored_money_bag_drop.jpg'), type='jpeg', quality=92)
+        page.screenshot(path=str(SHOTS / '05_restored_money_bag_drop.jpg'), type='jpeg', quality=72)
         record('P04_restored_money_bag_drop_on_enemy_kill', bag_and_di['hasGoldBag'],
                f"drops={bag_and_di['drops']}")
         record('P05_authentic_doom_infinite_desperation_and_attacks',
@@ -176,7 +176,7 @@ def run():
             return window.__WEIRD_WEST__.getState();
         }""")
         page.wait_for_timeout(250)
-        page.screenshot(path=str(SHOTS / '06_doom_infinite_dungeon_floor1.jpg'), type='jpeg', quality=92)
+        page.screenshot(path=str(SHOTS / '06_doom_infinite_dungeon_floor1.jpg'), type='jpeg', quality=72)
         record('P06_doom_infinite_randomized_floor1_entered',
                dng_entry['inDungeon'] and dng_entry['dungeonRoomsCount'] >= 8 and dng_entry['dungeonReachable'] is True,
                f"floor={dng_entry['dungeonFloor']} rooms={dng_entry['dungeonRoomsCount']} summary={dng_entry['dungeonSummary']}")
@@ -199,7 +199,7 @@ def run():
             return out;
         }""")
         page.wait_for_timeout(200)
-        page.screenshot(path=str(SHOTS / '07_doom_infinite_key_wing_and_ambush.jpg'), type='jpeg', quality=92)
+        page.screenshot(path=str(SHOTS / '07_doom_infinite_key_wing_and_ambush.jpg'), type='jpeg', quality=72)
 
         prog2 = page.evaluate("""() => {
             const st1 = window.__WEIRD_WEST__.getState();
@@ -258,7 +258,7 @@ def run():
             return window.__WEIRD_WEST__.getState();
         }""")
         page.wait_for_timeout(200)
-        page.screenshot(path=str(SHOTS / '08_doom_infinite_boss_sanctum_and_exit.jpg'), type='jpeg', quality=92)
+        page.screenshot(path=str(SHOTS / '08_doom_infinite_boss_sanctum_and_exit.jpg'), type='jpeg', quality=72)
 
         # Descend to Floor 2 and verify freshly randomized deeper floor!
         floor2 = page.evaluate("""() => {
