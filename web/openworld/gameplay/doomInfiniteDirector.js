@@ -139,6 +139,11 @@ export class DoomInfiniteDirector {
 
     this.enemies = [];
     this.corpses = [];
+    this.corpseConfig = {
+      retentionSeconds: 45.0,
+      deathAnimDuration: 0.65,
+      maxActiveCorpses: 16,
+    };
     this.enemyProjectiles = []; // Live visible 3D enemy projectiles (deflectable by Corzo's Bullwhip!)
     this.traps = [];            // Live enemy-laid hex traps (`hex_trap` sprite!)
     this.damageIndicators = []; // Subtle directional damage edge arcs!
@@ -536,25 +541,40 @@ export class DoomInfiniteDirector {
   }
 
   // ============================================================================
-  // LATEST CORPSE BEHAVIOR (Master Repair Brief Section 3):
+  // DELIBERATE CORPSE RETENTION & DECAY (Master Development Prompt Section 9.5):
   //   1. Enemy dies -> AI, collision & attacks immediately disabled.
-  //   2. Death animation plays cleanly (`dyingAnimTimer: 0.95s`).
-  //   3. After death animation completes, ordinary enemy visible body DISAPPEARS!
-  //   4. Collectible loot remains as an INDEPENDENT persistent `loot_satchel`
-  //      world drop (serialized in save data, NOT tied to the corpse sprite!).
-  //   5. Quest-critical story NPCs / major bosses preserve quest flags cleanly.
+  //   2. Death settle animation plays cleanly (`deathAnimDuration: 0.65s`).
+  //   3. Settled corpse REMAINS VISIBLE grounded on the battlefield for a
+  //      deliberate retention window (`corpseConfig.retentionSeconds`, 45s default)
+  //      instead of vanishing immediately after death!
+  //   4. Cleanup/decay occurs only when retention expires or when active corpse
+  //      count exceeds `corpseConfig.maxActiveCorpses` performance cap.
+  //   5. Collectible loot spawns independently as a persistent `loot_satchel`
+  //      world drop serialized cleanly across save/load.
   // ============================================================================
   updateCorpses(dt, playerPos, camFwdX, camFwdZ) {
     for (let i = this.corpses.length - 1; i >= 0; i--) {
       const c = this.corpses[i];
       if (c.questImportant) continue;
-      c.dyingAnimTimer = (c.dyingAnimTimer ?? 0.95) - dt;
-      // Subtle dissolve/settle during final 0.25s of death animation
-      if (c.dyingAnimTimer <= 0) {
-        this.corpses.splice(i, 1);
-        this.metrics.corpsesCleaned++;
-        this.metrics.corpsesDisappearedAfterDeath++;
+      c.age = (c.age || 0) + dt;
+      if (c.state === 'dying') {
+        c.deathAnimTimer = Math.max(0, (c.deathAnimTimer ?? this.corpseConfig.deathAnimDuration) - dt);
+        if (c.deathAnimTimer <= 0) c.state = 'settled';
+      } else {
+        c.retentionTimer = (c.retentionTimer ?? this.corpseConfig.retentionSeconds) - dt;
+        if (c.retentionTimer <= 0) {
+          this.corpses.splice(i, 1);
+          this.metrics.corpsesCleaned++;
+          this.metrics.corpsesDisappearedAfterDeath++;
+        }
       }
+    }
+    const maxCap = Math.max(1, this.corpseConfig.maxActiveCorpses || 16);
+    while (this.corpses.length > maxCap) {
+      const idx = this.corpses.findIndex((c) => !c.questImportant);
+      if (idx < 0) break;
+      this.corpses.splice(idx, 1);
+      this.metrics.corpsesCleaned++;
     }
   }
 
@@ -813,6 +833,11 @@ export class DoomInfiniteDirector {
       if (e.staggerTimer > 0) {
         e.hurtFlash = Math.max(e.hurtFlash, 0.45);
         continue; // Staggered by ULTRAKILL whip parry — open to 1.75x counter follow-up!
+      }
+      if (e.duelHold) {
+        // Guns of Eschaton Western Duel staredown — opponent faces player and holds fire until DRAW!
+        e.telegraphFlash = Math.max(0, (e.telegraphFlash || 0) - dt);
+        continue;
       }
       e.counterMult = 1.0;
       // Authentic DOOM Infinite MTRAIT_TREGEN passive regeneration
@@ -1133,18 +1158,24 @@ export class DoomInfiniteDirector {
     if (!e) return null;
     this.enemies.splice(index, 1);
 
-    // LATEST CORPSE BEHAVIOR: play death animation cleanly (0.95s) then REMOVE body!
-    // Collectible loot spawns below as an INDEPENDENT persistent `loot_satchel` world drop!
+    // DELIBERATE CORPSE RETENTION & DECAY: grounded corpse stays visible for retentionSeconds (45s)
+    // instead of vanishing immediately; independent loot_satchel drop stays persisted across save/load!
+    const groundedWy = (e.chunkKey === 'dungeon') ? 0 : sampleWorldHeight(e.wx, e.wz);
     this.corpses.push({
       id: `corpse_${e.id}`,
-      tex: `${e.kind}_dead`, wx: e.wx, wy: e.wy, wz: e.wz,
+      tex: `${e.kind}_dead`, wx: e.wx, wy: groundedWy, wz: e.wz,
       w: e.boss ? 2.6 : 1.65, h: e.boss ? 1.4 : 0.9,
       name: e.name,
-      questImportant: false, // Ordinary enemies & even ordinary bosses dissolve after death anim; quest NPCs stay preserved!
-      dyingAnimTimer: 0.95,
+      questImportant: false,
+      state: 'dying',
+      age: 0,
+      deathAnimTimer: this.corpseConfig.deathAnimDuration,
+      retentionTimer: this.corpseConfig.retentionSeconds,
     });
-    while (this.corpses.length > BUDGETS.MAX_CORPSES) {
+    const maxCap = Math.max(1, this.corpseConfig.maxActiveCorpses || 16);
+    while (this.corpses.length > maxCap) {
       this.corpses.shift();
+      this.metrics.corpsesCleaned++;
     }
 
     // DOOMablo 6-tier rarity loot roll + DOOM Infinite Soul Shards!

@@ -20,6 +20,12 @@ export class BoxBatchBuilder {
     this.ox = ox;
     this.oz = oz;
     this.buckets = new Map();
+    this.structures = [];
+  }
+
+  registerStructure(meta) {
+    if (!meta) return;
+    this.structures.push(meta);
   }
 
   set offsetX(v) { this.ox = v; }
@@ -183,6 +189,11 @@ export function addRealWorkbench(builder, colliders, wx, wz, rotY = 0) {
   builder.addRotBox('surv_woodbox', tx, gy + 1.02, tz, 0.26, gy + 1.18, 0.20, rotY, 0.70);
 
   colliders.push({ minX: wx - 1.04, maxX: wx + 1.04, minY: gy, maxY: gy + 1.25, minZ: wz - 0.62, maxZ: wz + 0.62 });
+  builder.registerStructure({
+    id: `workbench_${Math.round(wx)}_${Math.round(wz)}`, name: 'Crafting Workbench', kind: 'station',
+    x0: wx - 1.04, y0: gy, z0: wz - 0.62, x1: wx + 1.04, y1: gy + 1.44, z1: wz + 0.62,
+    groundY: gy, foundationMinY: gy - 0.22, roofY: gy + 1.44, doorway: null, texKey: 'planks',
+  });
 }
 
 export function addRealFurnace(builder, colliders, lights, wx, wz, rotY = 0, lit = true, sprites = null, id = '') {
@@ -218,11 +229,16 @@ export function addRealFurnace(builder, colliders, lights, wx, wz, rotY = 0, lit
   if (lit) {
     if (sprites) {
       const [fx, fz] = pt(0, 0.16);
-      sprites.push({ id: `${id || 'furn'}_flame`, tex: 'campfire', animAlt: 'campfire_f2', wx: fx, wy: gy + 0.44, wz: fz, w: 0.62, h: 0.68, emissive: true });
+      sprites.push({ id: `${id || 'furn'}_flame`, tex: 'campfire', animAlt: 'campfire_f2', wx: fx, wy: gy + 0.44, wz: fz, w: 0.62, h: 0.68, emissive: true, mounted: true });
     }
     lights.push({ wx: hbX, wy: gy + 0.92, wz: hbZ + 0.25, range: 13, color: [1.0, 0.48, 0.16] });
   }
   colliders.push({ minX: wx - 0.94, maxX: wx + 0.94, minY: gy, maxY: gy + 2.9, minZ: wz - 0.82, maxZ: wz + 0.82 });
+  builder.registerStructure({
+    id: `furnace_${Math.round(wx)}_${Math.round(wz)}`, name: 'Smelter Furnace', kind: 'station',
+    x0: wx - 0.94, y0: gy, z0: wz - 0.82, x1: wx + 0.94, y1: gy + 3.0, z1: wz + 0.82,
+    groundY: gy, foundationMinY: gy - 0.30, roofY: gy + 3.0, doorway: null, texKey: 'surv_stonebox',
+  });
 }
 
 export function addRealStoneWall(builder, colliders, wx, wz, rotY = 0) {
@@ -326,7 +342,7 @@ export function addRealShrine(builder, sprites, lights, wx, wz, id, glowColor = 
   // Real carved stone stepped altar plinth + DBP30 Shrine Cross (NO generic glowing purple rock!)
   builder.addBox('surv_stonebox', wx - 1.35, gy - 0.3, wz - 1.35, wx + 1.35, gy + 0.45, wz + 1.35, 0.4);
   builder.addBox('bank_stone',    wx - 0.85, gy + 0.45, wz - 0.85, wx + 0.85, gy + 0.92, wz + 0.85, 0.45);
-  sprites.push({ id, tex: 'shrine_altar', wx, wy: gy + 0.90, wz, w: 1.9, h: 2.85, emissive: true });
+  sprites.push({ id, tex: 'shrine_altar', wx, wy: gy + 0.90, wz, w: 1.9, h: 2.85, emissive: true, mounted: true });
   lights.push({ wx, wy: gy + 2.6, wz, range: 18, color: glowColor });
 }
 
@@ -450,6 +466,11 @@ export function addRealWatchtower(builder, colliders, lights, wx, wz, rotY = 0) 
 
   lights.push({ wx, wy: deckY + 2.05, wz, range: 20, color: [1.0, 0.70, 0.28] });
   colliders.push({ minX: wx - 1.96, maxX: wx + 1.96, minY: minY - 0.5, maxY: deckY, minZ: wz - 1.96, maxZ: wz + 1.96 });
+  builder.registerStructure({
+    id: `watchtower_${Math.round(wx)}_${Math.round(wz)}`, name: 'Frontier Watchtower', kind: 'watchtower',
+    x0: wx - 2.16, y0: baseY, z0: wz - 2.16, x1: wx + 2.16, y1: roofY + 1.38, z1: wz + 2.16,
+    groundY: baseY, foundationMinY: minY - 1.8, roofY: roofY + 1.38, doorway: null, texKey: 'dark_timber',
+  });
 }
 
 // ============================================================================
@@ -539,6 +560,17 @@ function addWesternBuilding(builder, colliders, lights, cx, cz, w, d, h, opts = 
     lights.push({ wx: cx, wy: gy + 2.9, wz: lz, range: 17, color: [1.0, 0.70, 0.32] });
   }
   colliders.push({ minX: x0 - 0.2, maxX: x1 + 0.2, minY: minCornerY - 1, maxY: gy + h + 1.5, minZ: z0 - 0.2, maxZ: z1 + 0.2 });
+  builder.registerStructure({
+    id: `bldg_${opts.signTex || wallTex}_${Math.round(cx)}_${Math.round(cz)}`,
+    name: opts.name || (opts.signTex ? opts.signTex.replace(/^fist_/, '').toUpperCase() : 'Western Building'),
+    kind: 'building',
+    x0, y0: gy, z0, x1, y1: gy + h + (opts.pitched ? 2.15 : (opts.falseFrontH ?? 1.45)), z1,
+    groundY: gy,
+    foundationMinY: minCornerY - 2.4,
+    roofY: gy + h + (opts.pitched ? 2.15 : 0.28),
+    doorway: { wx: cx, wy: gy + 0.24, wz: frontZ, width: 1.90, height: 2.61 },
+    texKey: wallTex,
+  });
 }
 
 function addWaterTower(builder, colliders, cx, cz) {
@@ -658,8 +690,8 @@ function addMineAdit(builder, colliders, lights, sprites, cx, cz, loc) {
   builder.addBox(rockTex, cx + 2.35, gy - 2.2, cz - 4.6, cx + 8.4, gy + 5.4, cz + 0.35, 0.22);
   builder.addBox('dark_timber', cx - 8.55, gy + 5.38, cz - 4.7, cx - 2.20, gy + 5.66, cz + 0.48, 0.38);
   builder.addBox('dark_timber', cx + 2.20, gy + 5.38, cz - 4.7, cx + 8.55, gy + 5.66, cz + 0.48, 0.38);
-  // Finished stone arch lintel & gabled timber canopy crowning the portal opening
-  builder.addBox(rockTex, cx - 3.0, gy + 4.05, cz - 4.6, cx + 3.0, gy + 5.60, cz + 0.35, 0.22);
+  // Finished stone arch lintel & gabled timber canopy crowning the portal opening (sealed flush — zero sky sliver!)
+  builder.addBox(rockTex, cx - 3.05, gy + 4.05, cz - 4.6, cx + 3.05, gy + 5.74, cz + 0.40, 0.22);
   builder.addPitchedRoof('roof_shingle', cx - 3.3, gy + 5.58, cz - 4.6, cx + 3.3, cz + 0.85, 1.45, 0.35, 'dark_timber');
 
   // 2. Heavy Timber Portal Cribbing + DEEP RECESSED DARK TUNNEL MOUTH (NO grey blocking slab!)
@@ -711,7 +743,7 @@ function addMineAdit(builder, colliders, lights, sprites, cx, cz, loc) {
     sprites.push({
       id: `${loc.id}_torch_${side > 0 ? 'R' : 'L'}`,
       tex: 'campfire', animAlt: 'campfire_f2',
-      wx: sx, wy: gy + 2.54, wz: sz + 0.33, w: 0.68, h: 0.78, emissive: true,
+      wx: sx, wy: gy + 2.54, wz: sz + 0.33, w: 0.68, h: 0.78, emissive: true, mounted: true,
     });
   }
   lights.push({ wx: cx, wy: gy + 3.0, wz: cz + 1.4, range: 22, color: [1.0, 0.62, 0.22] });
@@ -720,6 +752,13 @@ function addMineAdit(builder, colliders, lights, sprites, cx, cz, loc) {
   colliders.push({ minX: cx - 8.4, maxX: cx + 8.4, minY: gy - 1, maxY: gy + 6.2, minZ: cz - 9.2, maxZ: cz - 4.4 });
   colliders.push({ minX: cx - 8.4, maxX: cx - 2.2, minY: gy - 1, maxY: gy + 5.6, minZ: cz - 4.6, maxZ: cz + 0.45 });
   colliders.push({ minX: cx + 2.2, maxX: cx + 8.4, minY: gy - 1, maxY: gy + 5.6, minZ: cz - 4.6, maxZ: cz + 0.45 });
+  builder.registerStructure({
+    id: `mine_portal_${loc.id}`, name: `${loc.name} Portal`, kind: 'dungeon_portal', locationId: loc.id,
+    x0: cx - 8.4, y0: gy, z0: cz - 9.2, x1: cx + 8.4, y1: gy + 7.03, z1: cz + 0.45,
+    groundY: gy, foundationMinY: gy - 2.4, roofY: gy + 7.03,
+    doorway: { wx: cx, wy: gy, wz: cz + 0.25, width: 3.70, height: 3.75 },
+    texKey: rockTex,
+  });
 }
 
 // ============================================================================
@@ -1191,7 +1230,7 @@ export function buildChunkContent(cx, cz, delta) {
       } else {
         // Rich silver & iron ore outcrops along the mine apron!
         const ores = [
-          { id: `mine_silver_${loc.id}`, kind: 'ore_silver', ox: loc.x + 4.4, oz: loc.z + 6.4 },
+          { id: `mine_silver_${loc.id}`, kind: 'ore_silver', ox: loc.x + 7.4, oz: loc.z + 5.0 },
           { id: `mine_iron_${loc.id}`,   kind: 'ore_iron',   ox: loc.x - 4.4, oz: loc.z + 7.2 },
         ];
         for (const o of ores) {
@@ -1362,8 +1401,8 @@ export function buildChunkContent(cx, cz, delta) {
       }
       const sy = sampleWorldHeight(s.wx, s.wz);
       if (s.stage >= 3) {
-        sprites.push({ id: s.id, tex: 'df_tree_pine', wx: s.wx, wy: sy, wz: s.wz, w: 3.6, h: 5.8 });
-        harvestNodes.push({ id: s.id, kind: 'tree', label: 'Regrown Frontier Pine', yieldItem: 'timber', hp: 100, maxHp: 100, wx: s.wx, wy: sy, wz: s.wz, w: 3.6, h: 5.8, tex: 'df_tree_pine', cx, cz });
+        sprites.push({ id: s.id, tex: 'df_tree_oak', wx: s.wx, wy: sy, wz: s.wz, w: 3.3, h: 6.0 });
+        harvestNodes.push({ id: s.id, kind: 'tree', label: 'Regrown Frontier Pine', yieldItem: 'timber', hp: 100, maxHp: 100, wx: s.wx, wy: sy, wz: s.wz, w: 3.3, h: 6.0, tex: 'df_tree_oak', cx, cz });
       } else if (s.stage === 2) {
         sprites.push({ id: s.id, tex: 'tree_young', wx: s.wx, wy: sy, wz: s.wz, w: 2.0, h: 3.1 });
       } else if (s.stage === 1) {
@@ -1382,7 +1421,14 @@ export function buildChunkContent(cx, cz, delta) {
     const wy = sampleWorldHeight(wx, wz);
     if (wy <= WATER_LEVEL + 0.55) return true;
     if (sampleTerrainSlope(wx, wz) > 0.24) return true; // Never float on steep canyon cliff walls!
-    if (sampleRoadDistance(wx, wz) < 5.2 || sampleRailDistance(wx, wz) < 5.8) return true;
+    if (sampleRoadDistance(wx, wz) < 5.2 || sampleRailDistance(wx, wz) < 7.5) return true;
+    // Also check real Catmull-Rom curved railroad track stations (prevents trees/cacti on track bends!)
+    for (let k = 0; k < stMeta.length; k++) {
+      const st = stMeta[k];
+      if (Math.abs(wx - st.x) < 7.8 && Math.abs(wz - st.z) < 7.8) {
+        if ((wx - st.x) ** 2 + (wz - st.z) ** 2 < 7.5 * 7.5) return true;
+      }
+    }
     for (const loc of FRONTIER_LOCATIONS) {
       if (Math.hypot(wx - loc.x, wz - loc.z) < loc.radius + 4.5) return true;
     }
@@ -1416,8 +1462,9 @@ export function buildChunkContent(cx, cz, delta) {
           addRealTreeStump(builder, sprites, wx, wz, spKind, pid);
         } else {
           // Harmonized timberland canopy heights (5.6..7.6m) reserved strictly for forested / river biomes!
-          const tTex = pick < 0.30 ? 'df_tree_pine' : pick < 0.45 ? 'df_tree_oak' : 'tree_pine';
-          const asp = tTex === 'df_tree_pine' ? 0.58 : tTex === 'df_tree_oak' ? 0.55 : 0.77;
+          // (df_tree_oak is the crisp conical evergreen pine; tree_pine is the full branching timber oak!)
+          const tTex = pick < 0.34 ? 'df_tree_oak' : 'tree_pine';
+          const asp = tTex === 'df_tree_oak' ? 0.55 : 0.77;
           const th = 5.6 + (pick * 2.6);
           const tw = th * asp;
           sprites.push({ id: pid, tex: tTex, wx, wy, wz, w: tw, h: th });
@@ -1573,7 +1620,7 @@ export function buildChunkContent(cx, cz, delta) {
     }
   }
 
-  return { builder, colliders, sprites, interactables, lights, spawnPoints, harvestNodes, tntBarrels, npcs, wildlifeSpawns, smokePlumes };
+  return { builder, colliders, structures: builder.structures, sprites, interactables, lights, spawnPoints, harvestNodes, tntBarrels, npcs, wildlifeSpawns, smokePlumes };
 }
 
 export function populateChunkContent(cx, cz, stateStore) {

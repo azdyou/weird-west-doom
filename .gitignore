@@ -17,3 +17,5 @@ node_modules/
 /tmp/
 *.log
 *.tar.gz
+artifacts/qa/shots/
+DEVELOPMENT/POLISH_SHOTS/

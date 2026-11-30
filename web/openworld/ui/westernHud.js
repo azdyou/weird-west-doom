@@ -509,6 +509,18 @@ export class WesternHud {
             <span class="inv-name">Survivalism & Frontier Progress</span>
             <div class="inv-desc">Timber Felled: ${stats.treesFelled || 0} · Ore Mined: ${stats.oresMined || 0} · Game Hunted: ${rpg.worldStates.wildlifeHunted} · Foes Defeated: ${stats.foesDefeated}</div>
           </div></div>
+
+          <h4 style="margin-top:14px;">Frontier Journal &amp; Lore (${snap.lore ? snap.lore.discoveredIds.size : 0}/${snap.lore ? snap.lore.getAllDocuments().length : 0})</h4>
+          ${(!snap.lore || snap.lore.getDiscoveredList().length === 0)
+            ? '<div class="empty-note">Inspect satchels &amp; notices around towns, mines, and strongholds with [E] to record frontier lore.</div>'
+            : snap.lore.getDiscoveredList().map((doc) => `
+              <div class="inv-row">
+                <div class="inv-main">
+                  <span class="inv-name">${doc.title}</span>
+                  <div class="inv-desc">${doc.category} · ${doc.locationName} (${doc.author})</div>
+                </div>
+                <button class="ww-btn-sm" data-read-lore="${doc.id}">Read</button>
+              </div>`).join('')}
         </div>
 
         <div class="ledger-col">
@@ -544,6 +556,12 @@ export class WesternHud {
         this.waypointId = qTargets[b.dataset.track] || 'corbucci_fort';
         this.toast('Compass trail locked onto quest region!');
         this.closeLedger();
+      };
+    });
+    this.ledgerBodyEl.querySelectorAll('[data-read-lore]').forEach((b) => {
+      b.onclick = () => {
+        this.closeLedger();
+        this.cb.openLoreDocument?.(b.dataset.readLore);
       };
     });
   }

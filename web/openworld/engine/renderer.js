@@ -446,6 +446,25 @@ void main() {
   }
 }`;
 
+const DEBUG_LINE_VS = `#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aColor;
+uniform mat4 uProjView;
+out vec3 vColor;
+void main() {
+  vColor = aColor;
+  gl_Position = uProjView * vec4(aPos, 1.0);
+}`;
+
+const DEBUG_LINE_FS = `#version 300 es
+precision highp float;
+in vec3 vColor;
+uniform float uAlpha;
+out vec4 fragColor;
+void main() {
+  fragColor = vec4(vColor, uAlpha);
+}`;
+
 const SOFT_FX_KEYS = new Set([
   'fx_expl_1', 'fx_expl_2', 'fx_flame', 'smoke_puff',
   'di_expl_burst', 'di_blitz_fx', 'di_nightmare_orb', 'di_imp_fireball', 'di_infinity_sigil',
@@ -471,6 +490,8 @@ export class FrontierRenderer {
     this.progBldg    = this._link(BLDG_VS, BLDG_FS);
     this.progWater   = this._link(WATER_VS, WATER_FS);
     this.progSprite  = this._link(SPRITE_VS, SPRITE_FS);
+    this.progDebugLines = this._link(DEBUG_LINE_VS, DEBUG_LINE_FS);
+    this.shaderCompiled = true;
 
     // Full-screen sky quad
     this.skyVao = gl.createVertexArray();
@@ -480,6 +501,17 @@ export class FrontierRenderer {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+
+    // Dynamic 3D World QA Debug Line VAO/VBO (zero overhead unless World QA Mode is active!)
+    this.maxDebugLineVerts = 65536;
+    this.debugLineVao = gl.createVertexArray();
+    gl.bindVertexArray(this.debugLineVao);
+    this.debugLineVbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.debugLineVbo);
+    gl.bufferData(gl.ARRAY_BUFFER, this.maxDebugLineVerts * 6 * 4, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
     gl.bindVertexArray(null);
 
     // Reusable dynamic billboard vertex & index buffers (zero per-frame GL buffer creation!)
@@ -509,6 +541,7 @@ export class FrontierRenderer {
 
     // Texture cache (loaded once globally from web/openworld/assets/)
     this.textures = new Map();
+    this.textureMeta = new Map();
     this.missingAssets = new Set();
     this.failedAssetLoads = [];
     this.fallbackTex = this._makeSolidTex(138, 112, 84, 255);
@@ -529,9 +562,12 @@ export class FrontierRenderer {
       createdMeshes: 0,
       disposedMeshes: 0,
       drawCalls: 0,
+      triangles: 0,
+      vertices: 0,
       culledChunks: 0,
       drawnChunks: 0,
       drawnSprites: 0,
+      debugLineVerts: 0,
     };
   }
 
@@ -624,6 +660,7 @@ export class FrontierRenderer {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
         this.textures.set(key, t);
+        this.textureMeta.set(key, { w: img.naturalWidth || img.width, h: img.naturalHeight || img.height, repeat: !!repeat });
         resolve(true);
       };
       img.onerror = () => { this.failedAssetLoads.push(url); resolve(false); };
@@ -818,9 +855,12 @@ export class FrontierRenderer {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
     this.stats.drawCalls = 0;
+    this.stats.triangles = 0;
+    this.stats.vertices = 0;
     this.stats.culledChunks = 0;
     this.stats.drawnChunks = 0;
     this.stats.drawnSprites = 0;
+    this.stats.debugLineVerts = 0;
 
     // 1. Procedural Sky Dome (exterior only)
     if (!inDungeon) {
@@ -897,6 +937,8 @@ export class FrontierRenderer {
         gl.bindVertexArray(m.vao);
         gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
         this.stats.drawCalls++;
+        this.stats.triangles += Math.floor(m.count / 3);
+        this.stats.vertices += m.count;
       }
       if (dungeonSprites) {
         for (const sp of dungeonSprites) {
@@ -943,6 +985,8 @@ export class FrontierRenderer {
         gl.bindVertexArray(v.ch.terrainMesh.vao);
         gl.drawElements(gl.TRIANGLES, v.ch.terrainMesh.count, gl.UNSIGNED_SHORT, 0);
         this.stats.drawCalls++;
+        this.stats.triangles += Math.floor(v.ch.terrainMesh.count / 3);
+        this.stats.vertices += v.ch.terrainMesh.count;
       }
 
       // 2b. Buildings, Railroad Ties, Mine Adits & Ruins Pass
@@ -957,6 +1001,8 @@ export class FrontierRenderer {
           gl.bindVertexArray(m.vao);
           gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
           this.stats.drawCalls++;
+          this.stats.triangles += Math.floor(m.count / 3);
+          this.stats.vertices += m.count;
         }
       }
 
@@ -1108,6 +1154,8 @@ export class FrontierRenderer {
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.spriteVertBuf.subarray(0, batch * 4 * 12));
         gl.drawElements(gl.TRIANGLES, batch * 6, gl.UNSIGNED_SHORT, 0);
         this.stats.drawCalls++;
+        this.stats.triangles += batch * 2;
+        this.stats.vertices += batch * 4;
         this.stats.drawnSprites += batch;
         start += batch;
       }
@@ -1139,6 +1187,30 @@ export class FrontierRenderer {
       gl.disable(gl.BLEND);
     }
     gl.enable(gl.CULL_FACE);
+
+    // 5. Optional Developer-Only World QA Mode 3D Debug Wireframes (ZERO cost in normal play!)
+    const drawDebugBuf = (verts, depthTest, alpha) => {
+      if (!verts || verts.length < 12) return;
+      const count = Math.min(this.maxDebugLineVerts, Math.floor(verts.length / 6));
+      if (count < 2) return;
+      gl.useProgram(this.progDebugLines);
+      gl.uniformMatrix4fv(gl.getUniformLocation(this.progDebugLines, 'uProjView'), false, this.projView);
+      gl.uniform1f(gl.getUniformLocation(this.progDebugLines, 'uAlpha'), alpha);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      if (!depthTest) gl.disable(gl.DEPTH_TEST);
+      gl.bindVertexArray(this.debugLineVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.debugLineVbo);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts.subarray(0, count * 6));
+      gl.drawArrays(gl.LINES, 0, count);
+      if (!depthTest) gl.enable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      this.stats.drawCalls++;
+      this.stats.debugLineVerts += count;
+    };
+    if (scene.debugLines) drawDebugBuf(scene.debugLines, true, 0.92);
+    if (scene.debugLinesXray) drawDebugBuf(scene.debugLinesXray, false, 0.85);
+
     gl.bindVertexArray(null);
   }
 

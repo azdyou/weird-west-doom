@@ -1,0 +1,361 @@
+{
+  "locationsCaptured": 11,
+  "totalValidatorFailures": 0,
+  "blankFrames": 0,
+  "consoleErrors": [],
+  "pageErrors": [],
+  "entries": [
+    {
+      "id": "01_spawn_dustwater_mainstreet",
+      "label": "Dustwater Crossing Spawn / Main Street",
+      "screenshot": "artifacts/qa/shots/01_spawn_dustwater_mainstreet.jpg",
+      "pixels": {
+        "meanRgb": [
+          135.1,
+          107.0,
+          83.2
+        ],
+        "meanLuma": 112.7,
+        "stdLuma": 40.8,
+        "nonBlank": true
+      },
+      "overallStatus": "PASS",
+      "failCount": 0,
+      "warnCount": 0,
+      "renderer": {
+        "fps": 49,
+        "drawCalls": 165,
+        "triangles": 18176,
+        "vertices": 54074,
+        "drawnChunks": 18,
+        "culledChunks": 25,
+        "drawnSprites": 227,
+        "loadedChunks": 43,
+        "activeGpuMeshes": 290,
+        "activeCorpses": 0,
+        "consoleErrors": 0
+      },
+      "issues": {}
+    },
+    {
+      "id": "02_saloon_and_town_buildings",
+      "label": "Dustwater Saloon, Bank & Boardwalk",
+      "screenshot": "artifacts/qa/shots/02_saloon_and_town_buildings.jpg",
+      "pixels": {
+        "meanRgb": [
+          150.3,
+          111.4,
+          80.1
+        ],
+        "meanLuma": 119.5,
+        "stdLuma": 40.4,
+        "nonBlank": true
+      },
+      "overallStatus": "PASS",
+      "failCount": 0,
+      "warnCount": 0,
+      "renderer": {
+        "fps": 40,
+        "drawCalls": 133,
+        "triangles": 12898,
+        "vertices": 38170,
+        "drawnChunks": 15,
+        "culledChunks": 30,
+        "drawnSprites": 262,
+        "loadedChunks": 45,
+        "activeGpuMeshes": 305,
+        "activeCorpses": 0,
+        "consoleErrors": 0
+      },
+      "issues": {}
+    },
+    {
+      "id": "03_road_and_rail_junction",
+      "label": "Frontier Road & Railroad Junction",
+      "screenshot": "artifacts/qa/shots/03_road_and_rail_junction.jpg",
+      "pixels": {
+        "meanRgb": [
+          176.1,
+          113.7,
+          63.1
+        ],
+        "meanLuma": 126.6,
+        "stdLuma": 36.8,
+        "nonBlank": true
+      },
+      "overallStatus": "PASS",
+      "failCount": 0,
+      "warnCount": 0,
+      "renderer": {
+        "fps": 37,
+        "drawCalls": 136,
+        "triangles": 13110,
+        "vertices": 38786,
+        "drawnChunks": 16,
+        "culledChunks": 33,
+        "drawnSprites": 272,
+        "loadedChunks": 41,
+        "activeGpuMeshes": 256,
+        "activeCorpses": 0,
+        "consoleErrors": 0
+      },
+      "issues": {}
+    },
+    {
+      "id": "04_redrock_mesa_and_wilderness",
+      "label": "Redrock Mesas & Desert Wilderness",
+      "screenshot": "artifacts/qa/shots/04_redrock_mesa_and_wilderness.jpg",
+      "pixels": {
+        "meanRgb": [
+          138.3,
+          115.5,
+          92.8
+        ],
+        "meanLuma": 119.7,
+        "stdLuma": 35.2,
+        "nonBlank": true
+      },
+      "overallStatus": "PASS",
+      "failCount": 0,
+      "warnCount": 0,
+      "renderer": {
+        "fps": 31,
+        "drawCalls": 203,
+        "triangles": 22826,
+        "vertices": 67964,
+        "drawnChunks": 20,
+        "culledChunks": 29,
+        "drawnSprites": 257,
+        "loadedChunks": 41,
+        "activeGpuMeshes": 266,
+        "activeCorpses": 0,
+        "consoleErrors": 0
+      },
+      "issues": {}
+    },
+    {
+      "id": "05_river_and_biome_transition",
+      "label": "Rio Rojo River Crossing & Biome Blend",
+      "screenshot": "artifacts/qa/shots/05_river_and_biome_transition.jpg",
+      "pixels": {
+        "meanRgb": [
+          145.7,
+          115.7,
+          89.6
+        ],
+        "meanLuma": 121.7,
+        "stdLuma": 39.5,
+        "nonBlank": true
+      },
+      "overallStatus": "PASS",
+      "failCount": 0,
+      "warnCount": 0,
+      "renderer": {
+        "fps": 31,
+        "drawCalls": 118,
+        "triangles": 11362,
+        "vertices": 33492,
+        "drawnChunks": 18,
+        "culledChunks": 27,
+        "drawnSprites": 297,
+        "loadedChunks": 45,
+        "activeGpuMeshes": 278,
+        "activeCorpses": 0,
+        "consoleErrors": 0
+      },
+      "issues": {}
+    },
+    {
+      "id": "06_corbucci_fort_and_watchtower",
+      "label": "Corbucci Stronghold Fort & Watchtower",
+      "screenshot": "artifacts/qa/shots/06_corbucci_fort_and_watchtower.jpg",
+      "pixels": {
+        "meanRgb": [
+          114.6,
+          81.9,
+          51.8
+        ],
+        "meanLuma": 88.2,
+        "stdLuma": 46.5,
+        "nonBlank": true
+      },
+      "overallStatus": "PASS",
+      "failCount": 0,
+      "warnCount": 0,
+      "renderer": {
+        "fps": 29,
+        "drawCalls": 117,
+        "triangles": 14410,
+        "vertices": 42618,
+        "drawnChunks": 20,
+        "culledChunks": 25,
+        "drawnSprites": 306,
+        "loadedChunks": 45,
+        "activeGpuMeshes": 196,
+        "activeCorpses": 0,
+        "consoleErrors": 0
+      },
+      "issues": {}
+    },
+    {
+      "id": "07_black_hollow_mine_portal",
+      "label": "Black Hollow Silver Mine Fortified Portal",
+      "screenshot": "artifacts/qa/shots/07_black_hollow_mine_portal.jpg",
+      "pixels": {
+        "meanRgb": [
+          134.7,
+          112.8,
+          83.0
+        ],
+        "meanLuma": 115.9,
+        "stdLuma": 40.3,
+        "nonBlank": true
+      },
+      "overallStatus": "PASS",
+      "failCount": 0,
+      "warnCount": 0,
+      "renderer": {
+        "fps": 26,
+        "drawCalls": 113,
+        "triangles": 13456,
+        "vertices": 39706,
+        "drawnChunks": 20,
+        "culledChunks": 25,
+        "drawnSprites": 331,
+        "loadedChunks": 45,
+        "activeGpuMeshes": 257,
+        "activeCorpses": 0,
+        "consoleErrors": 0
+      },
+      "issues": {}
+    },
+    {
+      "id": "08_obsidian_dungeon_interior",
+      "label": "Subterranean Dungeon Interior",
+      "screenshot": "artifacts/qa/shots/08_obsidian_dungeon_interior.jpg",
+      "pixels": {
+        "meanRgb": [
+          45.7,
+          33.6,
+          18.9
+        ],
+        "meanLuma": 35.6,
+        "stdLuma": 18.8,
+        "nonBlank": true
+      },
+      "overallStatus": "PASS",
+      "failCount": 0,
+      "warnCount": 0,
+      "renderer": {
+        "fps": 26,
+        "drawCalls": 34,
+        "triangles": 2676,
+        "vertices": 7962,
+        "drawnChunks": 0,
+        "culledChunks": 0,
+        "drawnSprites": 33,
+        "loadedChunks": 49,
+        "activeGpuMeshes": 295,
+        "activeCorpses": 0,
+        "consoleErrors": 0
+      },
+      "issues": {}
+    },
+    {
+      "id": "09_combat_whip_parry_and_corpse",
+      "label": "Combat + Retained Grounded Corpse",
+      "screenshot": "artifacts/qa/shots/09_combat_whip_parry_and_corpse.jpg",
+      "pixels": {
+        "meanRgb": [
+          129.7,
+          98.7,
+          71.0
+        ],
+        "meanLuma": 104.8,
+        "stdLuma": 27.5,
+        "nonBlank": true
+      },
+      "overallStatus": "PASS",
+      "failCount": 0,
+      "warnCount": 0,
+      "renderer": {
+        "fps": 26,
+        "drawCalls": 148,
+        "triangles": 15596,
+        "vertices": 46178,
+        "drawnChunks": 19,
+        "culledChunks": 30,
+        "drawnSprites": 305,
+        "loadedChunks": 49,
+        "activeGpuMeshes": 325,
+        "activeCorpses": 1,
+        "consoleErrors": 0
+      },
+      "issues": {}
+    },
+    {
+      "id": "10_sunset_duel_staredown",
+      "label": "Golden-Hour High Noon Western Duel",
+      "screenshot": "artifacts/qa/shots/10_sunset_duel_staredown.jpg",
+      "pixels": {
+        "meanRgb": [
+          76.0,
+          62.0,
+          54.4
+        ],
+        "meanLuma": 65.3,
+        "stdLuma": 28.6,
+        "nonBlank": true
+      },
+      "overallStatus": "PASS",
+      "failCount": 0,
+      "warnCount": 0,
+      "renderer": {
+        "fps": 26,
+        "drawCalls": 161,
+        "triangles": 19492,
+        "vertices": 58018,
+        "drawnChunks": 19,
+        "culledChunks": 26,
+        "drawnSprites": 229,
+        "loadedChunks": 45,
+        "activeGpuMeshes": 273,
+        "activeCorpses": 1,
+        "consoleErrors": 0
+      },
+      "issues": {}
+    },
+    {
+      "id": "11_world_qa_mode_overlay",
+      "label": "Developer-Only World QA Mode Inspector",
+      "screenshot": "artifacts/qa/shots/11_world_qa_mode_overlay.jpg",
+      "pixels": {
+        "meanRgb": [
+          131.6,
+          105.4,
+          79.4
+        ],
+        "meanLuma": 110.3,
+        "stdLuma": 44.0,
+        "nonBlank": true
+      },
+      "overallStatus": "PASS",
+      "failCount": 0,
+      "warnCount": 0,
+      "renderer": {
+        "fps": 26,
+        "drawCalls": 144,
+        "triangles": 14720,
+        "vertices": 43698,
+        "drawnChunks": 18,
+        "culledChunks": 29,
+        "drawnSprites": 231,
+        "loadedChunks": 47,
+        "activeGpuMeshes": 308,
+        "activeCorpses": 1,
+        "consoleErrors": 0
+      },
+      "issues": {}
+    }
+  ]
+}

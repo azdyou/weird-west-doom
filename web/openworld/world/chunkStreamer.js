@@ -363,6 +363,7 @@ export class ChunkStreamer {
       key, cx, cz, lod, segs, heights, aabb,
       terrainMesh, waterMesh, propMeshes,
       colliders: content.colliders,
+      structures: content.structures || [],
       sprites: content.sprites,
       interactables: content.interactables,
       lights: content.lights,

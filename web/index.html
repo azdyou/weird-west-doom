@@ -236,12 +236,68 @@
     .dlg-choice-btn:hover:not(:disabled) { border-color: var(--gold); background: #3a2714; }
     .dlg-choice-btn.locked { opacity: 0.45; cursor: not-allowed; }
 
+    /* ===== WESTERN DUEL BANNER & READABLE LORE PARCHMENT MODAL ===== */
+    #duel-banner {
+      position: fixed; top: 112px; left: 50%; transform: translateX(-50%); z-index: 12;
+      background: rgba(24, 10, 6, 0.92); border: 2px solid #e0a642;
+      padding: 10px 24px; text-align: center; pointer-events: none;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.72);
+    }
+    #duel-banner.draw-now { border-color: #ff4e32; background: rgba(64, 12, 8, 0.94); }
+    #duel-banner .duel-kicker { font-size: 11px; letter-spacing: 2.5px; color: #f0c36d; text-transform: uppercase; }
+    #duel-banner .duel-status { font-size: 22px; font-weight: bold; letter-spacing: 2px; color: #fff3d6; margin-top: 2px; }
+    #duel-banner.draw-now .duel-status { color: #ff6b4a; }
+
+    #lore-modal {
+      position: fixed; inset: 0; z-index: 24; display: flex; align-items: center; justify-content: center;
+      background: rgba(8, 5, 3, 0.72); padding: 20px;
+    }
+    .lore-sheet {
+      width: min(580px, 92vw); max-height: 82vh; overflow-y: auto;
+      background: linear-gradient(180deg, #2b1d11, #1c120a);
+      border: 2px solid #b8843f; padding: 24px 28px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.85);
+    }
+    .lore-cat { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--gold); }
+    .lore-title { font-size: 24px; color: var(--cream); margin: 4px 0 4px; }
+    .lore-meta { font-size: 12px; color: var(--muted); border-bottom: 1px solid rgba(184,132,63,0.4); padding-bottom: 10px; margin-bottom: 14px; }
+    .lore-body p { font-size: 14.5px; line-height: 1.65; color: #f0e1c4; margin-bottom: 11px; }
+
+    /* ===== DEVELOPER-ONLY WORLD QA MODE OVERLAY & INSPECTOR PANEL ===== */
+    #qa-overlay-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 9; pointer-events: none; display: none; }
+    #qa-panel {
+      position: fixed; left: 14px; top: 96px; z-index: 16; width: 320px;
+      background: rgba(8, 14, 20, 0.90); border: 1px solid #33e6ff; padding: 10px 12px;
+      font-family: monospace; font-size: 11px; color: #dce8f2;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.75);
+    }
+    .qa-hdr { display: flex; justify-content: space-between; align-items: center; font-weight: bold; color: #5cf0ff; margin-bottom: 7px; }
+    .qa-badge { padding: 2px 6px; border-radius: 2px; font-size: 10px; background: #1e3242; }
+    .qa-badge.qa-pass { background: #144d2a; color: #7dffb0; }
+    .qa-badge.qa-warn { background: #5a430c; color: #ffd966; }
+    .qa-badge.qa-fail { background: #641616; color: #ff8080; }
+    .qa-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+    .qa-chip {
+      font-family: monospace; font-size: 10px; padding: 2px 6px; cursor: pointer;
+      background: #14202b; color: #7c97ad; border: 1px solid #2b4459;
+    }
+    .qa-chip.on { background: #123c4a; color: #7cf5ff; border-color: #33e6ff; }
+    .qa-actions { display: flex; gap: 6px; }
+    .qa-btn {
+      flex: 1; font-family: monospace; font-size: 11px; padding: 4px 8px; cursor: pointer;
+      background: #163344; color: #e2f8ff; border: 1px solid #33e6ff;
+    }
+
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <canvas id="gl-canvas"></canvas>
   <canvas id="hud-canvas"></canvas>
+  <canvas id="qa-overlay-canvas"></canvas>
+  <div id="qa-panel" class="hidden"></div>
+  <div id="duel-banner" class="hidden"></div>
+  <div id="lore-modal" class="hidden"></div>
 
   <!-- ONE UNIFIED MAIN MENU — NO MODE LAUNCHER, NO SEPARATE SUB-GAMES -->
   <div id="unified-main-menu">
@@ -259,9 +315,9 @@
       <div id="menu-load-status">Initializing unified Weird West frontier...</div>
       <div id="menu-controls-card" class="hidden">
         <b>Move / Sprint / Slide / Crouch:</b> WASD · Shift · C (move=Slide, still=Stealth) · Space (Jump)<br>
-        <b>Unified Arsenal (12 Real Weapons &amp; Tools):</b> 1 Whip · 2 Thunderhawk · 3 Winchester · 4 Coachgun · 5 Dual SMGs · 6 Boomerang · 7 Bow · 8 TNT · 9 Dark Staff · 0 Basilissa · - Woodsman's Axe (Chop Trees) · = Pickaxe (Mine Ore)<br>
-        <b>Gunslinger Specials:</b> LMB Fire · RMB Alt/Whip Deflect · R Reload · X Ammo Type (Lead/Silver/Salt) · F Cock Hammer / Quick-Loot · Q Quickdraw Deadeye · G Throw Hat Distraction · V Gun Spin · B Mask Overdrive<br>
-        <b>Frontier Ledger &amp; Save:</b> E Interact/Talk/Enter Mine · Tab/I Inventory &amp; Stash · K Craft &amp; Build · M Frontier Atlas · J Quests &amp; Factions · F5 Quick-Save · F9 Quick-Load
+        <b>Arsenal &amp; Quick-Melee Whip:</b> Start with Revolver [1]; discover additional firearms across the frontier · <b>[F]</b> Dedicated Whip Quick-Melee &amp; ULTRAKILL Parry<br>
+        <b>Gunslinger Specials:</b> LMB Fire · RMB Alt-Fire · R Reload · T Ammo Type (Lead/Silver/Salt) · Q Quickdraw Deadeye · G Throw Hat Distraction · V Gun Spin · B 3D Camp Build Mode<br>
+        <b>Frontier Ledger &amp; Save:</b> E Interact/Talk/Read/Duel/Mine · Tab/I Inventory &amp; Stash · K Craft &amp; Build · M Frontier Atlas · J Quests, Lore &amp; Factions · F5 Quick-Save · F9 Quick-Load
       </div>
     </div>
   </div>

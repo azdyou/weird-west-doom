@@ -193,9 +193,10 @@ def run_suite():
         }""")
         record('T10_dual_smg_independent_layers', (not dual_res['idleL'] and not dual_res['idleR'] and dual_res['lFired'] and dual_res['rFired']), f"{dual_res}")
 
-        # T11 & T12: Latest Corpse Behavior (body disappears after death anim -> independent loot_satchel survives save/load!)
+        # T11 & T12: Deliberate Corpse Retention & Decay (Section 9.5) + independent loot_satchel survives save/load!
         corpse_res = page.evaluate("""() => {
             window.__WEIRD_WEST__.moveTo(155, 60, 0);
+            window.__WEIRD_WEST__.setCorpseRetention(8.0, 16);
             window.__WEIRD_WEST__.selectWeapon(1, true); // Winchester Lever-Shotgun
             window.__WEIRD_WEST__.stepSimulation(0.3, 0.15);
             const foe = window.__WEIRD_WEST__.spawnEnemyKind('dbp_outlaw', 155, 53.5, false);
@@ -205,25 +206,28 @@ def run_suite():
                 window.__WEIRD_WEST__.fireWeapon(false);
                 window.__WEIRD_WEST__.stepSimulation(0.55, 0.15);
             }
-            const rightAfter = window.__WEIRD_WEST__.getState();
-            // Advance 1.4s so 0.95s death animation completes & ordinary body disappears!
-            window.__WEIRD_WEST__.stepSimulation(1.4, 0.2);
-            const afterAnim = window.__WEIRD_WEST__.getState();
+            // Advance 2.0s — corpse MUST REMAIN VISIBLE (settled, NOT vanishing immediately!)
+            window.__WEIRD_WEST__.stepSimulation(2.0, 0.25);
+            const afterRetain = window.__WEIRD_WEST__.getState();
+            // Advance another 8.5s past configured 8s retention — corpse cleans up cleanly while loot_satchel stays!
+            window.__WEIRD_WEST__.stepSimulation(8.5, 0.5);
+            const afterDecay = window.__WEIRD_WEST__.getState();
             // Save & Load to verify independent loot_satchel drop persists!
             window.__WEIRD_WEST__.saveGame();
             window.__WEIRD_WEST__.loadGame();
             const afterReload = window.__WEIRD_WEST__.getState();
             return {
-                disappeared: afterAnim.corpsesDisappearedAfterDeath,
-                corpsesLeft: afterAnim.corpsesCount,
-                dropsBefore: afterAnim.worldDropsCount,
+                retainedCorpses: afterRetain.corpsesCount,
+                cleanedAfterDecay: afterDecay.corpsesCleaned,
+                corpsesLeft: afterDecay.corpsesCount,
+                dropsBefore: afterDecay.worldDropsCount,
                 dropsAfterReload: afterReload.worldDropsCount,
-                foesDefeated: afterAnim.foesDefeated
+                foesDefeated: afterDecay.foesDefeated
             };
         }""")
-        ok11 = corpse_res['disappeared'] >= 1 and corpse_res['corpsesLeft'] == 0
+        ok11 = corpse_res['retainedCorpses'] >= 1 and corpse_res['cleanedAfterDecay'] >= 1 and corpse_res['corpsesLeft'] == 0
         ok12 = corpse_res['dropsBefore'] >= 1 and corpse_res['dropsAfterReload'] >= 1
-        record('T11_corpse_disappears_after_death_anim', ok11, f"{corpse_res}")
+        record('T11_deliberate_corpse_retention_and_decay', ok11, f"{corpse_res}")
         record('T12_independent_loot_satchel_persists_save_load', ok12, f"{corpse_res}")
 
         # T13, T14, T15: Living Animals (Horses multi-state, Town Dog scale & anim, Birds takeoff & flight!)

@@ -47,6 +47,9 @@ import { EquipmentAndModManager, ARMOR_CATALOG, BOOTS_CATALOG, MODPACK_DEFS, WEA
 import { CorruptionOmenManager, OMEN_DECK } from './gameplay/corruptionOmens.js';
 import { SoulsLikeRewardDirector } from './gameplay/rewardDirector.js';
 import { FrontierWeatherManager, WEATHER_PROFILES } from './engine/weatherManager.js';
+import { WorldQaInspector } from './engine/worldQaInspector.js';
+import { WesternDuelManager, DUEL_CHALLENGERS } from './gameplay/westernDuel.js';
+import { LoreDocumentManager, LORE_DOCUMENTS } from './gameplay/loreDocuments.js';
 import { WesternHud } from './ui/westernHud.js';
 
 const SAVE_KEY = 'weird_west_unified_save_v2';
@@ -72,6 +75,9 @@ class UnifiedWeirdWestGame {
     this.omens = new CorruptionOmenManager();
     this.rewardDirector = new SoulsLikeRewardDirector();
     this.weatherManager = new FrontierWeatherManager();
+    this.duel = new WesternDuelManager();
+    this.lore = new LoreDocumentManager();
+    this.qa = new WorldQaInspector(this);
     this.furnaceFuelTimer = 180; // Town smelter starts warm & ready; player furnaces can be stoked with timber!
 
     // Animated Friendly Town NPCs (idle/walk/turn/talk/hurt/dead states!)
@@ -100,7 +106,9 @@ class UnifiedWeirdWestGame {
         rpg: this.rpg,
         stateStore: this.stateStore,
         weapons: this.weapons,
+        lore: this.lore,
       }),
+      openLoreDocument: (docId) => this.openLoreDocument(docId),
       useInventoryItem: (id) => this.useInventoryItem(id),
       dropInventoryItem: (id) => this.dropInventoryItem(id),
       craftRecipe: (id) => this.craftRecipe(id),
@@ -282,8 +290,10 @@ class UnifiedWeirdWestGame {
         if (!this._pickupNearestDrop()) this._triggerWhipQuickMelee();
       }
       if (code === 'KeyE') this._handleInteract();
+      if (code === 'Escape' && this.lore.activeDoc) { this.closeLoreDocument(); return; }
       if (code === 'F5') { e.preventDefault(); this.saveGame(true); }
       if (code === 'F9') { e.preventDefault(); this.loadGame(); }
+      if (code === 'F10' && this.qa.unlocked) { e.preventDefault(); this.qa.toggleEnabled(); }
       if (code === 'KeyT') { this.minuteOfDay = (this.minuteOfDay + 120) % 1440; this.totalWorldHours += 2; this.hud.toast(`Time advanced to ${this._formatClock()}`); }
       if (code === 'KeyU') {
         const ab = this.equipment.triggerArmorAbility(this.director, this.audio);
@@ -550,6 +560,21 @@ class UnifiedWeirdWestGame {
     }
 
     // 5. HITSCAN FIREARMS (Thunderhawk, Winchester, Coachgun, Dual SMGs) + TNT Barrel Detonation!
+    if (this.duel.isActive()) {
+      this.duel.onPlayerFired(
+        this.director,
+        this.rpg,
+        this.audio,
+        (m) => this.hud.toast(m),
+        (enemyId) => {
+          const idx = this.director.enemies.findIndex((e) => e.id === enemyId);
+          if (idx >= 0) this.director.killEnemy(idx, this.stateStore, this.rpg, (wx, wy, wz, itemId, qty, tex, rarity) => {
+            this.worldDrops.push({ id: `drop_${Date.now()}_${Math.random()}`, wx, wy, wz, itemId, qty, tex: tex || 'loot_satchel', rarity: rarity || 'rare', bob: 0 });
+          });
+        },
+      );
+      this._updateDuelBanner();
+    }
     const mod = this.director.getEquippedMod();
     let dmg = res.dmg;
     if (this.weapons.basilissaTimer > 0) dmg = Math.round(dmg * 1.6);
@@ -1013,6 +1038,14 @@ class UnifiedWeirdWestGame {
       this.hud.toast('Claimed Soul Shard Cache! +12 Soul Shards & +2 Silver Ore!');
       return;
     }
+    if (it.kind === 'lore_doc') {
+      this.openLoreDocument(it.docId);
+      return;
+    }
+    if (it.kind === 'duel_challenger') {
+      this.startWesternDuel(it.challengerId);
+      return;
+    }
     if (it.kind === 'berries' || it.kind === 'harvest_berry') {
       this.inventory.add('wild_berries', 2);
       const cx = Math.floor(it.wx / CHUNK_SIZE), cz = Math.floor(it.wz / CHUNK_SIZE);
@@ -1437,6 +1470,8 @@ class UnifiedWeirdWestGame {
       omens: this.omens.serialize(),
       rewardDirector: this.rewardDirector.serialize(),
       weather: this.weatherManager.serialize(),
+      duel: this.duel.serialize(),
+      lore: this.lore.serialize(),
       furnaceFuelTimer: this.furnaceFuelTimer,
       worldState: this.stateStore.serialize(),
       worldDrops: this.worldDrops.slice(0, 64).map((dr) => ({
@@ -1469,6 +1504,8 @@ class UnifiedWeirdWestGame {
       if (d.omens) this.omens.deserialize(d.omens);
       if (d.rewardDirector) this.rewardDirector.deserialize(d.rewardDirector);
       if (d.weather) this.weatherManager.deserialize(d.weather);
+      if (d.duel) this.duel.deserialize(d.duel);
+      if (d.lore) this.lore.deserialize(d.lore);
       if (typeof d.furnaceFuelTimer === 'number') this.furnaceFuelTimer = d.furnaceFuelTimer;
       this.stateStore.deserialize(d.worldState);
       if (Array.isArray(d.worldDrops)) {
@@ -1751,6 +1788,21 @@ class UnifiedWeirdWestGame {
       this.weatherManager.update(dt, curBiome, this.inDungeon, inTownNow, this.director.pressure || 0);
       this.equipment.update(dt);
       this.omens.updateSafeZoneGuard(inTownNow);
+      if (this.duel.isActive()) {
+        this.duel.update(dt, this.audio, (m) => this.hud.toast(m), (foe) => {
+          if (foe) {
+            const dx = this.player.pos.x - foe.wx, dz = this.player.pos.z - foe.wz;
+            const len = Math.max(0.1, Math.hypot(dx, dz));
+            this.director.enemyProjectiles.push({
+              tex: 'fx_flame', wx: foe.wx, wy: foe.wy + 1.45, wz: foe.wz,
+              vx: (dx / len) * 24, vy: 0, vz: (dz / len) * 24,
+              dmg: 22, life: 2.5, reflected: false,
+            });
+            this.audio.playEvent('weapon.enemy_revolver', { volume: 0.8 });
+          }
+        });
+        this._updateDuelBanner();
+      }
       if (this.furnaceFuelTimer > 0) this.furnaceFuelTimer = Math.max(0, this.furnaceFuelTimer - dt * 0.15);
     } else if (!this.running) {
       this.player.yaw = Math.sin(now * 0.00018) * 0.16;
@@ -1763,6 +1815,8 @@ class UnifiedWeirdWestGame {
     const camScene = this.inDungeon
       ? { x: this.player.pos.x, z: this.player.pos.z }
       : this.streamer.streaming.worldToScene(this.player.pos.x, this.player.pos.z);
+
+    const qaGeom = this.qa.enabled ? this.qa.buildDebugGeometry() : { debugLines: null, debugLinesXray: null };
 
     this.renderer.renderFrame({
       camPos: [camScene.x, eyeY, camScene.z],
@@ -1784,8 +1838,14 @@ class UnifiedWeirdWestGame {
       corpses: this.director.corpses,
       dynamicSprites,
       buildGhost: this.buildMode.active ? this.buildMode : null,
+      debugLines: qaGeom.debugLines,
+      debugLinesXray: qaGeom.debugLinesXray,
       worldToScene: (wx, wz) => this.streamer.streaming.worldToScene(wx, wz),
     });
+
+    if (this.qa.enabled) {
+      this.qa.renderOverlay();
+    }
 
     if (this.running) {
       const bp = BUILD_STRUCTURES[this.buildMode.bpIdx] || BUILD_STRUCTURES[0];
@@ -2034,6 +2094,22 @@ class UnifiedWeirdWestGame {
       const isBag = dr.tex === 'gold_bag';
       list.push({ tex: dr.tex, wx: dr.wx, wy: dr.wy + Math.sin(dr.bob) * 0.06, wz: dr.wz, w: isBag ? 0.68 : 0.84, h: isBag ? 0.76 : 0.76 });
     }
+    // Readable Lore Document Satchels & Guns of Eschaton Duel Challengers in the continuous open world
+    if (!this.inDungeon) {
+      for (const doc of LORE_DOCUMENTS) {
+        if ((doc.wx - this.player.pos.x) ** 2 + (doc.wz - this.player.pos.z) ** 2 > 90 * 90) continue;
+        const wy = sampleWorldHeight(doc.wx, doc.wz);
+        list.push({ tex: 'loot_satchel', wx: doc.wx, wy: wy + 0.02, wz: doc.wz, w: 0.72, h: 0.68, tint: [1.18, 1.05, 0.72] });
+      }
+      if (!this.duel.isActive()) {
+        for (const ch of DUEL_CHALLENGERS) {
+          if (this.duel.completed.has(ch.id)) continue;
+          if ((ch.wx - this.player.pos.x) ** 2 + (ch.wz - this.player.pos.z) ** 2 > 110 * 110) continue;
+          const wy = sampleWorldHeight(ch.wx, ch.wz);
+          list.push({ tex: `${ch.enemyKind}_w1`, wx: ch.wx, wy, wz: ch.wz, w: 1.68, h: 2.24, tint: [1.15, 0.98, 0.82] });
+        }
+      }
+    }
     // Authentic HND Shrinking Gold Quickdraw Lock Reticle (`hnd_qd_target` / TRGTA0!) over marked foes
     if (this.weapons.quickdrawActive || (this.weapons.quickdrawBurstQueue && this.weapons.quickdrawBurstQueue.length > 0)) {
       for (const e of this.director.enemies) {
@@ -2062,6 +2138,27 @@ class UnifiedWeirdWestGame {
           wx: n.wx, wy: n.wy + 1.2, wz: n.wz, radius: 4.0,
         });
       }
+      // Readable Frontier Lore Documents placed physically in the world
+      for (const doc of LORE_DOCUMENTS) {
+        const wy = sampleWorldHeight(doc.wx, doc.wz);
+        arr.push({
+          id: doc.id, kind: 'lore_doc', docId: doc.id,
+          label: `Read: ${doc.title} (${doc.category})`,
+          wx: doc.wx, wy: wy + 0.8, wz: doc.wz, radius: 4.2,
+        });
+      }
+      // Guns of Eschaton Western Duel Challengers
+      if (!this.duel.isActive()) {
+        for (const ch of DUEL_CHALLENGERS) {
+          if (this.duel.completed.has(ch.id)) continue;
+          const wy = sampleWorldHeight(ch.wx, ch.wz);
+          arr.push({
+            id: ch.id, kind: 'duel_challenger', challengerId: ch.id,
+            label: `Challenge ${ch.name} (${ch.title}) to a Western Duel`,
+            wx: ch.wx, wy: wy + 1.4, wz: ch.wz, radius: 9.5,
+          });
+        }
+      }
       return arr;
     })();
     let best = null, bestD = 999;
@@ -2072,8 +2169,104 @@ class UnifiedWeirdWestGame {
     this.nearestInteract = best;
   }
 
+  openLoreDocument(docId) {
+    const res = this.lore.readDocument(docId);
+    if (!res) return null;
+    const modal = document.getElementById('lore-modal');
+    if (modal) {
+      modal.innerHTML = `
+        <div class="lore-sheet">
+          <div class="lore-cat">${res.doc.category} · ${res.doc.locationName}</div>
+          <h2 class="lore-title">${res.doc.title}</h2>
+          <div class="lore-meta">By ${res.doc.author} · Frontier Journal (${res.discoveredCount}/${res.totalCount} discovered)</div>
+          <div class="lore-body">${res.doc.body.map((p) => `<p>${p}</p>`).join('')}</div>
+          <div style="text-align:right;margin-top:14px;">
+            <button class="ww-btn secondary" id="btn-close-lore">Close &amp; Record in Journal [Esc]</button>
+          </div>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+      document.getElementById('btn-close-lore')?.addEventListener('click', () => this.closeLoreDocument());
+    }
+    this.audio.playEvent('loot.pickup', { volume: 0.6 });
+    this.hud.toast(res.isNew ? `Recorded in Journal: ${res.doc.title} (${res.discoveredCount}/${res.totalCount})` : `Re-reading: ${res.doc.title}`);
+    return res;
+  }
+
+  closeLoreDocument() {
+    this.lore.closeDocument();
+    document.getElementById('lore-modal')?.classList.add('hidden');
+  }
+
+  startWesternDuel(challengerId) {
+    const act = this.duel.startDuel(
+      challengerId,
+      (kind, ox, oz, elite) => window.__WEIRD_WEST__.spawnEnemyKind(kind, ox, oz, elite),
+      this.player.pos,
+      this.audio,
+      (m) => this.hud.toast(m),
+    );
+    if (act) {
+      // Ready the drifter's iron cleanly for the High Noon draw
+      this.weapons.cooldown = 0;
+      this.weapons.animState = 'idle';
+      const dx = act.ox - this.player.pos.x;
+      const dz = act.oz - this.player.pos.z;
+      this.player.yaw = Math.atan2(dx, -dz);
+      this.player.pitch = -0.02;
+      this._updateDuelBanner();
+    }
+    return act;
+  }
+
+  _updateDuelBanner() {
+    const el = document.getElementById('duel-banner');
+    if (!el) return;
+    const st = this.duel.getHudState();
+    if (!st || st.phase === 'resolved') {
+      el.classList.add('hidden');
+      el.classList.remove('draw-now');
+      return;
+    }
+    el.classList.remove('hidden');
+    if (st.phase === 'draw_window') {
+      el.classList.add('draw-now');
+      el.innerHTML = `<div class="duel-kicker">GUNS OF ESCHATON DUEL · ${st.name}</div><div class="duel-status">★ DRAW!! FIRE NOW! ★</div>`;
+    } else {
+      el.classList.remove('draw-now');
+      const hint = st.bluffShown ? 'FINGERS TWITCHING... HOLD STEADY!' : 'HANDS OFF THE TRIGGER — WAIT FOR THE BELL...';
+      el.innerHTML = `<div class="duel-kicker">HIGH NOON DUEL · ${st.name} (${st.title})</div><div class="duel-status">${hint}</div>`;
+    }
+  }
+
   // Diagnostic & Automated 24-Point Gameplay Proof Bridge
   _exposeDiagnostics() {
+    window.__FRONTIER_QA__ = {
+      enable: (on = true) => this.qa.enable(on),
+      disable: () => this.qa.disable(),
+      isEnabled: () => this.qa.enabled,
+      setToggle: (name, val) => this.qa.setToggle(name, val),
+      setAllToggles: (val) => this.qa.setAllToggles(val),
+      getToggles: () => ({ ...this.qa.toggles }),
+      runAllValidators: () => this.qa.runAllValidators(),
+      inspectCrosshair: () => this.qa.inspectCrosshair(),
+      injectDefect: (spec) => this.qa.injectDefect(spec),
+      clearInjectedDefects: () => this.qa.clearInjectedDefects(),
+      getLastReport: () => this.qa.lastReport,
+      teleport: (x, z, yaw = 0, pitch = -0.03) => {
+        window.__WEIRD_WEST__.moveTo(x, z, yaw);
+        this.player.pitch = pitch;
+      },
+      setTime: (hour24) => window.__WEIRD_WEST__.setClock(hour24),
+      setWeather: (id) => {
+        const idx = WEATHER_MODES.findIndex((w) => w.id === id);
+        if (idx >= 0) this.weatherIdx = idx;
+        return this.weatherManager.setWeather(id);
+      },
+      enterDungeon: (locId, floor = 1) => this._enterDungeon(locId, null, floor),
+      exitDungeon: () => this._exitDungeon(),
+    };
+
     window.__WEIRD_WEST__ = {
       _app: this,
       startGame: () => document.getElementById('btn-new-game')?.click(),
@@ -2110,6 +2303,11 @@ class UnifiedWeirdWestGame {
         corpsesCount: this.director.corpses.length,
         corpsesCleaned: this.director.metrics.corpsesCleaned,
         corpsesDisappearedAfterDeath: this.director.metrics.corpsesDisappearedAfterDeath || 0,
+        corpseConfig: { ...this.director.corpseConfig },
+        duelState: this.duel.getHudState(),
+        loreDiscovered: Array.from(this.lore.discoveredIds),
+        loreTotal: LORE_DOCUMENTS.length,
+        qaEnabled: this.qa.enabled,
         wildlifeCount: this.wildlife.animals.size,
         wildlifeMetrics: { ...this.wildlife.metrics },
         wildlifeList: this.wildlife.getActiveList().map((a) => ({
@@ -2367,6 +2565,20 @@ class UnifiedWeirdWestGame {
         const wz = this.player.pos.z + dir.z * dist;
         const wy = (this.inDungeon ? 0 : sampleWorldHeight(wx, wz)) + 1.0;
         this.fxBursts.push({ tex, wx, wy, wz, size: 3.0, t: 0, dur: 2.5 });
+      },
+      startDuel: (challengerId = 'duel_reyes') => this.startWesternDuel(challengerId),
+      stepDuel: (seconds, stepDt = 0.1) => {
+        const steps = Math.max(1, Math.round(seconds / stepDt));
+        for (let i = 0; i < steps; i++) this.duel.update(stepDt, this.audio, (m) => this.hud.toast(m));
+        this._updateDuelBanner();
+        return this.duel.getHudState();
+      },
+      openLore: (docId = 'doc_dustwater_charter') => this.openLoreDocument(docId),
+      closeLore: () => this.closeLoreDocument(),
+      setCorpseRetention: (sec, maxCap = 16) => {
+        this.director.corpseConfig.retentionSeconds = sec;
+        this.director.corpseConfig.maxActiveCorpses = maxCap;
+        return { ...this.director.corpseConfig };
       },
       saveGame: () => this.saveGame(true),
       loadGame: () => this.loadGame(),

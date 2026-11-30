@@ -435,10 +435,10 @@ export class DungeonExpedition {
         : arch.lightCol;
       this.lights.push({ wx: cx, wy: r.roomH - 1.1, wz: cz, range: 15.5, color: lCol });
 
-      // Physical glowing wall sconce lanterns framing entrances & focal chambers!
+      // Grounded 3D Iron-Rimmed Stone Fire Braziers framing entrances & focal chambers (ZERO mid-air floating flames!)
       if (r.kind === 'entry' || r.kind === 'vault' || r.kind === 'key_room' || r.kind === 'shrine' || r.style === 'pillar_hall') {
-        this.sprites.push({ id: `sconce_${r.gx}_${r.gz}_L`, tex: 'lantern', wx: cx - 3.6, wy: 2.35, wz: cz - 3.6, w: 0.68, h: 0.92, emissive: true });
-        this.sprites.push({ id: `sconce_${r.gx}_${r.gz}_R`, tex: 'lantern', wx: cx + 3.6, wy: 2.35, wz: cz + 3.6, w: 0.68, h: 0.92, emissive: true });
+        this.sprites.push({ id: `sconce_${r.gx}_${r.gz}_L`, tex: 'campfire', animAlt: 'campfire_f2', wx: cx - 3.6, wy: 1.12, wz: cz - 3.6, w: 0.62, h: 0.78, emissive: true, mounted: true });
+        this.sprites.push({ id: `sconce_${r.gx}_${r.gz}_R`, tex: 'campfire', animAlt: 'campfire_f2', wx: cx + 3.6, wy: 1.12, wz: cz + 3.6, w: 0.62, h: 0.78, emissive: true, mounted: true });
       }
 
       if (r.kind === 'entry') {
@@ -613,6 +613,15 @@ export class DungeonExpedition {
       // Corner gothic stone buttress pilasters inside every room (breaks up flat box corners!)
       for (const [bx, bz] of [[-hw + 1.05, -hw + 1.05], [hw - 1.05, -hw + 1.05], [-hw + 1.05, hw - 1.05], [hw - 1.05, hw - 1.05]]) {
         this.builder.addBox(arch.trimTex, cx + bx - 0.36, 0, cz + bz - 0.36, cx + bx + 0.36, h, cz + bz + 0.36, 0.35);
+      }
+
+      // Grounded 3D Stone Brazier Pedestals supporting every room fire brazier!
+      if (r.kind === 'entry' || r.kind === 'vault' || r.kind === 'key_room' || r.kind === 'shrine' || r.style === 'pillar_hall') {
+        for (const [bx, bz] of [[-3.6, -3.6], [3.6, 3.6]]) {
+          this.builder.addBox('di_stone_wall', cx + bx - 0.42, 0, cz + bz - 0.42, cx + bx + 0.42, 0.32, cz + bz + 0.42, 0.5);
+          this.builder.addBox('bank_stone',    cx + bx - 0.28, 0.32, cz + bz - 0.28, cx + bx + 0.28, 0.96, cz + bz + 0.28, 0.55);
+          this.builder.addBox('dark_timber',   cx + bx - 0.38, 0.96, cz + bz - 0.38, cx + bx + 0.38, 1.14, cz + bz + 0.38, 0.6);
+        }
       }
 
       // Varied Room Architecture (NO uniform box rooms!)
