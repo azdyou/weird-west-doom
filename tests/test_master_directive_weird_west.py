@@ -193,7 +193,7 @@ def run_suite():
                 targetSpawned: !!spawnedTarget,
                 ribbonVisible, completedAfterKill, claimedStatus,
                 goldGain, silverGain,
-                pass: tabOpen && postersCount === 4 && activeAfterAccept === 'bounty_beast'
+                pass: tabOpen && postersCount >= 6 && activeAfterAccept === 'bounty_beast'
                       && !!spawnedTarget && ribbonVisible && completedAfterKill
                       && claimedStatus === 'claimed' && goldGain >= 180 && silverGain >= 18
             };
@@ -317,6 +317,59 @@ def run_suite():
             "checks": hud_checks,
             "pass": all(c["pass"] for c in hud_checks),
         }
+
+        # ---- M08: Multi-Mod Authentic Overhaul Integration (10+ Mods, TERRAIN_FS, HD Bleeding, DRLA Assemblies) ----
+        m08 = page.evaluate("""async () => {
+            const app = window.__WEIRD_WEST__._app;
+            const eq = await import('/openworld/gameplay/equipmentAndMods.js');
+            const di = await import('/openworld/gameplay/doomInfiniteDirector.js');
+            const requiredTex = [
+                'bloom_reaper_w1', 'bloom_cacoyle_w1', 'ashes_raider_w1',
+                'bd_torch_red', 'bd_spark', 'bd_casing',
+                'hd_tactical_vest', 'hd_ammo_355', 'hd_ammo_776',
+                'drla_armor_green', 'drla_armor_blue', 'drla_boots_steel', 'drla_boots_tactical',
+                'dfu_dungeon_stone', 'dfu_statue_bronze', 'dfu_village_banner',
+                'dbp30_gun_rack', 'dbp30_ok_corral', 'dbp30_vault_safe', 'dbp30_wanted_wall',
+                'saloon_carpet', 'saloon_floor', 'badlands_rock', 'bloom_occult_arch', 'ashes_warn_sign'
+            ];
+            const missingKeys = requiredTex.filter(k => !app.renderer.textures.has(k));
+
+            // Verify Hideous Destructor bleeding infliction + bandage sealing + HUD badge
+            app.director.hp = 85;
+            app.director.bleedRate = 0;
+            app.director.applyPlayerDamage(16, 'gunfire');
+            const bledAfterHit = app.director.bleedRate > 0;
+            app.hud.renderFrame(0.016, {
+                director: app.director, weapons: app.weapons, inventory: app.inventory,
+                playerPos: app.player.pos, yaw: app.player.yaw, timeStr: '10:35 AM',
+                regionName: 'Dustwater Crossing', interactPrompt: null, inDungeon: false,
+                moveBob: 0, weaponLight: [1,1,1]
+            });
+            const hudShowsBleed = document.getElementById('hud-vitals').textContent.includes('BLEEDING');
+            const bandRes = app.director.applyBandage(app.inventory);
+            const bleedCleared = app.director.bleedRate === 0 && bandRes.ok;
+
+            // Verify new DRLA 1.1.5 assemblies, armors & new enemy roster
+            const newAssemblies = ['drla_elephant_gun', 'drla_shredder_coachgun', 'drla_silenced_revolver']
+                .every(id => eq.WEAPON_ASSEMBLIES.some(a => a.id === id));
+            const newArmors = !!eq.ARMOR_CATALOG.ashes_scavenger_mail && !!eq.ARMOR_CATALOG.hd_tactical_cuirass;
+            const newEnemies = ['bloom_reaper', 'bloom_cacoyle', 'ashes_raider'].every(k => !!di.ENEMY_TYPES[k]);
+
+            return {
+                totalTextures: app.renderer.textures.size,
+                missingKeys,
+                bledAfterHit,
+                hudShowsBleed,
+                bleedCleared,
+                newAssemblies,
+                newArmors,
+                newEnemies,
+                pass: app.renderer.textures.size >= 385 && missingKeys.length === 0
+                      && bledAfterHit && hudShowsBleed && bleedCleared
+                      && newAssemblies && newArmors && newEnemies
+            };
+        }""")
+        results["M08_overhaul_cross_mod_integration"] = m08
 
         browser.close()
 

@@ -303,6 +303,11 @@ class UnifiedWeirdWestGame {
       if (code === 'KeyV') this.weapons.spinWeapon(this.audio);
       if (code === 'KeyC') this._triggerSlideOrCrouch();
       if (code === 'KeyG') this._handleHatThrow();
+      if (code === 'KeyH') {
+        const res = this.director.applyBandage(this.inventory);
+        this.audio.playReal(res.ok ? 'hnd_pickup' : 'ui_error', 0.65);
+        this.hud.toast(res.msg);
+      }
       if (code === 'KeyF') {
         // Dedicated Quick-Melee Whip & ULTRAKILL Timed Parry (if loot drop is right at feet, pick it up too!)
         if (!this._pickupNearestDrop()) this._triggerWhipQuickMelee();
@@ -599,6 +604,11 @@ class UnifiedWeirdWestGame {
     if (mod.id === 'brimstone_choke') dmg += 12;
     this.director.addNoise(36); // Gunshots alert nearby wilderness & nighttime stalkers!
     if (!this.inDungeon) this.wildlife.notifyLoudNoise(this.player.pos.x, this.player.pos.z, 44, this.audio);
+    // Beautiful Doom + Fistful crisp retro combat VFX: ejected brass shell casing, spark & gunsmoke puff!
+    const rightX = -dir.z, rightZ = dir.x;
+    this.fxBursts.push({ tex: 'bd_spark',   wx: eye.x + dir.x * 1.15 + rightX * 0.22, wy: eye.y - 0.14 + dir.y * 0.7, wz: eye.z + dir.z * 1.15 + rightZ * 0.22, w: 0.45, h: 0.45, t: 0, life: 0.10 });
+    this.fxBursts.push({ tex: 'smoke_puff', wx: eye.x + dir.x * 1.35 + rightX * 0.18, wy: eye.y - 0.08 + dir.y * 0.8, wz: eye.z + dir.z * 1.35 + rightZ * 0.18, w: 0.58, h: 0.52, t: 0, life: 0.34 });
+    this.fxBursts.push({ tex: 'bd_casing',  wx: eye.x + dir.x * 0.72 + rightX * 0.46, wy: eye.y - 0.28,               wz: eye.z + dir.z * 0.72 + rightZ * 0.46, w: 0.16, h: 0.09, t: 0, life: 0.26 });
     this._fireHitscan(eye, dir, dmg, res.pellets || 1, 75, res.spread || 0.015, res.ammoType === 'silver');
     this.rpg.skills.guns = Math.min(100, this.rpg.skills.guns + 0.15);
   }
@@ -1992,6 +2002,13 @@ class UnifiedWeirdWestGame {
       const f = this.fallingTrees[i];
       f.t += dt;
       if (f.t >= f.dur) this.fallingTrees.splice(i, 1);
+    }
+
+    // Hideous Destructor Bleeding Trauma Tick (gently drains HP until bandaged with [H]!)
+    if (this.director.bleedRate > 0) {
+      const floorHp = isInSafeTown(this.player.pos.x, this.player.pos.z) ? 15 : 1;
+      this.director.hp = Math.max(floorHp, this.director.hp - this.director.bleedRate * dt * 0.55);
+      this.director.bleedRate = Math.max(0, this.director.bleedRate - dt * 0.03);
     }
 
     // 2. Active Thrown Western Hat Physics!

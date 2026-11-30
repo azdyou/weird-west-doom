@@ -39,6 +39,10 @@ export const ITEM_CATALOG = {
   carrots:        { id: 'carrots',        name: 'Prairie Root Carrots',      cat: 'consumables', maxStack: 16, slots: 1, value: 6,  healHp: 10, healStam: 15, healHunger: 22, desc: 'Crisp desert-farmed roots. Restores +22 Hunger.' },
   berry_mash:     { id: 'berry_mash',     name: 'Survivalism Berry Mash',    cat: 'consumables', maxStack: 16, slots: 1, value: 10, healHp: 18, healStam: 24, healHunger: 32, desc: 'Crafted from wild Survivalism berries. Restores +32 Hunger & +18 HP.' },
   raw_meat:       { id: 'raw_meat',       name: 'Hunted Frontier Meat',      cat: 'consumables', maxStack: 12, slots: 1, value: 7,  healHp: 6,  healStam: 10, healHunger: 16, desc: 'Skinned from hunted frontier wildlife. Cook at any Campfire for +55 Hunger Roast Rations!' },
+  ashes_medkit:   { id: 'ashes_medkit',   name: 'Wasteland Field Medkit (Ashes)', cat: 'consumables', maxStack: 8, slots: 1, value: 32, healHp: 45, healStam: 20, healHunger: 0, iconSpr: 'ashes_medkit', desc: 'Authentic Ashes 2063 field medical pouch. Seals bleeding trauma & restores +45 HP!' },
+  bloom_doctor_bag:{ id: 'bloom_doctor_bag', name: "Doctor's Bag (BLOOM)",     cat: 'consumables', maxStack: 6, slots: 1, value: 48, healHp: 60, healStam: 35, healHunger: 0, iconSpr: 'bloom_doctor_bag', desc: 'Monolith Blood leather doctor satchel. Stanches wounds and restores +60 HP!' },
+  hd_ammo_355:    { id: 'hd_ammo_355',    name: '.355 Tactical Box (HD)',      cat: 'ammo',        maxStack: 40, slots: 1, value: 12, iconSpr: 'hd_ammo_355', desc: 'Hideous Destructor brass revolver cartridge box.' },
+  hd_ammo_776:    { id: 'hd_ammo_776',    name: '7.76 Rifle Ammo Box (HD)',    cat: 'ammo',        maxStack: 40, slots: 1, value: 16, iconSpr: 'hd_ammo_776', desc: 'Hideous Destructor heavy rifle cartridge box.' },
 
   // --- GATHERED, SMELTED & CRAFTING MATERIALS (Survivalism Grounded!) ---
   timber:         { id: 'timber',         name: 'Seasoned Timber Logs',      cat: 'materials',   maxStack: 40, slots: 1, value: 5,  desc: 'Chopped from real standing trees with the Woodsman Axe. Used for Workbenches, Cabins, Watchtowers & Arrows.' },

@@ -226,6 +226,10 @@ export const ENEMY_ARCHETYPE_MAP = Object.freeze({
   bloom_phantasm:   { archetype: 'support',          attacks: ['preacher_censer_hex', 'ally_heal_chant', 'summon_vermin'], clearance: 0.68, displayName: 'Scythe Phantasm' },
   bloom_gargoyle:   { archetype: 'aerial_attacker',  attacks: ['aerial_swoop', 'di_hellfire_spread'], clearance: 0.72, displayName: 'Abyssal Stone Gargoyle' },
   bloom_tchernobog: { archetype: 'heavy_bruiser',    attacks: ['leviathan_star_maw', 'di_cluster_barrage', 'heavy_stomp', 'preacher_censer_hex'], clearance: 1.25, displayName: 'Tchernobog, The Dark God' },
+  // NEW BLOOM Hybrid Monsters (GhostRevs + Cacoyles) & Ashes 2063 Wasteland Raider (RIP2)!
+  bloom_reaper:     { archetype: 'teleporter',       attacks: ['void_blink_strike', 'preacher_censer_hex', 'claw_swipe'], clearance: 0.68, displayName: 'Scythe Reaper (BLOOM Hybrid)' },
+  bloom_cacoyle:    { archetype: 'aerial_attacker',  attacks: ['aerial_swoop', 'di_hellfire_spread', 'di_nightmare_salvo'], clearance: 0.78, displayName: 'Horned Cacoyle (BLOOM Hybrid)' },
+  ashes_raider:     { archetype: 'ranged_shooter',   attacks: ['gatling_volley', 'revolver_shot'], clearance: 0.62, displayName: 'Wasteland Raider (Ashes 2063)' },
 });
 
 // Authentic DOOM Infinite Monster Traits ported directly from ZSCRIPT/zConstants.zsc (MTRAIT_*)!

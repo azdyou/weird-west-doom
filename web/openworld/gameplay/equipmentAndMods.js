@@ -25,7 +25,7 @@ export const ARMOR_CATALOG = Object.freeze({
     activeAbility: null,
   },
   marshal_cuirass: {
-    id: 'marshal_cuirass', name: 'Marshal Ironclad Cuirass', rarity: 'exotic', setId: 'marshal',
+    id: 'marshal_cuirass', name: 'Marshal Ironclad Cuirass', rarity: 'exotic', setId: 'marshal', iconSpr: 'drla_armor_blue',
     maxDurability: 140, moveMult: 0.92,
     resist: { ballistic: 0.38, melee: 0.25, fire: 0.15, occult: 0.10, explosion: 0.28 },
     tradeoff: 'Heavy forged steel plate (-8% sprint speed, absorbs 38% gunfire!).',
@@ -39,7 +39,7 @@ export const ARMOR_CATALOG = Object.freeze({
     activeAbility: { id: 'ward_purge', name: 'Ward Purge', cooldown: 20, duration: 5.0, purgePressure: 25, desc: 'Purges 25 Supernatural Pressure & reflects 30% occult damage.' },
   },
   prospector_rig: {
-    id: 'prospector_rig', name: 'Silverton Prospector Rig', rarity: 'superior', setId: 'prospector',
+    id: 'prospector_rig', name: 'Silverton Prospector Rig', rarity: 'superior', setId: 'prospector', iconSpr: 'drla_armor_green',
     maxDurability: 125, moveMult: 0.96,
     resist: { ballistic: 0.22, melee: 0.34, fire: 0.28, occult: 0.18, explosion: 0.38 },
     tradeoff: 'Reinforced blast apron (-38% TNT & trap damage, +25% ore yield).',
@@ -53,6 +53,20 @@ export const ARMOR_CATALOG = Object.freeze({
     tradeoff: 'Fast (+6% speed) & heals +6 HP on kill, but raises Occult Pressure slowly.',
     healOnKill: 6,
     activeAbility: { id: 'crimson_step', name: 'Crimson Dash', cooldown: 14, duration: 3.5, desc: 'Momentary phase momentum (+25% move speed & rapid stamina regen).' },
+  },
+  ashes_scavenger_mail: {
+    id: 'ashes_scavenger_mail', name: 'Ashes Wasteland Leather Mail', rarity: 'superior', setId: 'drifter', iconSpr: 'ashes_armor',
+    maxDurability: 118, moveMult: 1.02,
+    resist: { ballistic: 0.24, melee: 0.28, fire: 0.22, occult: 0.15, explosion: 0.20 },
+    tradeoff: 'Scavenged road armor from Ashes 2063 — balanced protection with zero speed penalty.',
+    activeAbility: { id: 'scav_patch', name: 'Field Patch', cooldown: 20, duration: 4.0, desc: 'Reinforces plates & resists bleeding trauma for 4s.' },
+  },
+  hd_tactical_cuirass: {
+    id: 'hd_tactical_cuirass', name: 'HD Tactical Iron Vest', rarity: 'exotic', setId: 'marshal', iconSpr: 'hd_tactical_vest',
+    maxDurability: 155, moveMult: 0.94,
+    resist: { ballistic: 0.44, melee: 0.22, fire: 0.14, occult: 0.12, explosion: 0.32 },
+    tradeoff: 'Hideous Destructor ballistic plate vest — stops heavy gunfire & reduces bleeding chance.',
+    activeAbility: { id: 'brace', name: 'Ballistic Stance', cooldown: 18, duration: 4.5, dmgReduction: 0.45, desc: 'Absorbs heavy gunfire impacts for 4.5s.' },
   },
 });
 
@@ -68,12 +82,12 @@ export const BOOTS_CATALOG = Object.freeze({
     tradeoff: '+12% move speed & +28% ULTRAKILL slide momentum; light floor protection.',
   },
   ironshod_greaves: {
-    id: 'ironshod_greaves', name: 'Ironshod Miner Greaves', rarity: 'superior', setId: 'prospector',
+    id: 'ironshod_greaves', name: 'Ironshod Miner Greaves', rarity: 'superior', setId: 'prospector', iconSpr: 'drla_boots_steel',
     moveMult: 0.95, slideBonus: 0.90, hazardResist: 0.85, meleeBonus: 1.25,
     tradeoff: 'Blocks 85% floor trap/spike/hazard damage & +25% melee knockback (-5% speed).',
   },
   marshal_spurs: {
-    id: 'marshal_spurs', name: 'Marshal Steel-Toe Boots', rarity: 'exotic', setId: 'marshal',
+    id: 'marshal_spurs', name: 'Marshal Steel-Toe Boots', rarity: 'exotic', setId: 'marshal', iconSpr: 'drla_boots_tactical',
     moveMult: 1.02, slideBonus: 1.10, hazardResist: 0.45, meleeBonus: 1.20,
     tradeoff: 'Steadies firearm recoil (-15% spread) & resists hex traps.',
     spreadMult: 0.85,
@@ -138,6 +152,25 @@ export const WEAPON_ASSEMBLIES = Object.freeze([
     name: 'Silver-String Longbow', rarity: 'unique',
     mods: { dmgMult: 1.30, occultMult: 1.60, critMult: 1.40 },
     desc: 'Silent consecrated bow piercing occult armor & doubling sneak/counter strikes.',
+  },
+  // Authentic DOOMRL Arsenal 1.1.5 (`assemblyinfo.txt`) Basic Assemblies!
+  {
+    id: 'drla_elephant_gun', weaponId: 'winchester', recipe: ['P', 'P'],
+    name: 'Elephant Gun (DRLA [PP])', rarity: 'unique',
+    mods: { dmgMult: 1.48, pelletsAdd: 2, spreadMult: 0.78 },
+    desc: 'DOOMRL Arsenal [PP] assembly: massive stopping-power big-game frontier shotgun.',
+  },
+  {
+    id: 'drla_shredder_coachgun', weaponId: 'coachgun', recipe: ['P', 'T'],
+    name: 'Shredder Shotgun (DRLA [PT])', rarity: 'exotic',
+    mods: { dmgMult: 1.32, rateMult: 0.84, critMult: 1.30 },
+    desc: 'DOOMRL Arsenal [PT] assembly: flechette-loaded twin barrels shred armored foes.',
+  },
+  {
+    id: 'drla_silenced_revolver', weaponId: 'revolver', recipe: ['T', 'T'],
+    name: 'Silenced Revolver (DRLA [TT])', rarity: 'superior',
+    mods: { spreadMult: 0.65, critMult: 1.45, dmgMult: 1.15 },
+    desc: 'DOOMRL Arsenal [TT] assembly: whisper-quiet muffled cylinder preserving Blood West stealth!',
   },
 ]);
 

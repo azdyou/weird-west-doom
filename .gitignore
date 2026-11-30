@@ -20,4 +20,8 @@ node_modules/
 artifacts/qa/shots/
 artifacts/qa/exec001_before_after.jpg
 artifacts/qa/master_directive_qa_sheet.jpg
+artifacts/qa/overhaul_visual_showcase.jpg
 DEVELOPMENT/POLISH_SHOTS/
+DEVELOPMENT/AUDIT_AFTER/
+DEVELOPMENT/REPAIR_SHOTS/
+DEVELOPMENT/TECH_ADDENDUM_AFTER/

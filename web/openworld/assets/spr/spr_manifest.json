@@ -601,10 +601,10 @@
       "orig": "MFT2A0.lmp"
     },
     "cow": {
-      "w": 65,
-      "h": 36,
-      "src": "DBP30",
-      "orig": "MFL1A0.lmp"
+      "w": 24,
+      "h": 22,
+      "src": "Survivalism/piggy/PIGYA1.png",
+      "orig": "PIGYA1.png"
     },
     "vulture": {
       "w": 57,
@@ -643,10 +643,10 @@
       "orig": "MFTLA0.lmp"
     },
     "grave_cross": {
-      "w": 34,
-      "h": 46,
-      "src": "DBP30",
-      "orig": "MFCRA0.lmp"
+      "w": 44,
+      "h": 55,
+      "src": "BLOOM/Sprites/Props/YCRWA0.png",
+      "orig": "YCRWA0.png"
     },
     "shrine_cross": {
       "w": 80,
@@ -709,10 +709,10 @@
       "orig": "occult_skull.png"
     },
     "gravestone": {
-      "w": 34,
-      "h": 46,
-      "src": "DBP30",
-      "orig": "MFCRA0.lmp"
+      "w": 51,
+      "h": 62,
+      "src": "BLOOM/Sprites/Props/YCRSA0.png",
+      "orig": "YCRSA0.png"
     },
     "whiskey_btl": {
       "w": 20,
@@ -889,10 +889,10 @@
       "orig": "CRFTA0"
     },
     "furnace": {
-      "w": 32,
-      "h": 32,
-      "src": "SURVIVALISM",
-      "orig": "FURNY.png"
+      "w": 48,
+      "h": 96,
+      "src": "Beautiful-Doom/BurningBarrel2/BURBA0.png",
+      "orig": "BURBA0.png"
     },
     "crate": {
       "w": 39,
@@ -913,16 +913,16 @@
       "orig": "MFC2A0.lmp"
     },
     "shrine_altar": {
-      "w": 80,
-      "h": 123,
-      "src": "DBP30",
-      "orig": "MFELA0.lmp"
+      "w": 36,
+      "h": 63,
+      "src": "BLOOM/Sprites/Lights/SKLCA0.png",
+      "orig": "SKLCA0.png"
     },
     "lantern": {
-      "w": 37,
-      "h": 25,
-      "src": "FISTFUL",
-      "orig": "FLBEA0.png"
+      "w": 27,
+      "h": 30,
+      "src": "BLOOM/Sprites/Lights/JILMA0.png",
+      "orig": "JILMA0.png"
     },
     "campfire": {
       "w": 80,
@@ -937,10 +937,10 @@
       "orig": "LOG2A0+CFCFB0.PNG"
     },
     "bedroll": {
-      "w": 72,
-      "h": 34,
-      "src": "SURVIVALISM_CCBY",
-      "orig": "bed.jpg"
+      "w": 27,
+      "h": 29,
+      "src": "Ashes2063/Sprites/Items/BPAKA0.png",
+      "orig": "BPAKA0.png"
     },
     "horse_bay_1": {
       "w": 144,
@@ -1219,22 +1219,22 @@
       "orig": "bark_dead"
     },
     "loot_satchel": {
-      "w": 33,
-      "h": 33,
-      "src": "WEIRD_WEST_LOOT",
-      "orig": "loot_satchel.png"
+      "w": 19,
+      "h": 22,
+      "src": "BLOOM/Sprites/Items/BHEAA0.png",
+      "orig": "BHEAA0.png"
     },
     "hex_trap": {
-      "w": 41,
-      "h": 19,
-      "src": "WEIRD_WEST_TRAP",
-      "orig": "hex_trap.png"
+      "w": 15,
+      "h": 7,
+      "src": "BLOOM/Sprites/Hazard/SP2KA0.png",
+      "orig": "SP2KA0.png"
     },
     "smoke_puff": {
-      "w": 48,
-      "h": 48,
-      "src": "WEIRD_WEST_VFX",
-      "orig": "smoke_puff.png"
+      "w": 42,
+      "h": 35,
+      "src": "Fistful/sprites/Smokes/SMOKB0.png",
+      "orig": "SMOKB0.png"
     },
     "di_trap_expl": {
       "w": 48,
@@ -1255,10 +1255,10 @@
       "orig": "sprites/TRAPS/TRAPD0.png"
     },
     "di_trap_spikes": {
-      "w": 48,
-      "h": 48,
-      "src": "DOOM_INFINITE_0978_6",
-      "orig": "sprites/TRAPS/TRAPD0.png"
+      "w": 46,
+      "h": 96,
+      "src": "BLOOM/Sprites/Hazard/SPIKA0.png",
+      "orig": "SPIKA0.png"
     },
     "di_expl_burst": {
       "w": 8,
@@ -1517,6 +1517,282 @@
       "h": 100,
       "src": "CORRUPTION_CARDS_55",
       "orig": "CARD15.png"
+    },
+    "bloom_cow_skull": {
+      "w": 64,
+      "h": 37,
+      "src": "BLOOM/Sprites/Props/WCOWA0.png",
+      "orig": "WCOWA0.png"
+    },
+    "bloom_gargoyle_brazier": {
+      "w": 37,
+      "h": 52,
+      "src": "BLOOM/Sprites/Lights/FLV2A0.png",
+      "orig": "FLV2A0.png"
+    },
+    "bloom_doctor_bag": {
+      "w": 29,
+      "h": 30,
+      "src": "BLOOM/Sprites/Items/DBAGA0.png",
+      "orig": "DBAGA0.png"
+    },
+    "bloom_dead_tree": {
+      "w": 81,
+      "h": 128,
+      "src": "BLOOM/Sprites/Flora/TREEA0.png",
+      "orig": "TREEA0.png"
+    },
+    "bloom_swamp_reeds": {
+      "w": 61,
+      "h": 47,
+      "src": "BLOOM/Sprites/Flora/ARBXA0.png",
+      "orig": "ARBXA0.png"
+    },
+    "bloom_unholy_tome": {
+      "w": 44,
+      "h": 24,
+      "src": "BLOOM/Sprites/Props/UNHBA0.png",
+      "orig": "UNHBA0.png"
+    },
+    "bloom_grave_statue": {
+      "w": 36,
+      "h": 110,
+      "src": "BLOOM/Sprites/Props/WSCHA0.png",
+      "orig": "WSCHA0.png"
+    },
+    "bloom_burning_log": {
+      "w": 29,
+      "h": 23,
+      "src": "BLOOM/Sprites/Flora/WOODA0.png",
+      "orig": "WOODA0.png"
+    },
+    "bloom_iron_torch": {
+      "w": 37,
+      "h": 60,
+      "src": "BLOOM/Sprites/Lights/STORA0.png",
+      "orig": "STORA0.png"
+    },
+    "bloom_reaper_w1": {
+      "w": 63,
+      "h": 90,
+      "src": "BLOOM/Hybrid/GhostRevs/SKG2A1.png",
+      "orig": "SKG2A1.png"
+    },
+    "bloom_reaper_w2": {
+      "w": 64,
+      "h": 89,
+      "src": "BLOOM/Hybrid/GhostRevs/SKG2E1.png",
+      "orig": "SKG2E1.png"
+    },
+    "bloom_reaper_atk": {
+      "w": 62,
+      "h": 83,
+      "src": "BLOOM/Hybrid/GhostRevs/SKG2Q1.png",
+      "orig": "SKG2Q1.png"
+    },
+    "bloom_reaper_dead": {
+      "w": 65,
+      "h": 22,
+      "src": "BLOOM/Hybrid/GhostRevs/SKT2Q0.png",
+      "orig": "SKT2Q0.png"
+    },
+    "bloom_cacoyle_w1": {
+      "w": 128,
+      "h": 70,
+      "src": "BLOOM/Hybrid/Cacoyles/CHEOA1.png",
+      "orig": "CHEOA1.png"
+    },
+    "bloom_cacoyle_w2": {
+      "w": 128,
+      "h": 96,
+      "src": "BLOOM/Hybrid/Cacoyles/CHEOC1.png",
+      "orig": "CHEOC1.png"
+    },
+    "bloom_cacoyle_atk": {
+      "w": 128,
+      "h": 91,
+      "src": "BLOOM/Hybrid/Cacoyles/CHEOF1.png",
+      "orig": "CHEOF1.png"
+    },
+    "bloom_cacoyle_dead": {
+      "w": 128,
+      "h": 31,
+      "src": "BLOOM/Hybrid/Cacoyles/CHEDH0.png",
+      "orig": "CHEDH0.png"
+    },
+    "ashes_raider_w1": {
+      "w": 30,
+      "h": 63,
+      "src": "Ashes2063/MONSTERS/RIP2A1.png",
+      "orig": "RIP2A1.png"
+    },
+    "ashes_raider_w2": {
+      "w": 32,
+      "h": 65,
+      "src": "Ashes2063/MONSTERS/RIP2B1.png",
+      "orig": "RIP2B1.png"
+    },
+    "ashes_raider_atk": {
+      "w": 35,
+      "h": 69,
+      "src": "Ashes2063/MONSTERS/RIP2F1.png",
+      "orig": "RIP2F1.png"
+    },
+    "ashes_raider_dead": {
+      "w": 51,
+      "h": 33,
+      "src": "Ashes2063/MONSTERS/RIP2K0.png",
+      "orig": "RIP2K0.png"
+    },
+    "ashes_medkit": {
+      "w": 26,
+      "h": 17,
+      "src": "Ashes2063/Sprites/Items/INVMA0.png",
+      "orig": "INVMA0.png"
+    },
+    "ashes_armor": {
+      "w": 31,
+      "h": 17,
+      "src": "Ashes2063/Sprites/Items/ARM1A0.png",
+      "orig": "ARM1A0.png"
+    },
+    "ashes_barrel": {
+      "w": 19,
+      "h": 41,
+      "src": "Ashes2063/Sprites/PROPS/BAR1A0.png",
+      "orig": "BAR1A0.png"
+    },
+    "bd_torch_red": {
+      "w": 29,
+      "h": 96,
+      "src": "Beautiful-Doom/torches/TTRRA0.png",
+      "orig": "TTRRA0.png"
+    },
+    "bd_torch_blue": {
+      "w": 29,
+      "h": 96,
+      "src": "Beautiful-Doom/torches/TTRBA0.png",
+      "orig": "TTRBA0.png"
+    },
+    "bd_muzzle_flash": {
+      "w": 56,
+      "h": 60,
+      "src": "Beautiful-Doom/SFX/BPUFA0.png",
+      "orig": "BPUFA0.png"
+    },
+    "bd_spark": {
+      "w": 48,
+      "h": 48,
+      "src": "Beautiful-Doom/SFX/SPRKA0.png",
+      "orig": "SPRKA0.png"
+    },
+    "bd_casing": {
+      "w": 15,
+      "h": 7,
+      "src": "Beautiful-Doom/Casings/CAS1A0.png",
+      "orig": "CAS1A0.png"
+    },
+    "hd_ammo_355": {
+      "w": 23,
+      "h": 12,
+      "src": "HideousDestructor/original/3boxa0.png",
+      "orig": "3boxa0.png"
+    },
+    "hd_ammo_776": {
+      "w": 27,
+      "h": 12,
+      "src": "HideousDestructor/original/7boxa0.png",
+      "orig": "7boxa0.png"
+    },
+    "hd_tactical_vest": {
+      "w": 36,
+      "h": 29,
+      "src": "HideousDestructor/original/armca0.png",
+      "orig": "armca0.png"
+    },
+    "drla_armor_green": {
+      "w": 31,
+      "h": 17,
+      "src": "DRLA1.1.5/armors/ARM1A0.png",
+      "orig": "ARM1A0.png"
+    },
+    "drla_armor_blue": {
+      "w": 31,
+      "h": 17,
+      "src": "DRLA1.1.5/armors/ARM2A0.png",
+      "orig": "ARM2A0.png"
+    },
+    "drla_boots_steel": {
+      "w": 24,
+      "h": 26,
+      "src": "DRLA1.1.5/boots/BOOTB0.png",
+      "orig": "BOOTB0.png"
+    },
+    "drla_boots_tactical": {
+      "w": 24,
+      "h": 28,
+      "src": "DRLA1.1.5/boots/BOOTG0.png",
+      "orig": "BOOTG0.png"
+    },
+    "fist_chicken": {
+      "w": 25,
+      "h": 20,
+      "src": "Fistful/sprites/chick/CHKNA1.png",
+      "orig": "CHKNA1.png"
+    },
+    "fist_rat": {
+      "w": 12,
+      "h": 14,
+      "src": "Fistful/sprites/rat/RATTA1.png",
+      "orig": "RATTA1.png"
+    },
+    "fist_grass_tuft": {
+      "w": 19,
+      "h": 17,
+      "src": "Fistful/sprites/grass/GRA1A0.png",
+      "orig": "GRA1A0.png"
+    },
+    "fist_church_bell": {
+      "w": 96,
+      "h": 76,
+      "src": "Fistful/sprites/bell/BBLLA0.png",
+      "orig": "BBLLA0.png"
+    },
+    "fist_tnt_box": {
+      "w": 40,
+      "h": 24,
+      "src": "Fistful/sprites/TBOXA0.png",
+      "orig": "TBOXA0.png"
+    },
+    "fist_sheriff_npc": {
+      "w": 36,
+      "h": 55,
+      "src": "Fistful/sprites/sheriff/SHRFA1.png",
+      "orig": "SHRFA1.png"
+    },
+    "fist_beggar_npc": {
+      "w": 21,
+      "h": 49,
+      "src": "Fistful/sprites/beggar/BEGRA1.png",
+      "orig": "BEGRA1.png"
+    },
+    "dfu_statue_bronze": {
+      "w": 59,
+      "h": 128,
+      "src": "DFU rmb-resource-pack/1230_10-0.png",
+      "orig": "1230_10-0.png"
+    },
+    "dfu_statue_reaper": {
+      "w": 53,
+      "h": 128,
+      "src": "DFU rmb-resource-pack/1230_2-0.png",
+      "orig": "1230_2-0.png"
+    },
+    "dfu_village_banner": {
+      "w": 64,
+      "h": 128,
+      "src": "DFU beautiful-villages/5-1B.png",
+      "orig": "5-1B.png"
     }
   },
   "actors": {

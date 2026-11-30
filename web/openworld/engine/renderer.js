@@ -191,13 +191,17 @@ uniform float uFogDensity;
 uniform int uPointCount;
 uniform vec4 uPointLights[12];
 uniform vec3 uPointColors[12];
+uniform sampler2D uTexDirt;
+uniform sampler2D uTexGrass;
+uniform sampler2D uTexRock;
+uniform sampler2D uTexMud;
+uniform sampler2D uTexBadlands;
 out vec4 fragColor;
 
 float hash2(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
-// Smooth bilinear value noise (ELIMINATES blocky grid/checkerboard tiling!)
 float vnoise(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
@@ -209,43 +213,58 @@ float vnoise(vec2 p) {
   );
 }
 
-float fbmSoil(vec2 p) {
-  float v = 0.0;
-  v += 0.52 * vnoise(p);
-  v += 0.31 * vnoise(p * 2.13 + vec2(17.3, 9.2));
-  v += 0.17 * vnoise(p * 4.61 + vec2(3.7, 24.8));
-  return v;
-}
-
 void main() {
   vec3 n = normalize(vNormal);
-  // Natural multi-scale retro soil, dry-grass & cliff strata in continuous world space
-  // (ZERO square checkerboard blocks, consistent texel density on flat ground & steep slopes!)
   vec2 wpos = vScenePos.xz + uWorldOrigin.xz;
   float slopeMask = clamp(1.0 - n.y, 0.0, 1.0);
-  float distFade = 1.0 - smoothstep(22.0, 110.0, vDist);
+  float distFade = 1.0 - smoothstep(28.0, 135.0, vDist);
 
-  // Macro organic earth patches + fine soil/pebble grit (anti-aliased cleanly with distance!)
-  float macroGrain = (fbmSoil(wpos * 0.18) - 0.5) * 0.11;
-  float medGrain   = (fbmSoil(wpos * 0.85) - 0.5) * 0.085 * (0.35 + 0.65 * distFade);
-  // Subtle crisp retro pixel-grain dither (high-frequency ~0.12m, NOT giant 0.5m checkerboard tiles!)
-  float crispGrit  = (vnoise(wpos * 4.2) - 0.5) * 0.055 * distFade;
-  float pebbles    = smoothstep(0.76, 0.90, vnoise(wpos * 2.9 + vec2(5.1, 1.7))) * 0.045 * distFade;
+  // Crisp retro DOOM/Daggerfall multi-biome texture splatting (sampled with GL_NEAREST!)
+  // World-space UV scale ~3.2m per 128px tile -> crisp ~2.5cm retro texels!
+  vec2 uvGround = wpos * 0.3125;
+  // Subtle low-frequency organic domain offset breaks obvious distant tiling without blurring pixels
+  float macroVar = vnoise(wpos * 0.045);
 
-  // Tri-planar cliff rock bedding strata so steep hillsides & mesas look crisply stratified!
-  float cliffCoord = vScenePos.y * 1.45 + fbmSoil(wpos * 0.16) * 1.8;
-  float strata = (sin(cliffCoord * 3.1) * 0.5 + (vnoise(vec2(wpos.x + wpos.y, vScenePos.y * 2.4)) - 0.5)) * 0.095 * smoothstep(0.06, 0.28, slopeMask);
+  vec3 texDirt     = texture(uTexDirt, uvGround).rgb;
+  vec3 texGrass    = texture(uTexGrass, uvGround * 1.08).rgb;
+  vec3 texMud      = texture(uTexMud, uvGround * 0.96).rgb;
+  vec3 texBadlands = texture(uTexBadlands, uvGround * 0.88).rgb;
 
-  // Subtle retro-Western warm earth modulation (keeps grass & desert organically textured!)
-  vec3 tint = vec3(
-    1.0 + macroGrain + medGrain + crispGrit + pebbles + strata,
-    1.0 + macroGrain * 0.92 + medGrain * 0.90 + crispGrit * 0.92 + pebbles * 0.85 + strata * 0.72,
-    1.0 + macroGrain * 0.75 + medGrain * 0.78 + crispGrit * 0.82 + pebbles * 0.70 + strata * 0.50
+  // Tri-planar cliff rock UVs so canyon & hillside slopes never stretch vertically!
+  vec2 uvCliff = (abs(n.x) > abs(n.z))
+    ? vec2(wpos.y * 0.28, vScenePos.y * 0.34)
+    : vec2(wpos.x * 0.28, vScenePos.y * 0.34);
+  vec3 texRock = texture(uTexRock, uvCliff).rgb;
+
+  // Derive biome texture blend weights directly from vertex biome color & slope:
+  //   Green dominance -> Prairie Grass / Pine Moss
+  //   Warm red/ochre -> Badlands cracked clay / Desert dirt
+  //   Dark cool/low -> Swamp mud / Bayou floor
+  //   Steep slope -> Cracked Canyon Mesa Rock
+  float greenScore = clamp((vColor.g - max(vColor.r, vColor.b) * 0.90) * 5.2, 0.0, 1.0);
+  float redScore   = clamp((vColor.r - vColor.b) * 2.6 - greenScore * 0.8, 0.0, 1.0);
+  float darkScore  = clamp((0.36 - (vColor.r + vColor.g + vColor.b) * 0.333) * 3.8, 0.0, 1.0);
+  float cliffWeight = smoothstep(0.11, 0.34, slopeMask);
+
+  // Compose ground surface texture from authentic DBP30 + Fistful flats
+  vec3 flatTex = mix(texDirt, texBadlands, clamp(redScore * 0.62 + macroVar * 0.22, 0.0, 0.85));
+  flatTex = mix(flatTex, texGrass, greenScore);
+  flatTex = mix(flatTex, texMud, darkScore * (1.0 - greenScore * 0.5));
+  vec3 surfaceTex = mix(flatTex, texRock, cliffWeight);
+
+  // Extract crisp pixel-art luminance/detail contrast from the authentic mod texture
+  // and harmonize with the biome vertex tint so every region retains rich palette identity!
+  float texLuma = dot(surfaceTex, vec3(0.299, 0.587, 0.114));
+  vec3 detailTex = surfaceTex * (0.86 + 0.24 * macroVar);
+  // Preserve authentic mod texture color at 62% weight + biome vertex tint modulation at 38%
+  vec3 harmonized = mix(
+    vColor * clamp(texLuma * 1.85, 0.45, 1.55),
+    detailTex * mix(vec3(1.0), clamp(vColor * 1.75, 0.45, 1.35), 0.52),
+    0.58 + 0.18 * distFade
   );
-  vec3 base = clamp(vColor * tint, 0.04, 1.0);
+  vec3 base = clamp(harmonized, 0.04, 1.0);
 
   float ndl = max(dot(n, normalize(uSunDir)), 0.0);
-  // Crisp hemisphere lighting with gentle slope crevice darkening for clear silhouette readability
   float slopeAO = 1.0 - slopeMask * 0.16;
   vec3 amb = mix(uAmbientGround, uAmbientSky, clamp(n.y * 0.5 + 0.5, 0.0, 1.0)) * slopeAO;
   vec3 lit = base * (amb + uSunColor * (ndl * uSunScale));
@@ -631,6 +650,10 @@ export class FrontierRenderer {
       'di_switch_off', 'di_switch_on', 'di_exit_switch_off', 'di_exit_switch_on',
       'di_flat_marble', 'di_flat_metal', 'di_flat_stone', 'di_flat_ceil', 'di_flat_tech',
       'di_trap_plate_expl', 'di_trap_plate_poison', 'di_trap_plate_slow', 'di_trap_plate_spikes',
+      'desert_dirt', 'prairie_grass', 'pine_moss', 'swamp_mud', 'badlands_rock',
+      'dfu_dungeon_stone', 'saloon_carpet', 'saloon_floor',
+      'dbp30_vault_safe', 'dbp30_wanted_wall', 'dbp30_gun_rack', 'dbp30_ammo_cab',
+      'dbp30_ok_corral', 'dbp30_dentist_sign', 'ashes_warn_sign', 'bloom_occult_arch',
     ];
     let sprKeys = [
       'tree_pine', 'tree_dead', 'tree_gnarled', 'tree_swamp', 'tree_scrub', 'tree_young', 'bush',
@@ -977,6 +1000,18 @@ export class FrontierRenderer {
       gl.uniform1i(gl.getUniformLocation(tp, 'uPointCount'), pCount);
       gl.uniform4fv(gl.getUniformLocation(tp, 'uPointLights'), this.pointPosBuf);
       gl.uniform3fv(gl.getUniformLocation(tp, 'uPointColors'), this.pointColBuf);
+      // Bind authentic crisp retro ground biome textures (DBP30 + Fistful flats)
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this._resolveTex('desert_dirt'));
+      gl.uniform1i(gl.getUniformLocation(tp, 'uTexDirt'), 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this._resolveTex('prairie_grass'));
+      gl.uniform1i(gl.getUniformLocation(tp, 'uTexGrass'), 1);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this._resolveTex('mesa_rock'));
+      gl.uniform1i(gl.getUniformLocation(tp, 'uTexRock'), 2);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this._resolveTex('swamp_mud'));
+      gl.uniform1i(gl.getUniformLocation(tp, 'uTexMud'), 3);
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this._resolveTex('badlands_rock'));
+      gl.uniform1i(gl.getUniformLocation(tp, 'uTexBadlands'), 4);
+      gl.activeTexture(gl.TEXTURE0);
       const tOffLoc = gl.getUniformLocation(tp, 'uOffset');
 
       for (const v of visibleChunks) {

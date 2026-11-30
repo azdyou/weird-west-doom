@@ -1115,6 +1115,9 @@ export class WesternHud {
 
     if (this.hudVitalsEl) {
       const pt = director.getPressureTier();
+      const bleedRow = (director.bleedRate || 0) > 0.05
+        ? `<div class="v-meta" style="color:#ff7b6b;font-weight:bold;border-top:1px solid rgba(220,70,55,0.45);padding-top:3px;margin-top:2px;"><span>🩸 BLEEDING</span><span>[H] Bandage (${director.bandages ?? 0})</span></div>`
+        : '';
       this.hudVitalsEl.innerHTML = `
         <div class="v-hdr"><span>★ DRIFTER CORES</span><span>Lv.${director.level}</span></div>
         <div class="v-row"><span class="v-ico" style="color:#e34c3b">♥</span><span class="v-lbl">HP</span><div class="v-bar"><div style="width:${(director.hp/director.maxHp)*100}%;background:linear-gradient(90deg,#992018,#e04838)"></div></div><b>${Math.round(director.hp)}</b></div>
@@ -1122,6 +1125,7 @@ export class WesternHud {
         <div class="v-row"><span class="v-ico" style="color:#8bc75a">✦</span><span class="v-lbl">HGR</span><div class="v-bar"><div style="width:${director.hunger}%;background:linear-gradient(90deg,#4c782b,#8ac457)"></div></div><b>${Math.round(director.hunger)}</b></div>
         <div class="v-row"><span class="v-ico" style="color:#c26ee6">☾</span><span class="v-lbl">OMN</span><div class="v-bar"><div style="width:${director.pressure}%;background:linear-gradient(90deg,#5e257a,#ba5ce0)"></div></div><b>${pt.name.split(' ')[0]}</b></div>
         <div class="v-meta"><span>Purse <b>$${director.gold}</b></span><span>Souls <b>${director.soulShards || 0}</b></span><span>${weapons.hatActive ? 'Hat Out' : '[G] Hat'}</span></div>
+        ${bleedRow}
       `;
     }
 

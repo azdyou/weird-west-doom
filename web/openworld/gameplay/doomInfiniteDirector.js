@@ -90,6 +90,10 @@ export const ENEMY_TYPES = {
   bloom_phantasm:  { name: 'Scythe Phantasm (BLOOM)',        source: 'BLOOM', hp: 145, speed: 4.3, dmg: 16, range: 30,   gold: 46,  w: 1.88, h: 2.34, ranged: true,  occult: true, faction: 'cult', loot: 'ammo_silver' },
   bloom_gargoyle:  { name: 'Abyssal Stone Gargoyle (BLOOM)', source: 'BLOOM', hp: 135, speed: 5.2, dmg: 15, range: 28,   gold: 40,  w: 2.48, h: 1.72, ranged: true,  flying: true, occult: true, faction: 'cult', loot: 'ammo_silver' },
   bloom_tchernobog:{ name: 'Tchernobog, The Dark God (BLOOM)', source: 'BLOOM', hp: 460, speed: 3.6, dmg: 24, range: 36, gold: 160, w: 2.48, h: 4.05, ranged: true, occult: true, faction: 'cult', loot: 'tchernobog_sigil', boss: true, bossRewardWeapon: 'wep_drla_hells_reign' },
+  // --- BLOOM HYBRID MONSTERS & ASHES 2063 WASTELAND RAIDERS ---
+  bloom_reaper:    { name: 'Frontier Scythe Reaper (BLOOM)',   source: 'BLOOM',     hp: 155, speed: 5.0, dmg: 17, range: 26, gold: 48, w: 1.62, h: 2.34, ranged: true,  occult: true,  faction: 'cult',      loot: 'bloom_doctor_bag' },
+  bloom_cacoyle:   { name: 'Horned Cacoyle (BLOOM Hybrid)',    source: 'BLOOM',     hp: 150, speed: 5.4, dmg: 16, range: 28, gold: 44, w: 2.25, h: 1.65, ranged: true,  flying: true, occult: true, faction: 'cult', loot: 'ammo_silver' },
+  ashes_raider:    { name: 'Wasteland Marauder (Ashes 2063)',  source: 'Ashes2063', hp: 98,  speed: 4.9, dmg: 12, range: 28, gold: 24, w: 1.24, h: 2.18, ranged: true,  occult: false, faction: 'syndicate', loot: 'ashes_medkit', gunClass: 'revolver' },
 };
 
 export const WEAPON_MODS = [
@@ -165,6 +169,34 @@ export const FRONTIER_BOUNTIES = Object.freeze([
     desc: 'An armed syndicate raider ambush along the northeast canyon pass. Clear the road for stagecoaches.',
     danger: 'MODERATE · OUTLAW',
   },
+  {
+    id: 'bounty_ashes_raider',
+    title: 'Wasteland Tricorn Marauders (Ashes 2063)',
+    targetKind: 'ashes_raider',
+    targetName: 'Wasteland Marauder (Ashes 2063)',
+    locName: 'Redrock Highway Camp',
+    wx: -95, wz: -88,
+    rewardGold: 165,
+    rewardXp: 110,
+    rewardItem: 'ashes_medkit',
+    rewardQty: 2,
+    desc: 'A band of dual-revolver Wasteland Marauders from the outer ash wastes is raiding prospectors west of Dustwater.',
+    danger: 'HIGH · ASHES 2063',
+  },
+  {
+    id: 'bounty_bloom_reaper',
+    title: 'The Frontier Scythe Reaper (BLOOM Hybrid)',
+    targetKind: 'bloom_reaper',
+    targetName: 'Frontier Scythe Reaper (BLOOM)',
+    locName: 'Weeping Cross Outskirts',
+    wx: 42, wz: 156,
+    rewardGold: 220,
+    rewardXp: 155,
+    rewardItem: 'bloom_doctor_bag',
+    rewardQty: 2,
+    desc: 'A cloaked BLOOM Hybrid Ghost-Reaper armed with a hellfire scythe and shoulder cannon haunts the southern graveyard trail.',
+    danger: 'SEVERE · BLOOM HYBRID',
+  },
 ]);
 
 export const PRESSURE_TIERS = [
@@ -187,6 +219,8 @@ export class DoomInfiniteDirector {
     this.maxStamina = 100;
     this.hunger = 100;       // Survivalism Hunger meter (0..100)
     this.maxHunger = 100;
+    this.bleedRate = 0;      // Hideous Destructor Bleeding Trauma (HP/sec until bandaged with [H]!)
+    this.bandages = 4;       // Hideous Destructor Field Bandages carried
     this.gold = 95;
     this.xp = 0;
     this.level = 1;
@@ -239,6 +273,10 @@ export class DoomInfiniteDirector {
   applyPlayerDamage(dmg, srcX, srcZ, damageKind = 'gunfire', audio = null) {
     const amount = Math.max(1, Math.round(dmg));
     this.hp = Math.max(1, this.hp - amount);
+    // Hideous Destructor Trauma: heavy ballistic/melee hits can open a bleeding wound (press [H] to bandage!)
+    if (amount >= 10 && (damageKind === 'gunfire' || damageKind === 'melee')) {
+      this.bleedRate = Math.min(3.0, (this.bleedRate || 0) + (amount >= 16 ? 1.1 : 0.55));
+    }
     // Subtle directional edge indicator (NEVER a blind blanket red flash!)
     this.damageIndicators.push({
       srcX,
@@ -253,6 +291,34 @@ export class DoomInfiniteDirector {
     if (damageKind === 'melee') audio?.playAttackSfx('rat_bite', 0.48);
     else if (damageKind === 'explosion') audio?.playReal('hnd_dynamite', 0.55);
     else audio?.playReal('hnd_bullet_hit', 0.55);
+  }
+
+  // Hideous Destructor Field Bandaging ([H]): stanches bleeding trauma & restores HP!
+  applyBandage(inv = null) {
+    const hasMedkit = inv && typeof inv.has === 'function' && inv.has('ashes_medkit');
+    const hasDocBag = inv && typeof inv.has === 'function' && inv.has('bloom_doctor_bag');
+    if (this.bleedRate <= 0 && this.hp >= this.maxHp) {
+      return { ok: false, msg: 'No wounds or bleeding to bandage.' };
+    }
+    if (hasDocBag) {
+      inv.removeItem('bloom_doctor_bag', 1);
+      this.bleedRate = 0;
+      this.hp = Math.min(this.maxHp, this.hp + 55);
+      return { ok: true, msg: 'BLOOM Doctor Bag applied — bleeding sealed (+55 HP)!' };
+    }
+    if (hasMedkit) {
+      inv.removeItem('ashes_medkit', 1);
+      this.bleedRate = 0;
+      this.hp = Math.min(this.maxHp, this.hp + 42);
+      return { ok: true, msg: 'Ashes 2063 Field Medkit applied — bleeding sealed (+42 HP)!' };
+    }
+    if (this.bandages > 0) {
+      this.bandages--;
+      this.bleedRate = 0;
+      this.hp = Math.min(this.maxHp, this.hp + 24);
+      return { ok: true, msg: `Field Bandage wrapped — bleeding sealed (+24 HP, ${this.bandages} left).` };
+    }
+    return { ok: false, msg: 'Out of bandages & medkits! Craft or scavenge Ashes Medkits.' };
   }
 
   _enrichEnemyArchetype(enemy, elite, locTier) {
@@ -534,19 +600,19 @@ export class DoomInfiniteDirector {
     }
     if (!chosen) return null;
 
-    // Choose thematic nighttime / biome threat group!
+    // Choose thematic nighttime / biome threat group (includes BLOOM Hybrids & Ashes 2063 Raiders!)
     const nightPools = {
-      occult_rift:   ['r667_shadow', 'r667_priest', 'fist_wraith', 'dbp_demon'],
-      pine_timber:   ['r667_hellhound', 'r667_ghoul', 'fist_bandito', 'r667_shadow'],
-      red_canyon:    ['dbp_cursed', 'dbp_desperado', 'fist_wraith', 'fist_gunslinger'],
-      desert_mesa:   ['r667_ghoul', 'fist_bandito', 'r667_hellhound', 'dbp_outlaw'],
-      sage_badlands: ['dbp_deputy', 'fist_rowdy', 'r667_cultist', 'r667_hellhound'],
-      river_valley:  ['r667_ghoul', 'fist_bandito', 'r667_hellhound'],
-      alkali_flats:  ['r667_shadow', 'r667_cultist', 'dbp_cursed'],
+      occult_rift:   ['bloom_reaper', 'bloom_cacoyle', 'r667_shadow', 'r667_priest', 'fist_wraith', 'dbp_demon'],
+      pine_timber:   ['r667_hellhound', 'bloom_reaper', 'r667_ghoul', 'ashes_raider', 'r667_shadow'],
+      red_canyon:    ['bloom_cacoyle', 'dbp_cursed', 'ashes_raider', 'dbp_desperado', 'fist_wraith'],
+      desert_mesa:   ['ashes_raider', 'r667_ghoul', 'fist_bandito', 'r667_hellhound', 'dbp_outlaw'],
+      sage_badlands: ['ashes_raider', 'dbp_deputy', 'bloom_reaper', 'r667_cultist', 'r667_hellhound'],
+      river_valley:  ['r667_ghoul', 'bloom_reaper', 'fist_bandito', 'r667_hellhound'],
+      alkali_flats:  ['bloom_cacoyle', 'r667_shadow', 'r667_cultist', 'dbp_cursed'],
     };
     const pool = isNight
       ? (nightPools[biome.id] || nightPools.desert_mesa)
-      : ['dbp_outlaw', 'fist_bandito', 'dbp_desperado', 'fist_rattler'];
+      : ['dbp_outlaw', 'ashes_raider', 'fist_bandito', 'dbp_desperado', 'fist_rattler'];
 
     const count = isNight && this.enemies.length <= BUDGETS.MAX_ACTIVE_ENEMIES - 2 ? (Math.random() < 0.55 ? 2 : 1) : 1;
     const tier = this.getPressureTier();

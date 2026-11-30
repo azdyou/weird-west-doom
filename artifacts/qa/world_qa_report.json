@@ -11,27 +11,27 @@
       "screenshot": "artifacts/qa/shots/01_spawn_dustwater_mainstreet.jpg",
       "pixels": {
         "meanRgb": [
-          143.5,
-          111.9,
-          84.3
+          138.4,
+          106.2,
+          81.5
         ],
-        "meanLuma": 118.2,
-        "stdLuma": 37.4,
+        "meanLuma": 113.0,
+        "stdLuma": 40.9,
         "nonBlank": true
       },
       "overallStatus": "PASS",
       "failCount": 0,
       "warnCount": 0,
       "renderer": {
-        "fps": 52,
-        "drawCalls": 166,
-        "triangles": 21158,
-        "vertices": 63012,
-        "drawnChunks": 18,
-        "culledChunks": 25,
-        "drawnSprites": 231,
-        "loadedChunks": 43,
-        "activeGpuMeshes": 292,
+        "fps": 54,
+        "drawCalls": 218,
+        "triangles": 23014,
+        "vertices": 68548,
+        "drawnChunks": 21,
+        "culledChunks": 28,
+        "drawnSprites": 247,
+        "loadedChunks": 41,
+        "activeGpuMeshes": 297,
         "activeCorpses": 0,
         "consoleErrors": 0
       },
@@ -43,27 +43,27 @@
       "screenshot": "artifacts/qa/shots/02_saloon_and_town_buildings.jpg",
       "pixels": {
         "meanRgb": [
-          166.5,
-          121.9,
-          81.7
+          156.7,
+          112.2,
+          77.9
         ],
-        "meanLuma": 130.6,
-        "stdLuma": 44.5,
+        "meanLuma": 121.6,
+        "stdLuma": 47.7,
         "nonBlank": true
       },
       "overallStatus": "PASS",
       "failCount": 0,
       "warnCount": 0,
       "renderer": {
-        "fps": 42,
-        "drawCalls": 136,
-        "triangles": 14754,
-        "vertices": 43732,
+        "fps": 44,
+        "drawCalls": 159,
+        "triangles": 14938,
+        "vertices": 44264,
         "drawnChunks": 15,
         "culledChunks": 28,
-        "drawnSprites": 265,
+        "drawnSprites": 275,
         "loadedChunks": 43,
-        "activeGpuMeshes": 292,
+        "activeGpuMeshes": 313,
         "activeCorpses": 0,
         "consoleErrors": 0
       },
@@ -75,27 +75,27 @@
       "screenshot": "artifacts/qa/shots/03_road_and_rail_junction.jpg",
       "pixels": {
         "meanRgb": [
-          172.8,
-          111.5,
-          62.0
+          177.2,
+          115.2,
+          69.3
         ],
-        "meanLuma": 124.2,
-        "stdLuma": 38.8,
+        "meanLuma": 128.5,
+        "stdLuma": 44.4,
         "nonBlank": true
       },
       "overallStatus": "PASS",
       "failCount": 0,
       "warnCount": 0,
       "renderer": {
-        "fps": 34,
-        "drawCalls": 208,
-        "triangles": 26984,
-        "vertices": 80408,
+        "fps": 39,
+        "drawCalls": 247,
+        "triangles": 27560,
+        "vertices": 82042,
         "drawnChunks": 19,
         "culledChunks": 24,
-        "drawnSprites": 272,
+        "drawnSprites": 319,
         "loadedChunks": 43,
-        "activeGpuMeshes": 270,
+        "activeGpuMeshes": 291,
         "activeCorpses": 0,
         "consoleErrors": 0
       },
@@ -107,11 +107,11 @@
       "screenshot": "artifacts/qa/shots/04_redrock_mesa_and_wilderness.jpg",
       "pixels": {
         "meanRgb": [
-          136.2,
-          113.8,
-          91.6
+          142.0,
+          115.2,
+          94.2
         ],
-        "meanLuma": 117.9,
+        "meanLuma": 120.8,
         "stdLuma": 37.2,
         "nonBlank": true
       },
@@ -119,15 +119,15 @@
       "failCount": 0,
       "warnCount": 0,
       "renderer": {
-        "fps": 29,
-        "drawCalls": 159,
-        "triangles": 19632,
-        "vertices": 58364,
+        "fps": 32,
+        "drawCalls": 195,
+        "triangles": 20022,
+        "vertices": 59466,
         "drawnChunks": 16,
-        "culledChunks": 29,
-        "drawnSprites": 266,
-        "loadedChunks": 45,
-        "activeGpuMeshes": 292,
+        "culledChunks": 27,
+        "drawnSprites": 300,
+        "loadedChunks": 43,
+        "activeGpuMeshes": 306,
         "activeCorpses": 0,
         "consoleErrors": 0
       },
@@ -139,27 +139,27 @@
       "screenshot": "artifacts/qa/shots/05_river_and_biome_transition.jpg",
       "pixels": {
         "meanRgb": [
-          143.5,
-          113.9,
-          88.3
+          143.6,
+          112.6,
+          88.9
         ],
-        "meanLuma": 119.8,
-        "stdLuma": 41.3,
+        "meanLuma": 119.1,
+        "stdLuma": 45.6,
         "nonBlank": true
       },
       "overallStatus": "PASS",
       "failCount": 0,
       "warnCount": 0,
       "renderer": {
-        "fps": 26,
-        "drawCalls": 116,
-        "triangles": 11774,
-        "vertices": 34768,
+        "fps": 27,
+        "drawCalls": 122,
+        "triangles": 11768,
+        "vertices": 34760,
         "drawnChunks": 18,
-        "culledChunks": 25,
-        "drawnSprites": 277,
-        "loadedChunks": 43,
-        "activeGpuMeshes": 260,
+        "culledChunks": 27,
+        "drawnSprites": 272,
+        "loadedChunks": 45,
+        "activeGpuMeshes": 312,
         "activeCorpses": 0,
         "consoleErrors": 0
       },
@@ -171,27 +171,27 @@
       "screenshot": "artifacts/qa/shots/06_corbucci_fort_and_watchtower.jpg",
       "pixels": {
         "meanRgb": [
-          121.5,
-          85.7,
-          52.8
+          126.4,
+          90.0,
+          55.3
         ],
-        "meanLuma": 92.6,
-        "stdLuma": 46.2,
+        "meanLuma": 96.9,
+        "stdLuma": 51.9,
         "nonBlank": true
       },
       "overallStatus": "PASS",
       "failCount": 0,
       "warnCount": 0,
       "renderer": {
-        "fps": 26,
-        "drawCalls": 130,
-        "triangles": 15888,
-        "vertices": 47088,
+        "fps": 27,
+        "drawCalls": 141,
+        "triangles": 16046,
+        "vertices": 47566,
         "drawnChunks": 20,
         "culledChunks": 25,
-        "drawnSprites": 288,
+        "drawnSprites": 286,
         "loadedChunks": 45,
-        "activeGpuMeshes": 194,
+        "activeGpuMeshes": 202,
         "activeCorpses": 0,
         "consoleErrors": 0
       },
@@ -203,27 +203,27 @@
       "screenshot": "artifacts/qa/shots/07_black_hollow_mine_portal.jpg",
       "pixels": {
         "meanRgb": [
-          130.6,
-          109.0,
-          80.3
+          135.9,
+          107.6,
+          80.4
         ],
-        "meanLuma": 112.2,
-        "stdLuma": 42.2,
+        "meanLuma": 113.0,
+        "stdLuma": 45.5,
         "nonBlank": true
       },
       "overallStatus": "PASS",
       "failCount": 0,
       "warnCount": 0,
       "renderer": {
-        "fps": 26,
-        "drawCalls": 107,
+        "fps": 25,
+        "drawCalls": 109,
         "triangles": 15134,
         "vertices": 44782,
         "drawnChunks": 20,
-        "culledChunks": 25,
+        "culledChunks": 23,
         "drawnSprites": 310,
-        "loadedChunks": 45,
-        "activeGpuMeshes": 261,
+        "loadedChunks": 43,
+        "activeGpuMeshes": 273,
         "activeCorpses": 0,
         "consoleErrors": 0
       },
@@ -235,27 +235,27 @@
       "screenshot": "artifacts/qa/shots/08_obsidian_dungeon_interior.jpg",
       "pixels": {
         "meanRgb": [
-          43.2,
-          31.9,
-          18.4
+          41.8,
+          31.0,
+          18.1
         ],
-        "meanLuma": 33.8,
-        "stdLuma": 18.0,
+        "meanLuma": 32.8,
+        "stdLuma": 17.6,
         "nonBlank": true
       },
       "overallStatus": "PASS",
       "failCount": 0,
       "warnCount": 0,
       "renderer": {
-        "fps": 24,
-        "drawCalls": 35,
-        "triangles": 2676,
-        "vertices": 7962,
+        "fps": 23,
+        "drawCalls": 40,
+        "triangles": 2716,
+        "vertices": 8062,
         "drawnChunks": 0,
         "culledChunks": 0,
-        "drawnSprites": 33,
+        "drawnSprites": 43,
         "loadedChunks": 49,
-        "activeGpuMeshes": 308,
+        "activeGpuMeshes": 329,
         "activeCorpses": 0,
         "consoleErrors": 0
       },
@@ -267,27 +267,27 @@
       "screenshot": "artifacts/qa/shots/09_combat_whip_parry_and_corpse.jpg",
       "pixels": {
         "meanRgb": [
-          128.1,
-          97.7,
-          70.4
+          146.5,
+          107.2,
+          78.0
         ],
-        "meanLuma": 103.7,
-        "stdLuma": 29.2,
+        "meanLuma": 115.6,
+        "stdLuma": 32.0,
         "nonBlank": true
       },
       "overallStatus": "PASS",
       "failCount": 0,
       "warnCount": 0,
       "renderer": {
-        "fps": 26,
-        "drawCalls": 160,
-        "triangles": 18226,
-        "vertices": 54094,
-        "drawnChunks": 19,
-        "culledChunks": 30,
-        "drawnSprites": 292,
+        "fps": 22,
+        "drawCalls": 127,
+        "triangles": 14002,
+        "vertices": 41426,
+        "drawnChunks": 17,
+        "culledChunks": 28,
+        "drawnSprites": 290,
         "loadedChunks": 49,
-        "activeGpuMeshes": 339,
+        "activeGpuMeshes": 367,
         "activeCorpses": 1,
         "consoleErrors": 0
       },
@@ -299,27 +299,27 @@
       "screenshot": "artifacts/qa/shots/10_sunset_duel_staredown.jpg",
       "pixels": {
         "meanRgb": [
-          75.8,
-          61.9,
-          54.4
+          77.5,
+          62.2,
+          55.4
         ],
-        "meanLuma": 65.2,
-        "stdLuma": 28.9,
+        "meanLuma": 66.0,
+        "stdLuma": 28.6,
         "nonBlank": true
       },
       "overallStatus": "PASS",
       "failCount": 0,
       "warnCount": 0,
       "renderer": {
-        "fps": 24,
-        "drawCalls": 171,
-        "triangles": 22020,
-        "vertices": 65594,
+        "fps": 26,
+        "drawCalls": 211,
+        "triangles": 22416,
+        "vertices": 66708,
         "drawnChunks": 19,
-        "culledChunks": 26,
-        "drawnSprites": 233,
-        "loadedChunks": 45,
-        "activeGpuMeshes": 279,
+        "culledChunks": 24,
+        "drawnSprites": 270,
+        "loadedChunks": 43,
+        "activeGpuMeshes": 291,
         "activeCorpses": 1,
         "consoleErrors": 0
       },
@@ -331,27 +331,27 @@
       "screenshot": "artifacts/qa/shots/11_world_qa_mode_overlay.jpg",
       "pixels": {
         "meanRgb": [
-          135.9,
-          108.1,
-          79.6
+          133.1,
+          103.9,
+          78.4
         ],
-        "meanLuma": 113.1,
-        "stdLuma": 44.3,
+        "meanLuma": 109.7,
+        "stdLuma": 44.6,
         "nonBlank": true
       },
       "overallStatus": "PASS",
       "failCount": 0,
       "warnCount": 0,
       "renderer": {
-        "fps": 25,
-        "drawCalls": 142,
-        "triangles": 16550,
-        "vertices": 49186,
+        "fps": 23,
+        "drawCalls": 168,
+        "triangles": 16734,
+        "vertices": 49716,
         "drawnChunks": 17,
         "culledChunks": 28,
-        "drawnSprites": 232,
+        "drawnSprites": 243,
         "loadedChunks": 45,
-        "activeGpuMeshes": 308,
+        "activeGpuMeshes": 329,
         "activeCorpses": 1,
         "consoleErrors": 0
       },

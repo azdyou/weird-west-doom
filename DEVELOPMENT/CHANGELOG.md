@@ -1,5 +1,17 @@
 # Changelog — THE FRONTIER (Unified Weird West)
 
+## Full Multi-Mod Visual, Terrain Shader & Cross-Mod Gameplay Overhaul (2026-11-26)
+
+### Added & Replaced (`tools/overhaul_mod_assets.py` -> `699.7 KB`, `385` GPU textures, `0` AI assets)
+- **WebGL2 Multi-Biome Terrain Splatting Shader (`web/openworld/engine/renderer.js`):** Replaced untextured vertex-colored terrain in `TERRAIN_FS` with 5-texture `GL_NEAREST` biome ground splatting + tri-planar cliff projection (`desert_dirt`, `prairie_grass`, `mesa_rock`, `swamp_mud`, `badlands_rock` bound on `TEXTURE0..4`), eliminating mushy vertex terrain across the entire continuous frontier.
+- **24 Replaced + 12 New Authentic Architectural & Terrain Textures (`web/openworld/assets/tex/`, `86` total):** Replaced procedural ground flats, timber, planks, shingles, railroad ties, hotel sign, trap plates (`di_trap_plate_{expl,poison,slow,spikes}`), furnace, bed, and stump top with crisp pixel-art textures from **Fistful of GZDoom**, **DBP30**, **DFU (`rmb-resource-pack`)**, **BLOOM**, and **Ashes 2063**; added `badlands_rock`, `dfu_dungeon_stone`, `saloon_carpet`, `saloon_floor`, `dbp30_vault_safe`, `dbp30_wanted_wall`, `dbp30_gun_rack`, `dbp30_ammo_cab`, `dbp30_ok_corral`, `dbp30_dentist_sign`, `ashes_warn_sign`, and `bloom_occult_arch`.
+- **11 Replaced + 46 New Authentic Sprites (`web/openworld/assets/spr/`, `299` in `spr_manifest.json`):**
+  - Replaced misnamed/crude sprites (`cow` -> Survivalism hog, `loot_satchel`, `smoke_puff`, `lantern`, `hex_trap`, `gravestone`, `grave_cross`, `shrine_altar`, `furnace`, `bedroll`, `di_trap_spikes`).
+  - Added 3 animated enemy classes (`bloom_reaper`, flying `bloom_cacoyle`, `ashes_raider`) wired into `ENEMY_TYPES`, `ENEMY_ARCHETYPE_MAP`, day/night biome pools, and 2 new Frontier Bounties (`bounty_ashes_raider`, `bounty_bloom_reaper`; `6` total).
+  - Added **Beautiful-Doom** (GPLv3) torches & hitscan gunshot VFX (`bd_spark`, `smoke_puff`, `bd_casing` in `main.js`), **Hideous Destructor** tactical gear + bleeding trauma (`bleedRate`, `[H]` `applyBandage()`, HUD bleeding badge in `westernHud.js`), **DRLA 1.1.5** armor/boot sprites + 3 basic assemblies (`drla_elephant_gun` `[PP]`, `drla_shredder_coachgun` `[PT]`, `drla_silenced_revolver` `[TT]`), **Ashes 2063** scavenger gear (`ashes_medkit`, `ashes_scavenger_mail`), **DFU** statues & village banners, and **Fistful** town chickens, rat, bell, TNT box & street NPCs.
+- **Interior, Settlement & Dungeon Polish (`settlementBuilder.js`, `dungeonGenerator.js`):** Added `BoxBatchBuilder.addSideSignQuad()` for exact `0..1` UV wall signage so the Saloon Wanted poster, OK Corral marquee, Gunsmith 3-rifle Winchester rack, Sheriff Vault Safe, Ammo Cabinet, and Ashes warning sign render full, crisp, uncropped artwork; upgraded shrines and Obsidian/DOOM Infinite dungeons with DFU stone/statues, BLOOM archways/braziers/tomes, DBP30 safes, and Beautiful-Doom torches.
+- **Automated Regression Verification:** **`126 / 126 PASS`** across all 8 Playwright suites (including new `M08_overhaul_cross_mod_integration` test), `0` console/page errors, `385` GPU textures (`0` failed/missing), `repoSizeMB=125`.
+
 ## Authentic User-Source Mod Asset Replacement & Interior Ceiling Polish (2026-11-26)
 
 ### Removed

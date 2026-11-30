@@ -38,15 +38,15 @@ export const DUNGEON_ARCHETYPES = Object.freeze({
   },
   ancient_ruins: {
     id: 'ancient_ruins', label: 'Eschaton Marble Sanctum',
-    wallTex: 'di_brick_wall', altWallTex: 'di_hell_wall', floorTex: 'di_flat_marble', ceilTex: 'di_flat_ceil',
-    trimTex: 'di_hell_trim', accentTex: 'di_stone_wall',
+    wallTex: 'dfu_dungeon_stone', altWallTex: 'di_hell_wall', floorTex: 'di_flat_marble', ceilTex: 'di_flat_ceil',
+    trimTex: 'di_hell_trim', accentTex: 'bloom_occult_arch',
     wallH: 5.6, lightCol: [0.92, 0.72, 0.42], foeRegion: 'eschaton_monolith', bossKind: 'fist_maulotaur',
     hasPillars: true, hasShrines: true, hasOre: false,
   },
   fort_basement: {
     id: 'fort_basement', label: 'Iron Tech-Cellar & Gaol',
-    wallTex: 'di_tech_wall', altWallTex: 'di_stone_wall', floorTex: 'di_flat_metal', ceilTex: 'di_flat_tech',
-    trimTex: 'di_stone_wall', accentTex: 'di_tech_wall',
+    wallTex: 'dfu_dungeon_stone', altWallTex: 'di_tech_wall', floorTex: 'di_flat_metal', ceilTex: 'di_flat_tech',
+    trimTex: 'di_stone_wall', accentTex: 'dbp30_vault_safe',
     wallH: 4.9, lightCol: [0.88, 0.64, 0.34], foeRegion: 'corbucci_fort', bossKind: 'dbp_burt',
     hasCells: true, hasTnt: true, hasCrates: true,
   },
@@ -495,13 +495,21 @@ export class DungeonExpedition {
         });
       } else if (r.kind === 'shrine') {
         this.sprites.push({ id: 'dng_shrine', tex: 'di_infinity_sigil', wx: cx, wy: 0.85, wz: cz, w: 1.9, h: 1.9, emissive: true });
+        this.sprites.push({ id: 'dng_shrine_stL', tex: 'dfu_statue_reaper', wx: cx - 3.2, wy: 0, wz: cz - 2.4, w: 1.05, h: 2.45 });
+        this.sprites.push({ id: 'dng_shrine_stR', tex: 'dfu_statue_bronze', wx: cx + 3.2, wy: 0, wz: cz - 2.4, w: 1.05, h: 2.45 });
+        this.sprites.push({ id: 'dng_shrine_tL',  tex: 'bd_torch_blue',     wx: cx - 2.6, wy: 0, wz: cz + 2.2, w: 0.62, h: 1.95, emissive: true });
+        this.sprites.push({ id: 'dng_shrine_tR',  tex: 'bd_torch_blue',     wx: cx + 2.6, wy: 0, wz: cz + 2.2, w: 0.62, h: 1.95, emissive: true });
         this.interactables.push({
           id: 'dng_shrine', kind: 'occult_shrine',
           label: 'Commune at Infinity Altar (+Full Heal, Boon & Soul Shards)',
           wx: cx, wy: 1.4, wz: cz, radius: 3.8,
         });
       } else if (r.kind === 'vault') {
-        // Grand Boss Sanctum: Relic Vault + Floor Guardian + DOOM Exit Switch (Descend to Floor N+1!)
+        // Grand Boss Sanctum: Relic Vault + Floor Guardian + DOOM Exit Switch + BLOOM Gargoyle Braziers & Beautiful Doom Torches!
+        this.sprites.push({ id: 'dng_vault_brL', tex: 'bloom_gargoyle_brazier', wx: cx - 4.4, wy: 0, wz: cz - 4.2, w: 0.96, h: 1.38, emissive: true });
+        this.sprites.push({ id: 'dng_vault_brR', tex: 'bloom_gargoyle_brazier', wx: cx + 4.4, wy: 0, wz: cz - 4.2, w: 0.96, h: 1.38, emissive: true });
+        this.sprites.push({ id: 'dng_vault_tL',  tex: 'bd_torch_red',           wx: cx - 4.6, wy: 0, wz: cz + 3.6, w: 0.62, h: 1.95, emissive: true });
+        this.sprites.push({ id: 'dng_vault_tR',  tex: 'bd_torch_red',           wx: cx + 4.6, wy: 0, wz: cz + 3.6, w: 0.62, h: 1.95, emissive: true });
         this.interactables.push({
           id: 'dng_vault_chest', kind: 'dungeon_chest', tier: this.tier,
           label: `Claim Floor ${this.floor} ${arch.label} Relic Vault`,
@@ -556,10 +564,12 @@ export class DungeonExpedition {
           this.interactables.push({ id: oid, kind: 'di_soul_cache', label: 'Claim Expedition Soul Shard Cache (+12 Soul Shards & Silver)', wx: cx - 2.6, wy: 0.9, wz: cz - 2.2, radius: 3.2 });
         }
 
-        // Atmospheric catacomb clutter: oak barrels / skull offerings / TNT barrel
-        this.sprites.push({ id: `tnt_${r.gx}_${r.gz}`, tex: 'tnt_barrel', wx: cx + 3.4, wy: 0, wz: cz - 2.6, w: 0.96, h: 1.20 });
-        if (this.rng() < 0.65) {
-          this.sprites.push({ id: `dprop_${r.gx}_${r.gz}`, tex: this.rng() < 0.5 ? 'occult_skull' : 'oak_barrel', wx: cx - 3.6, wy: 0, wz: cz + 3.2, w: 0.90, h: 0.95 });
+        // Atmospheric catacomb clutter: Fistful TNT crates / Ashes drums / BLOOM gargoyle braziers / skull offerings
+        this.sprites.push({ id: `tnt_${r.gx}_${r.gz}`, tex: this.rng() < 0.5 ? 'tnt_barrel' : 'fist_tnt_box', wx: cx + 3.4, wy: 0, wz: cz - 2.6, w: 0.96, h: 1.05 });
+        if (this.rng() < 0.75) {
+          const propPool = ['occult_skull', 'ashes_barrel', 'bloom_gargoyle_brazier', 'bloom_unholy_tome', 'bd_torch_red'];
+          const pTex = propPool[Math.floor(this.rng() * propPool.length)];
+          this.sprites.push({ id: `dprop_${r.gx}_${r.gz}`, tex: pTex, wx: cx - 3.6, wy: 0, wz: cz + 3.2, w: 0.88, h: pTex === 'bd_torch_red' ? 1.85 : 1.05, emissive: pTex.includes('torch') || pTex.includes('brazier') });
         }
 
         // Spawn 1–2 foes per combat room (higher density on arenas & deeper floors!)
