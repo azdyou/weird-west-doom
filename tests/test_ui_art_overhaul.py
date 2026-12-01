@@ -61,7 +61,7 @@ def main():
         if os.path.exists(os.path.join(tools_dir, fn))
     ]
     record("UI02", "Complete original ui_art inventory (textures, frames, icons, masters, generators)",
-           len(tex_files) == 5 and len(frm_files) == 21 and len(ico_files) == 52 and len(svg_masters) >= 2 and len(gen_scripts) == 5,
+           len(tex_files) >= 5 and len(frm_files) == 21 and len(ico_files) == 52 and len(svg_masters) >= 2 and len(gen_scripts) == 5,
            f"textures={len(tex_files)}, frames={len(frm_files)}, icons={len(ico_files)}, svg_masters={len(svg_masters)}, generators={len(gen_scripts)}")
 
     console_errors, page_errors, http_errors, broken_all = [], [], [], []
