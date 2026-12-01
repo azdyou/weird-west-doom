@@ -1,119 +1,70 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 372 144" width="372" height="144">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 136" width="400" height="136">
+  
   <defs>
-    <!-- Saddle leather: warm upper-left key light -> deep plum-umber shadow -->
-    <linearGradient id="wb-leather" x1="0.12" y1="0.05" x2="0.88" y2="0.95">
-      <stop offset="0%" stop-color="#613920"/>
-      <stop offset="28%" stop-color="#452715"/>
-      <stop offset="70%" stop-color="#2c170e"/>
-      <stop offset="100%" stop-color="#1c0e0c"/>
+    <linearGradient id="leatherGrad" x1="0" y1="0" x2="0.15" y2="1">
+      <stop offset="0%" stop-color="#4e2d1a"/>
+      <stop offset="45%" stop-color="#351d11"/>
+      <stop offset="100%" stop-color="#1e0f09"/>
     </linearGradient>
-    <linearGradient id="wb-leather-dark" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#180d0b"/>
-      <stop offset="50%" stop-color="#25140e"/>
-      <stop offset="100%" stop-color="#150b0a"/>
+    <linearGradient id="leatherDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2a160d"/>
+      <stop offset="100%" stop-color="#140905"/>
     </linearGradient>
-    <!-- Engraved Brass: 6-stop metallic specular gradient (draw-better-svg effects.md) -->
-    <linearGradient id="wb-brass" x1="0.08" y1="0.0" x2="0.92" y2="1.0">
-      <stop offset="0%" stop-color="#fff0c2"/>
-      <stop offset="18%" stop-color="#e4b456"/>
-      <stop offset="44%" stop-color="#b47f2a"/>
-      <stop offset="68%" stop-color="#7c5218"/>
-      <stop offset="86%" stop-color="#c9953c"/>
-      <stop offset="100%" stop-color="#5a3912"/>
+    <linearGradient id="brassGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f2d68a"/>
+      <stop offset="28%" stop-color="#c99b44"/>
+      <stop offset="68%" stop-color="#8a6020"/>
+      <stop offset="100%" stop-color="#4f330d"/>
     </linearGradient>
-    <linearGradient id="wb-brass-v" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fce8b0"/>
-      <stop offset="24%" stop-color="#d6a244"/>
-      <stop offset="62%" stop-color="#875a1c"/>
-      <stop offset="100%" stop-color="#523310"/>
+    <linearGradient id="brassBevel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffe7a3"/>
+      <stop offset="50%" stop-color="#b58634"/>
+      <stop offset="100%" stop-color="#5c3b10"/>
     </linearGradient>
-    <!-- Forged Dark Iron -->
-    <linearGradient id="wb-iron" x1="0" y1="0" x2="0.3" y2="1">
-      <stop offset="0%" stop-color="#59606c"/>
-      <stop offset="35%" stop-color="#31353e"/>
-      <stop offset="82%" stop-color="#1d2028"/>
-      <stop offset="100%" stop-color="#14141c"/>
+    <linearGradient id="ironGrad" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#484e58"/>
+      <stop offset="45%" stop-color="#25282e"/>
+      <stop offset="100%" stop-color="#111217"/>
     </linearGradient>
-    <!-- Aged Parchment -->
-    <linearGradient id="wb-parch" x1="0.1" y1="0" x2="0.9" y2="1">
-      <stop offset="0%" stop-color="#ebd8b3"/>
-      <stop offset="48%" stop-color="#d7bc8e"/>
-      <stop offset="88%" stop-color="#b99664"/>
-      <stop offset="100%" stop-color="#9c7848"/>
+    <linearGradient id="parchmentGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#dfc99f"/>
+      <stop offset="50%" stop-color="#c4a774"/>
+      <stop offset="100%" stop-color="#967443"/>
     </linearGradient>
-    <!-- Spectral Turquoise Gem (upper-left lit radial, r=78%) -->
-    <radialGradient id="wb-gem" cx="35%" cy="30%" r="76%" fx="28%" fy="24%">
-      <stop offset="0%" stop-color="#c9fff7"/>
-      <stop offset="32%" stop-color="#54cfc2"/>
-      <stop offset="72%" stop-color="#1f6d6c"/>
-      <stop offset="100%" stop-color="#11363c"/>
+    <radialGradient id="recessGlow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#1d1815"/>
+      <stop offset="75%" stop-color="#120d0b"/>
+      <stop offset="100%" stop-color="#090605"/>
     </radialGradient>
-    <!-- Brass Rivet (upper-left lit 5-value sphere) -->
-    <radialGradient id="wb-rivet" cx="34%" cy="30%" r="75%" fx="28%" fy="24%">
-      <stop offset="0%" stop-color="#fff4ce"/>
-      <stop offset="34%" stop-color="#d8a244"/>
-      <stop offset="74%" stop-color="#6e4815"/>
-      <stop offset="100%" stop-color="#3d240b"/>
-    </radialGradient>
-    <!-- Clipped subtle leather grain texture -->
-    <filter id="wb-grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-      <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="3" seed="17" stitchTiles="stitch" result="n"/>
-      <feColorMatrix in="n" type="saturate" values="0" result="m"/>
-      <feComponentTransfer in="m" result="s">
-        <feFuncR type="linear" slope="0.28" intercept="0.78"/>
-        <feFuncG type="linear" slope="0.28" intercept="0.78"/>
-        <feFuncB type="linear" slope="0.28" intercept="0.78"/>
-      </feComponentTransfer>
-      <feBlend in="SourceGraphic" in2="s" mode="multiply" result="b"/>
-      <feComposite in="b" in2="SourceAlpha" operator="in"/>
-    </filter>
-    <!-- Tight drop shadow with cool plum tint -->
-    <filter id="wb-shadow" x="-8%" y="-10%" width="116%" height="126%">
-      <feGaussianBlur in="SourceAlpha" stdDeviation="2.6" result="bl"/>
-      <feOffset in="bl" dx="1.5" dy="3" result="of"/>
-      <feFlood flood-color="#130912" flood-opacity="0.55"/>
-      <feComposite in2="of" operator="in" result="sh"/>
-      <feMerge><feMergeNode in="sh"/><feMergeNode in="SourceGraphic"/></feMerge>
+    <filter id="dropShadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#080403" flood-opacity="0.75"/>
     </filter>
   </defs>
-  <g id="bandolier-chassis" filter="url(#wb-shadow)">
-    <!-- Asymmetric mirrored bevel: slanted upper-left face keeps center viewport open! -->
-    <path d="M18,72 L58,27 C66,16 78,8 92,8 L330,8 C343,8 352,13 352,24 L356,114 C356,122 352,128 344,128 L34,128 C25,128 18,125 16,118 L12,102 C10,90 11,80 18,72 Z" fill="url(#wb-iron)" stroke="#120a09" stroke-width="2.2"/>
-    <path d="M25,74 L64,29 C72,19 83,12 95,12 L329,12 C340,12 348,17 348,26 L351,112 C351,119 348,123 342,123 L38,123 C30,123 24,121 23,115 L20,100 C18,90 19,81 25,74 Z" fill="url(#wb-leather)" filter="url(#wb-grain)" stroke="#1b0e09" stroke-width="1.4"/>
-    <!-- Saddle stitch contour -->
-    <path d="M32,77 L71,33 C78,24 88,18 98,18 L327,18 C337,18 343,22 343,29 L345,110 C345,115 343,118 339,118 L41,118 C35,118 31,116 30,112 L27,98 C26,90 27,83 32,77 Z" fill="none" stroke="#c89f6d" stroke-width="1.15" stroke-dasharray="5.5 4.2" stroke-linecap="round" opacity="0.62"/>
-  </g>
 
-  <g id="cylinder-well-and-ammo-bay">
-    <!-- Sculpted engraved-brass circular revolver cylinder housing on left -->
-    <circle cx="72" cy="76" r="36" fill="url(#wb-brass)" stroke="#160d09" stroke-width="1.8"/>
-    <circle cx="72" cy="76" r="31" fill="url(#wb-iron)" stroke="#24160e" stroke-width="1.2"/>
-    <circle cx="72" cy="76" r="27" fill="#130b0a" stroke="#7d551e" stroke-width="1"/>
-    <!-- Subtle cardinal sight notches around brass cylinder ring -->
-    <path d="M72,41 L72,46 M72,106 L72,111 M37,76 L42,76 M102,76 L107,76" stroke="#fff0c0" stroke-width="1.4" opacity="0.7"/>
-    <!-- Recessed dark readout plate for weapon name, large ammo counter & chamber dots -->
-    <path d="M118,34 L336,34 C340,34 342,37 342,41 L342,110 C342,114 340,116 336,116 L118,116 C114,116 112,114 112,110 L112,41 C112,37 114,34 118,34 Z" fill="url(#wb-leather-dark)" stroke="url(#wb-brass)" stroke-width="1.6"/>
-    <line x1="120" y1="36" x2="334" y2="36" stroke="#f5d27e" stroke-width="0.7" opacity="0.45"/>
-    <!-- Divider rule inside ammo bay separating count from chamber strip -->
-    <line x1="122" y1="88" x2="332" y2="88" stroke="#7c5321" stroke-width="1" opacity="0.65"/>
-  </g>
-
-  <g id="deadeye-bandolier-top-loops">
-    <!-- Slanted upper-left brass reinforcement strap -->
-    <path d="M96,6 L80,6 C70,6 61,12 54,21 L14,67 L22,74 L62,27 C68,20 75,15 84,15 L96,15 Z" fill="url(#wb-brass)" stroke="#160d09" stroke-width="1.3"/>
-    <!-- Top leather & brass Deadeye charge rack housing -->
-    <path d="M108,4 L318,4 L326,14 L316,26 L110,26 L100,14 Z" fill="url(#wb-iron)" stroke="url(#wb-brass)" stroke-width="1.5"/>
-    <!-- Top-right engraved brass corner clasp -->
-    <path d="M355,40 L355,18 C355,10 348,6 338,6 L308,6 L316,14 L337,14 C343,14 347,17 347,23 L347,34 Z" fill="url(#wb-brass)" stroke="#160d09" stroke-width="1.3"/>
-    <!-- Bottom brass corner shoes -->
-    <path d="M356,98 L348,104 L348,115 C348,119 345,122 340,122 L310,122 L318,129 L344,129 C352,129 356,124 356,116 Z" fill="url(#wb-brass)" stroke="#160d09" stroke-width="1.2"/>
-    <path d="M16,96 L10,102 L14,119 C16,126 23,129 32,129 L64,129 L56,122 L33,122 C28,122 24,120 23,115 Z" fill="url(#wb-brass)" stroke="#160d09" stroke-width="1.2"/>
-    <!-- Stud rivets & turquoise diamond -->
-    <circle cx="342" cy="18" r="3.4" fill="url(#wb-rivet)" stroke="#1a0f09" stroke-width="0.9"/>
-    <circle cx="79" cy="17" r="3.4" fill="url(#wb-rivet)" stroke="#1a0f09" stroke-width="0.9"/>
-    <circle cx="27" cy="114" r="3.2" fill="url(#wb-rivet)" stroke="#1a0f09" stroke-width="0.9"/>
-    <circle cx="343" cy="115" r="3.2" fill="url(#wb-rivet)" stroke="#1a0f09" stroke-width="0.9"/>
-    <path d="M326,14 L332,9 L338,14 L332,19 Z" fill="url(#wb-gem)" stroke="#23140b" stroke-width="1"/>
-  </g>
+  <!-- Outer Forged Iron Backing -->
+  <path d="M 22,6 L 384,6 L 396,20 L 396,118 L 384,130 L 22,130 L 6,116 L 6,22 Z"
+        fill="url(#ironGrad)" stroke="#120b08" stroke-width="2.5" filter="url(#dropShadow)"/>
+  <!-- Main Stitched Saddle Leather Body -->
+  <path d="M 26,10 L 380,10 L 391,23 L 391,114 L 380,125 L 26,125 L 11,112 L 11,25 Z"
+        fill="url(#leatherGrad)" stroke="#160e0b" stroke-width="1.8"/>
+  <!-- Hand-Stitched Perimeter -->
+  <path d="M 29,14 L 377,14 L 387,25 L 387,111 L 377,121 L 29,121 L 16,109 L 16,27 Z"
+        fill="none" stroke="#c89f6d" stroke-width="1.2" stroke-dasharray="5,3.5" opacity="0.72"/>
+  <!-- Recessed Gunsmith's Cylinder Housing (Right Side) -->
+  <circle cx="332" cy="68" r="46" fill="url(#recessGlow)" stroke="url(#brassBevel)" stroke-width="2.4"/>
+  <circle cx="332" cy="68" r="41" fill="none" stroke="#5c3b10" stroke-width="1.1" stroke-dasharray="3,4"/>
+  <circle cx="332" cy="68" r="35" fill="none" stroke="#2f241c" stroke-width="1"/>
+  <!-- Brass Nameplate & Caliber Channel (Left Side) -->
+  <path d="M 26,17 L 274,17 L 280,23 L 280,38 L 274,43 L 26,43 L 20,38 L 20,23 Z"
+        fill="url(#leatherDark)" stroke="url(#brassBevel)" stroke-width="1.4"/>
+  <!-- Recessed Ammo Tally Well -->
+  <path d="M 24,49 L 276,49 L 281,54 L 281,92 L 276,97 L 24,97 L 19,92 L 19,54 Z"
+        fill="url(#recessGlow)" stroke="#6e4a1b" stroke-width="1.3"/>
+  <!-- Engraved Brass Divider -->
+  <line x1="24" y1="103" x2="276" y2="103" stroke="url(#brassGrad)" stroke-width="1.4" opacity="0.8"/>
+  <!-- Corner Rivets -->
+  <g class="rivet"><circle cx="20" cy="18" r="3.9" fill="#140b07"/><circle cx="20" cy="18" r="2.8" fill="url(#brassBevel)" stroke="#160e0b" stroke-width="0.9"/><circle cx="19.2" cy="17.2" r="1.008" fill="#fff1c4" opacity="0.75"/></g>
+  <g class="rivet"><circle cx="382" cy="18" r="3.9" fill="#140b07"/><circle cx="382" cy="18" r="2.8" fill="url(#brassBevel)" stroke="#160e0b" stroke-width="0.9"/><circle cx="381.2" cy="17.2" r="1.008" fill="#fff1c4" opacity="0.75"/></g>
+  <g class="rivet"><circle cx="20" cy="118" r="3.9" fill="#140b07"/><circle cx="20" cy="118" r="2.8" fill="url(#brassBevel)" stroke="#160e0b" stroke-width="0.9"/><circle cx="19.2" cy="117.2" r="1.008" fill="#fff1c4" opacity="0.75"/></g>
+  <g class="rivet"><circle cx="382" cy="118" r="3.9" fill="#140b07"/><circle cx="382" cy="118" r="2.8" fill="url(#brassBevel)" stroke="#160e0b" stroke-width="0.9"/><circle cx="381.2" cy="117.2" r="1.008" fill="#fff1c4" opacity="0.75"/></g>
 </svg>
