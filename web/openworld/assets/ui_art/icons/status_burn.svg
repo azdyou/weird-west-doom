@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <defs>
+    <linearGradient id="statusbu-brass" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#fff0c0"/>
+      <stop offset="32%" stop-color="#e0aa48"/>
+      <stop offset="76%" stop-color="#96631c"/>
+      <stop offset="100%" stop-color="#5a3810"/>
+    </linearGradient>
+    <linearGradient id="statusbu-iron" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#9ca5b0"/>
+      <stop offset="38%" stop-color="#545b66"/>
+      <stop offset="82%" stop-color="#2a2d36"/>
+      <stop offset="100%" stop-color="#181922"/>
+    </linearGradient>
+    <linearGradient id="statusbu-leather" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#9c6238"/>
+      <stop offset="45%" stop-color="#683b1e"/>
+      <stop offset="100%" stop-color="#32180e"/>
+    </linearGradient>
+    <linearGradient id="statusbu-crimson" x1="0.15" y1="0.05" x2="0.85" y2="0.95">
+      <stop offset="0%" stop-color="#ff8a73"/>
+      <stop offset="35%" stop-color="#d43d32"/>
+      <stop offset="82%" stop-color="#7c1c1e"/>
+      <stop offset="100%" stop-color="#481016"/>
+    </linearGradient>
+    <linearGradient id="statusbu-turq" x1="0.15" y1="0.05" x2="0.85" y2="0.95">
+      <stop offset="0%" stop-color="#ccfff6"/>
+      <stop offset="38%" stop-color="#4dc9bc"/>
+      <stop offset="85%" stop-color="#1c6466"/>
+      <stop offset="100%" stop-color="#10363e"/>
+    </linearGradient>
+    <linearGradient id="statusbu-parch" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#f5e6c4"/>
+      <stop offset="55%" stop-color="#d6b989"/>
+      <stop offset="100%" stop-color="#947144"/>
+    </linearGradient>
+    <linearGradient id="statusbu-wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#b87e48"/>
+      <stop offset="55%" stop-color="#784923"/>
+      <stop offset="100%" stop-color="#422411"/>
+    </linearGradient>
+    
+  </defs>
+  <g id="icon-status_burn" stroke="#160e0b" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+
+    <path d="M24,5 C29,13 38,18 37,30 C36.5,37 31,42 24,42 C16,42 11,36 11,29 C11,22 15,18 18,14 C18,19 20,21 22,18 C23,13 21,9 24,5 Z" fill="url(#statusbu-crimson)"/>
+    <path d="M24,20 C27,25 30,28 29,34 C28.5,37.5 26.5,39.5 24,39.5 C21,39.5 19,37 19,33.5 C19,29 22,25 24,20 Z" fill="url(#statusbu-brass)" stroke-width="1.2"/>
+
+  </g>
+</svg>

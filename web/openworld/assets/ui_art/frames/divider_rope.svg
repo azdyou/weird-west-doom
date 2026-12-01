@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 18" width="420" height="18">
+  <defs>
+    <linearGradient id="rp-brass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff0c0"/>
+      <stop offset="35%" stop-color="#d6a042"/>
+      <stop offset="100%" stop-color="#6b4414"/>
+    </linearGradient>
+    <pattern id="rp-braid" width="18" height="12" patternUnits="userSpaceOnUse">
+      <path d="M0,10 C4,2 10,2 14,10 M9,10 C13,2 18,2 22,10" fill="none" stroke="#c89e64" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M0,10 C4,2 10,2 14,10" fill="none" stroke="#5c3b1c" stroke-width="1" opacity="0.7"/>
+    </pattern>
+  </defs>
+  <g id="rope-divider">
+    <rect x="26" y="4" width="368" height="10" rx="5" fill="#462c14" stroke="#160d0a" stroke-width="1.3"/>
+    <rect x="28" y="4" width="364" height="10" rx="5" fill="url(#rp-braid)"/>
+    <!-- Brass end ferrules -->
+    <path d="M4,9 L18,3 L32,3 L32,15 L18,15 Z" fill="url(#rp-brass)" stroke="#160d0a" stroke-width="1.2"/>
+    <path d="M416,9 L402,3 L388,3 L388,15 L402,15 Z" fill="url(#rp-brass)" stroke="#160d0a" stroke-width="1.2"/>
+    <!-- Center engraved brass clasp diamond -->
+    <polygon points="210,1 224,9 210,17 196,9" fill="url(#rp-brass)" stroke="#160d0a" stroke-width="1.2"/>
+    <polygon points="210,5 215,9 210,13 205,9" fill="#48c4b8" stroke="#160d0a" stroke-width="0.9"/>
+  </g>
+</svg>

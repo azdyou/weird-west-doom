@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 372 144" width="372" height="144">
+  <defs>
+    <!-- Saddle leather: warm upper-left key light -> deep plum-umber shadow -->
+    <linearGradient id="vp-leather" x1="0.12" y1="0.05" x2="0.88" y2="0.95">
+      <stop offset="0%" stop-color="#613920"/>
+      <stop offset="28%" stop-color="#452715"/>
+      <stop offset="70%" stop-color="#2c170e"/>
+      <stop offset="100%" stop-color="#1c0e0c"/>
+    </linearGradient>
+    <linearGradient id="vp-leather-dark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#180d0b"/>
+      <stop offset="50%" stop-color="#25140e"/>
+      <stop offset="100%" stop-color="#150b0a"/>
+    </linearGradient>
+    <!-- Engraved Brass: 6-stop metallic specular gradient (draw-better-svg effects.md) -->
+    <linearGradient id="vp-brass" x1="0.08" y1="0.0" x2="0.92" y2="1.0">
+      <stop offset="0%" stop-color="#fff0c2"/>
+      <stop offset="18%" stop-color="#e4b456"/>
+      <stop offset="44%" stop-color="#b47f2a"/>
+      <stop offset="68%" stop-color="#7c5218"/>
+      <stop offset="86%" stop-color="#c9953c"/>
+      <stop offset="100%" stop-color="#5a3912"/>
+    </linearGradient>
+    <linearGradient id="vp-brass-v" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fce8b0"/>
+      <stop offset="24%" stop-color="#d6a244"/>
+      <stop offset="62%" stop-color="#875a1c"/>
+      <stop offset="100%" stop-color="#523310"/>
+    </linearGradient>
+    <!-- Forged Dark Iron -->
+    <linearGradient id="vp-iron" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0%" stop-color="#59606c"/>
+      <stop offset="35%" stop-color="#31353e"/>
+      <stop offset="82%" stop-color="#1d2028"/>
+      <stop offset="100%" stop-color="#14141c"/>
+    </linearGradient>
+    <!-- Aged Parchment -->
+    <linearGradient id="vp-parch" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#ebd8b3"/>
+      <stop offset="48%" stop-color="#d7bc8e"/>
+      <stop offset="88%" stop-color="#b99664"/>
+      <stop offset="100%" stop-color="#9c7848"/>
+    </linearGradient>
+    <!-- Spectral Turquoise Gem (upper-left lit radial, r=78%) -->
+    <radialGradient id="vp-gem" cx="35%" cy="30%" r="76%" fx="28%" fy="24%">
+      <stop offset="0%" stop-color="#c9fff7"/>
+      <stop offset="32%" stop-color="#54cfc2"/>
+      <stop offset="72%" stop-color="#1f6d6c"/>
+      <stop offset="100%" stop-color="#11363c"/>
+    </radialGradient>
+    <!-- Brass Rivet (upper-left lit 5-value sphere) -->
+    <radialGradient id="vp-rivet" cx="34%" cy="30%" r="75%" fx="28%" fy="24%">
+      <stop offset="0%" stop-color="#fff4ce"/>
+      <stop offset="34%" stop-color="#d8a244"/>
+      <stop offset="74%" stop-color="#6e4815"/>
+      <stop offset="100%" stop-color="#3d240b"/>
+    </radialGradient>
+    <!-- Clipped subtle leather grain texture -->
+    <filter id="vp-grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="3" seed="17" stitchTiles="stitch" result="n"/>
+      <feColorMatrix in="n" type="saturate" values="0" result="m"/>
+      <feComponentTransfer in="m" result="s">
+        <feFuncR type="linear" slope="0.28" intercept="0.78"/>
+        <feFuncG type="linear" slope="0.28" intercept="0.78"/>
+        <feFuncB type="linear" slope="0.28" intercept="0.78"/>
+      </feComponentTransfer>
+      <feBlend in="SourceGraphic" in2="s" mode="multiply" result="b"/>
+      <feComposite in="b" in2="SourceAlpha" operator="in"/>
+    </filter>
+    <!-- Tight drop shadow with cool plum tint -->
+    <filter id="vp-shadow" x="-8%" y="-10%" width="116%" height="126%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="2.6" result="bl"/>
+      <feOffset in="bl" dx="1.5" dy="3" result="of"/>
+      <feFlood flood-color="#130912" flood-opacity="0.55"/>
+      <feComposite in2="of" operator="in" result="sh"/>
+      <feMerge><feMergeNode in="sh"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <!-- Layer 1: Sculpted Asymmetric Saddle-Leather Backing (NOT a rectangle!) -->
+  <g id="leather-body" filter="url(#vp-shadow)">
+    <!-- Curved iron under-chassis -->
+    <path d="M12,24 C12,13 21,8 34,8 L272,8 C286,8 298,16 306,27 L346,72 C353,80 354,90 352,102 L348,118 C346,125 339,128 330,128 L20,128 C12,128 8,122 8,114 Z" fill="url(#vp-iron)" stroke="#120a09" stroke-width="2.2"/>
+    <!-- Tooled saddle-leather body inset -->
+    <path d="M16,26 C16,17 24,12 35,12 L269,12 C281,12 292,19 300,29 L339,74 C345,81 346,90 344,100 L341,115 C340,121 334,123 326,123 L22,123 C16,123 13,119 13,112 Z" fill="url(#vp-leather)" filter="url(#vp-grain)" stroke="#1b0e09" stroke-width="1.4"/>
+    <!-- Saddle-stitching running neatly along inner leather contour -->
+    <path d="M21,29 C21,22 27,18 37,18 L266,18 C276,18 286,24 293,33 L332,77 C337,83 338,90 337,98 L334,112 C333,116 329,118 323,118 L25,118 C21,118 19,115 19,110 Z" fill="none" stroke="#c89f6d" stroke-width="1.15" stroke-dasharray="5.5 4.2" stroke-linecap="round" opacity="0.62"/>
+  </g>
+
+  <!-- Layer 2: Folded Stitched Leather Saddle-Pouch Flap on Left + Parchment Ledger Tab -->
+  <g id="saddle-pouch-and-wells">
+    <!-- Recessed burnt-leather HP & Armor readout bay (HND inspired diegetic cutout, 100% original silhouette!) -->
+    <path d="M26,34 L144,34 C148,34 150,37 150,41 L150,74 C150,78 148,81 144,81 L26,81 C22,81 20,78 20,74 L20,41 C20,37 22,34 26,34 Z" fill="url(#vp-leather-dark)" stroke="url(#vp-brass)" stroke-width="1.6"/>
+    <path d="M158,34 L274,34 C278,34 281,37 281,41 L281,74 C281,78 278,81 274,81 L158,81 C154,81 152,78 152,74 L152,41 C152,37 154,34 158,34 Z" fill="url(#vp-leather-dark)" stroke="url(#vp-brass)" stroke-width="1.6"/>
+    <!-- Subtle warm upper bevel highlights inside readout windows -->
+    <line x1="26" y1="36" x2="144" y2="36" stroke="#f5d27e" stroke-width="0.7" opacity="0.45"/>
+    <line x1="158" y1="36" x2="274" y2="36" stroke="#f5d27e" stroke-width="0.7" opacity="0.45"/>
+    <!-- Lower braided rawhide & iron rail for the 3 survival needs + purse/souls -->
+    <path d="M22,88 L328,88 C332,88 334,91 334,95 L332,111 C331,114 328,116 324,116 L24,116 C20,116 18,113 18,109 L18,93 C18,90 20,88 22,88 Z" fill="#170c0a" fill-opacity="0.78" stroke="#7c5321" stroke-width="1.1"/>
+  </g>
+
+  <!-- Layer 3: Engraved Brass Corner Clasps, Filigree Crest & Turquoise Rivets -->
+  <g id="brass-hardware">
+    <!-- Top-left corner engraved brass bracket -->
+    <path d="M9,40 L9,18 C9,10 16,6 26,6 L62,6 L54,14 L27,14 C21,14 17,17 17,23 L17,34 Z" fill="url(#vp-brass)" stroke="#160d09" stroke-width="1.3"/>
+    <!-- Top engraved brass nameplate bar with restrained occult diamond emblem -->
+    <path d="M68,5 L234,5 L242,14 L232,25 L70,25 L60,14 Z" fill="url(#vp-iron)" stroke="url(#vp-brass)" stroke-width="1.5"/>
+    <path d="M68,8 L234,8" stroke="#fae0a0" stroke-width="0.8" opacity="0.6"/>
+    <!-- Slanted upper-right brass strap reinforcing angled bevel -->
+    <path d="M268,6 L284,6 C294,6 303,12 310,21 L350,67 L342,74 L302,27 C296,20 289,15 280,15 L268,15 Z" fill="url(#vp-brass)" stroke="#160d09" stroke-width="1.3"/>
+    <!-- Bottom-left brass boot corner -->
+    <path d="M8,98 L16,104 L16,115 C16,119 19,122 24,122 L54,122 L46,129 L20,129 C12,129 8,124 8,116 Z" fill="url(#vp-brass)" stroke="#160d09" stroke-width="1.2"/>
+    <!-- Bottom-right brass shoe -->
+    <path d="M348,96 L354,102 L350,119 C348,126 341,129 332,129 L300,129 L308,122 L331,122 C336,122 340,120 341,115 Z" fill="url(#vp-brass)" stroke="#160d09" stroke-width="1.2"/>
+    <!-- Brass stud rivets -->
+    <circle cx="22" cy="18" r="3.4" fill="url(#vp-rivet)" stroke="#1a0f09" stroke-width="0.9"/>
+    <circle cx="285" cy="17" r="3.4" fill="url(#vp-rivet)" stroke="#1a0f09" stroke-width="0.9"/>
+    <circle cx="337" cy="114" r="3.2" fill="url(#vp-rivet)" stroke="#1a0f09" stroke-width="0.9"/>
+    <circle cx="21" cy="115" r="3.2" fill="url(#vp-rivet)" stroke="#1a0f09" stroke-width="0.9"/>
+    <!-- Restrained spectral turquoise inlaid cabochon gems flanking the top bar -->
+    <path d="M51,14 L57,9 L63,14 L57,19 Z" fill="url(#vp-gem)" stroke="#23140b" stroke-width="1"/>
+    <path d="M239,14 L245,9 L251,14 L245,19 Z" fill="url(#vp-gem)" stroke="#23140b" stroke-width="1"/>
+  </g>
+</svg>

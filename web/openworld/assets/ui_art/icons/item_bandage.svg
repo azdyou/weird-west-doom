@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <defs>
+    <linearGradient id="itemband-brass" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#fff0c0"/>
+      <stop offset="32%" stop-color="#e0aa48"/>
+      <stop offset="76%" stop-color="#96631c"/>
+      <stop offset="100%" stop-color="#5a3810"/>
+    </linearGradient>
+    <linearGradient id="itemband-iron" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#9ca5b0"/>
+      <stop offset="38%" stop-color="#545b66"/>
+      <stop offset="82%" stop-color="#2a2d36"/>
+      <stop offset="100%" stop-color="#181922"/>
+    </linearGradient>
+    <linearGradient id="itemband-leather" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#9c6238"/>
+      <stop offset="45%" stop-color="#683b1e"/>
+      <stop offset="100%" stop-color="#32180e"/>
+    </linearGradient>
+    <linearGradient id="itemband-crimson" x1="0.15" y1="0.05" x2="0.85" y2="0.95">
+      <stop offset="0%" stop-color="#ff8a73"/>
+      <stop offset="35%" stop-color="#d43d32"/>
+      <stop offset="82%" stop-color="#7c1c1e"/>
+      <stop offset="100%" stop-color="#481016"/>
+    </linearGradient>
+    <linearGradient id="itemband-turq" x1="0.15" y1="0.05" x2="0.85" y2="0.95">
+      <stop offset="0%" stop-color="#ccfff6"/>
+      <stop offset="38%" stop-color="#4dc9bc"/>
+      <stop offset="85%" stop-color="#1c6466"/>
+      <stop offset="100%" stop-color="#10363e"/>
+    </linearGradient>
+    <linearGradient id="itemband-parch" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#f5e6c4"/>
+      <stop offset="55%" stop-color="#d6b989"/>
+      <stop offset="100%" stop-color="#947144"/>
+    </linearGradient>
+    <linearGradient id="itemband-wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#b87e48"/>
+      <stop offset="55%" stop-color="#784923"/>
+      <stop offset="100%" stop-color="#422411"/>
+    </linearGradient>
+    
+  </defs>
+  <g id="icon-item_bandage" stroke="#160e0b" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+
+    <!-- Rolled apothecary gauze wrap with trailing cloth & crimson medical cross -->
+    <path d="M18,37 L40,37 L42,27 L24,27 Z" fill="url(#itemband-parch)"/>
+    <path d="M10,16 L28,11 C34,11 36,20 34,27 C32,33 27,37 21,37 L10,33 Z" fill="url(#itemband-parch)"/>
+    <ellipse cx="14" cy="24.5" rx="7.5" ry="11" fill="#e8d6b2"/>
+    <ellipse cx="14" cy="24.5" rx="3.2" ry="5" fill="#7c5d3a" stroke-width="1.3"/>
+    <path d="M26,18 L30,18 L30,22 L34,22 L34,26 L30,26 L30,30 L26,30 L26,26 L22,26 L22,22 L26,22 Z" fill="url(#itemband-crimson)" stroke-width="1.1"/>
+
+  </g>
+</svg>

@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -4 520 144" width="520" height="144">
+  <defs>
+    <!-- Saddle leather: warm upper-left key light -> deep plum-umber shadow -->
+    <linearGradient id="mc-leather" x1="0.12" y1="0.05" x2="0.88" y2="0.95">
+      <stop offset="0%" stop-color="#613920"/>
+      <stop offset="28%" stop-color="#452715"/>
+      <stop offset="70%" stop-color="#2c170e"/>
+      <stop offset="100%" stop-color="#1c0e0c"/>
+    </linearGradient>
+    <linearGradient id="mc-leather-dark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#180d0b"/>
+      <stop offset="50%" stop-color="#25140e"/>
+      <stop offset="100%" stop-color="#150b0a"/>
+    </linearGradient>
+    <!-- Engraved Brass: 6-stop metallic specular gradient (draw-better-svg effects.md) -->
+    <linearGradient id="mc-brass" x1="0.08" y1="0.0" x2="0.92" y2="1.0">
+      <stop offset="0%" stop-color="#fff0c2"/>
+      <stop offset="18%" stop-color="#e4b456"/>
+      <stop offset="44%" stop-color="#b47f2a"/>
+      <stop offset="68%" stop-color="#7c5218"/>
+      <stop offset="86%" stop-color="#c9953c"/>
+      <stop offset="100%" stop-color="#5a3912"/>
+    </linearGradient>
+    <linearGradient id="mc-brass-v" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fce8b0"/>
+      <stop offset="24%" stop-color="#d6a244"/>
+      <stop offset="62%" stop-color="#875a1c"/>
+      <stop offset="100%" stop-color="#523310"/>
+    </linearGradient>
+    <!-- Forged Dark Iron -->
+    <linearGradient id="mc-iron" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0%" stop-color="#59606c"/>
+      <stop offset="35%" stop-color="#31353e"/>
+      <stop offset="82%" stop-color="#1d2028"/>
+      <stop offset="100%" stop-color="#14141c"/>
+    </linearGradient>
+    <!-- Aged Parchment -->
+    <linearGradient id="mc-parch" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#ebd8b3"/>
+      <stop offset="48%" stop-color="#d7bc8e"/>
+      <stop offset="88%" stop-color="#b99664"/>
+      <stop offset="100%" stop-color="#9c7848"/>
+    </linearGradient>
+    <!-- Spectral Turquoise Gem (upper-left lit radial, r=78%) -->
+    <radialGradient id="mc-gem" cx="35%" cy="30%" r="76%" fx="28%" fy="24%">
+      <stop offset="0%" stop-color="#c9fff7"/>
+      <stop offset="32%" stop-color="#54cfc2"/>
+      <stop offset="72%" stop-color="#1f6d6c"/>
+      <stop offset="100%" stop-color="#11363c"/>
+    </radialGradient>
+    <!-- Brass Rivet (upper-left lit 5-value sphere) -->
+    <radialGradient id="mc-rivet" cx="34%" cy="30%" r="75%" fx="28%" fy="24%">
+      <stop offset="0%" stop-color="#fff4ce"/>
+      <stop offset="34%" stop-color="#d8a244"/>
+      <stop offset="74%" stop-color="#6e4815"/>
+      <stop offset="100%" stop-color="#3d240b"/>
+    </radialGradient>
+    <!-- Clipped subtle leather grain texture -->
+    <filter id="mc-grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="3" seed="17" stitchTiles="stitch" result="n"/>
+      <feColorMatrix in="n" type="saturate" values="0" result="m"/>
+      <feComponentTransfer in="m" result="s">
+        <feFuncR type="linear" slope="0.28" intercept="0.78"/>
+        <feFuncG type="linear" slope="0.28" intercept="0.78"/>
+        <feFuncB type="linear" slope="0.28" intercept="0.78"/>
+      </feComponentTransfer>
+      <feBlend in="SourceGraphic" in2="s" mode="multiply" result="b"/>
+      <feComposite in="b" in2="SourceAlpha" operator="in"/>
+    </filter>
+    <!-- Tight drop shadow with cool plum tint -->
+    <filter id="mc-shadow" x="-8%" y="-10%" width="116%" height="126%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="2.6" result="bl"/>
+      <feOffset in="bl" dx="1.5" dy="3" result="of"/>
+      <feFlood flood-color="#130912" flood-opacity="0.55"/>
+      <feComposite in2="of" operator="in" result="sh"/>
+      <feMerge><feMergeNode in="sh"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g id="menu-crest" filter="url(#mc-shadow)">
+    <!-- Winged filigree brass scroll bars extending left & right -->
+    <path d="M26,74 C68,66 112,56 178,64 L178,70 C116,66 72,74 36,80 Z" fill="url(#mc-brass)" stroke="#180e0a" stroke-width="1.2"/>
+    <path d="M494,74 C452,66 408,56 342,64 L342,70 C404,66 448,74 484,80 Z" fill="url(#mc-brass)" stroke="#180e0a" stroke-width="1.2"/>
+    <path d="M62,88 C102,84 136,78 184,82" fill="none" stroke="#c8943c" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M458,88 C418,84 384,78 336,82" fill="none" stroke="#c8943c" stroke-width="1.5" stroke-linecap="round"/>
+
+    <!-- Crossed hand-drawn frontier peacemaker silhouettes behind central medallion -->
+    <g id="crossed-revolvers" stroke="#160c0a" stroke-width="1.5" stroke-linejoin="round">
+      <!-- Left-to-right revolver -->
+      <g transform="translate(260,68) rotate(-26)">
+        <path d="M-76,-7 L18,-7 L18,2 L-16,2 L-22,12 L-38,12 L-48,30 L-62,28 L-52,4 L-76,1 Z" fill="url(#mc-iron)"/>
+        <rect x="-44" y="-8" width="22" height="14" rx="2" fill="url(#mc-brass)"/>
+        <path d="M-52,4 L-62,28 L-48,30 L-38,10 Z" fill="url(#mc-leather)"/>
+      </g>
+      <!-- Right-to-left revolver -->
+      <g transform="translate(260,68) scale(-1,1) rotate(-26)">
+        <path d="M-76,-7 L18,-7 L18,2 L-16,2 L-22,12 L-38,12 L-48,30 L-62,28 L-52,4 L-76,1 Z" fill="url(#mc-iron)"/>
+        <rect x="-44" y="-8" width="22" height="14" rx="2" fill="url(#mc-brass)"/>
+        <path d="M-52,4 L-62,28 L-48,30 L-38,10 Z" fill="url(#mc-leather)"/>
+      </g>
+    </g>
+
+    <!-- Central Engraved Brass & Occult Eclipse Medallion + Stylized Weathered Longhorn Skull -->
+    <circle cx="260" cy="66" r="46" fill="url(#mc-iron)" stroke="url(#mc-brass)" stroke-width="3.2"/>
+    <circle cx="260" cy="66" r="39" fill="none" stroke="#9e7028" stroke-width="1" stroke-dasharray="4 3"/>
+    <!-- Subtle occult sunrays behind skull -->
+    <path d="M260,12 L264,22 L256,22 Z M260,120 L264,110 L256,110 Z M206,66 L216,62 L216,70 Z M314,66 L304,62 L304,70 Z" fill="url(#mc-brass)" stroke="#180d09" stroke-width="0.9"/>
+
+    <!-- Sculpted anatomical weathered longhorn steer skull (flared cheekbones, sweeping curved horns, deep orbits) -->
+    <g id="longhorn-skull" transform="translate(260, 68)" stroke="#180e0a" stroke-linejoin="round" stroke-linecap="round">
+      <!-- Sweeping ribbed longhorns flaring outward & gracefully upward -->
+      <path d="M-18,-15 C-36,-19 -54,-28 -72,-44 C-75,-46 -78,-43 -75,-38 C-62,-18 -42,-7 -22,-3 Z" fill="url(#mc-parch)" stroke-width="1.6"/>
+      <path d="M18,-15 C36,-19 54,-28 72,-44 C75,-46 78,-43 75,-38 C62,-18 42,-7 22,-3 Z" fill="url(#mc-parch)" stroke-width="1.6"/>
+      <!-- Horn growth rings -->
+      <path d="M-36,-16 L-41,-8 M-50,-23 L-54,-15 M36,-16 L41,-8 M50,-23 L54,-15" fill="none" stroke="#805d34" stroke-width="1.3"/>
+      <!-- Cranium, flared zygomatic arches & long tapered muzzle -->
+      <path d="M-19,-18 C-9,-22 9,-22 19,-18 L24,-6 L29,3 C27,9 20,13 15,17 L10,33 C6,37 2,38 0,38 C-2,38 -6,37 -10,33 L-15,17 C-20,13 -27,9 -29,3 L-24,-6 Z" fill="url(#mc-parch)" stroke-width="1.8"/>
+      <!-- Brow ridge & carved bone plane shadows -->
+      <path d="M-18,-6 L0,-3 L18,-6" fill="none" stroke="#8f6c42" stroke-width="1.3"/>
+      <path d="M-13,12 L-8,28 M13,12 L8,28" fill="none" stroke="#9e7a4e" stroke-width="1.1"/>
+      <path d="M-1,-18 L1,-11 L-2,-5" fill="none" stroke="#422616" stroke-width="1.1"/>
+      <!-- Deep angled hollow eye orbits -->
+      <path d="M-21,1 C-17,-3 -10,0 -8,7 C-12,11 -19,9 -21,1 Z" fill="#160c0b" stroke-width="1.2"/>
+      <path d="M21,1 C17,-3 10,0 8,7 C12,11 19,9 21,1 Z" fill="#160c0b" stroke-width="1.2"/>
+      <!-- Sculpted inverted-heart nasal cleft -->
+      <path d="M0,14 C4,19 5,25 2,28 C0,29 0,25 0,25 C0,25 0,29 -2,28 C-5,25 -4,19 0,14 Z" fill="#160c0b" stroke-width="1"/>
+      <!-- Restrained spectral turquoise star-gem inlaid on brow -->
+      <path d="M0,-16 L4,-10.5 L0,-5 L-4,-10.5 Z" fill="url(#mc-gem)" stroke="#1a0e0a" stroke-width="1"/>
+    </g>
+
+    <!-- Flanking rivets along wing tips -->
+    <circle cx="48" cy="74" r="3.4" fill="url(#mc-rivet)" stroke="#180e0a" stroke-width="0.9"/>
+    <circle cx="472" cy="74" r="3.4" fill="url(#mc-rivet)" stroke="#180e0a" stroke-width="0.9"/>
+  </g>
+</svg>

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="ld-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b0914"/>
+      <stop offset="55%" stop-color="#1c1428"/>
+      <stop offset="100%" stop-color="#361c22"/>
+    </linearGradient>
+    <radialGradient id="ld-fireglow" cx="50%" cy="74%" r="48%">
+      <stop offset="0%" stop-color="#ffba54" stop-opacity="0.72"/>
+      <stop offset="35%" stop-color="#c95a22" stop-opacity="0.34"/>
+      <stop offset="72%" stop-color="#3d171a" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#0e0910" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ld-flame-outer" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#c93b1a"/>
+      <stop offset="55%" stop-color="#f28c28"/>
+      <stop offset="100%" stop-color="#ffe285"/>
+    </linearGradient>
+    <linearGradient id="ld-flame-core" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#ffba42"/>
+      <stop offset="100%" stop-color="#fff8d6"/>
+    </linearGradient>
+    <filter id="ld-blur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#ld-sky)"/>
+  <!-- Delicate crescent moon & starry frontier sky -->
+  <path d="M510,56 A22,22 0 1,0 532,84 A17,17 0 1,1 510,56 Z" fill="#f2deb0" opacity="0.85"/>
+  <!-- Distant desert mesas under starlight -->
+  <path d="M0,248 C72,226 146,232 214,202 C248,188 286,192 318,212 C384,228 446,196 512,188 C558,182 602,202 640,210 L640,360 L0,360 Z" fill="#18101c"/>
+  <!-- Foreground desert camp ground & warm campfire light pool -->
+  <path d="M0,276 C150,256 320,254 480,262 C560,266 608,262 640,258 L640,360 L0,360 Z" fill="#140c11"/>
+  <rect width="640" height="360" fill="url(#ld-fireglow)"/>
+
+  <!-- Silhouetted Frontier Saddle & Leaning Lever-Action Rifle on Left -->
+  <g fill="#1c1010" stroke="#9e5828" stroke-width="0.9" stroke-opacity="0.55">
+    <path d="M138,292 C142,272 152,262 162,260 C168,268 176,272 186,270 C196,268 202,262 208,268 C214,276 214,288 208,294 Z"/>
+    <path d="M158,262 C156,252 164,250 166,260 Z"/>
+  </g>
+  <!-- Silhouetted Broken Wagon Wheel on Right -->
+  <g transform="translate(490, 272)" stroke="#231312" fill="none">
+    <circle r="38" stroke-width="5"/>
+    <circle r="7" fill="#231312"/>
+    <path d="M-36,0 L36,0 M0,-36 L0,36 M-26,-26 L26,26 M-26,26 L26,-26" stroke-width="2.4"/>
+    <circle r="38" stroke="#c47234" stroke-width="1" stroke-dasharray="30 180" opacity="0.5"/>
+  </g>
+
+  <!-- Stone Campfire Ring & Crossed Split Logs -->
+  <g transform="translate(320, 278)">
+    <ellipse cx="0" cy="14" rx="56" ry="13" fill="#2b140d" opacity="0.8"/>
+    <!-- Stones around hearth -->
+    <ellipse cx="-38" cy="14" rx="11" ry="6" fill="#2a1c19"/>
+    <ellipse cx="-18" cy="20" rx="12" ry="6.5" fill="#32201b"/>
+    <ellipse cx="6" cy="21" rx="13" ry="6.5" fill="#2e1d18"/>
+    <ellipse cx="29" cy="17" rx="11" ry="6" fill="#271916"/>
+    <ellipse cx="42" cy="10" rx="9" ry="5" fill="#211412"/>
+    <!-- Crossed firewood logs -->
+    <path d="M-36,12 L34,-2 L36,6 L-34,20 Z" fill="#3a1d11" stroke="#6e361c" stroke-width="0.8"/>
+    <path d="M-32,-1 L36,13 L33,21 L-35,7 Z" fill="#2d150c" stroke="#5c2b16" stroke-width="0.8"/>
+    <!-- Glowing coal bed -->
+    <ellipse cx="0" cy="11" rx="22" ry="6" fill="#ff7822" filter="url(#ld-blur)" opacity="0.8"/>
+    <!-- Organic curved flame tongues -->
+    <path d="M-20,10 C-24,-10 -12,-24 -8,-42 C-2,-28 2,-18 4,-26 C8,-40 6,-52 10,-62 C18,-44 24,-22 20,10 Z" fill="url(#ld-flame-outer)"/>
+    <path d="M-10,10 C-12,-4 -4,-18 2,-36 C8,-20 12,-6 10,10 Z" fill="url(#ld-flame-core)"/>
+    <!-- Rising soft campfire sparks -->
+    <circle cx="-18" cy="-58" r="1.8" fill="#ffd978" opacity="0.85"/>
+    <circle cx="14" cy="-78" r="2.0" fill="#ffbe54" opacity="0.8"/>
+    <circle cx="-4" cy="-94" r="1.4" fill="#ffe8a6" opacity="0.7"/>
+    <circle cx="26" cy="-52" r="1.5" fill="#ff9e38" opacity="0.75"/>
+    <circle cx="-28" cy="-36" r="1.3" fill="#ffc964" opacity="0.65"/>
+    <circle cx="6" cy="-118" r="1.2" fill="#ffd978" opacity="0.5"/>
+  </g>
+</svg>

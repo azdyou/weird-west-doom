@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <g id="reticle" fill="none" stroke-linecap="round">
+    <!-- Subtle dark outer halo for guaranteed contrast on bright desert sand & dark caves -->
+    <g stroke="#140c0a" stroke-width="3.2" opacity="0.65">
+      <line x1="24" y1="6" x2="24" y2="15"/>
+      <line x1="24" y1="33" x2="24" y2="42"/>
+      <line x1="6" y1="24" x2="15" y2="24"/>
+      <line x1="33" y1="24" x2="42" y2="24"/>
+      <circle cx="24" cy="24" r="2.2"/>
+    </g>
+    <!-- Fine engraved pale-brass iron-sight lines -->
+    <g stroke="#f6dfa8" stroke-width="1.4" opacity="0.92">
+      <line x1="24" y1="7" x2="24" y2="15"/>
+      <line x1="24" y1="33" x2="24" y2="41"/>
+      <line x1="7" y1="24" x2="15" y2="24"/>
+      <line x1="33" y1="24" x2="41" y2="24"/>
+    </g>
+    <!-- Center brass sighting bead -->
+    <circle cx="24" cy="24" r="1.7" fill="#fff2cc" stroke="#180e0a" stroke-width="0.9"/>
+  </g>
+</svg>

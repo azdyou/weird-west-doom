@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <defs>
+    <linearGradient id="mapmine-brass" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#fff0c0"/>
+      <stop offset="32%" stop-color="#e0aa48"/>
+      <stop offset="76%" stop-color="#96631c"/>
+      <stop offset="100%" stop-color="#5a3810"/>
+    </linearGradient>
+    <linearGradient id="mapmine-iron" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#9ca5b0"/>
+      <stop offset="38%" stop-color="#545b66"/>
+      <stop offset="82%" stop-color="#2a2d36"/>
+      <stop offset="100%" stop-color="#181922"/>
+    </linearGradient>
+    <linearGradient id="mapmine-leather" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#9c6238"/>
+      <stop offset="45%" stop-color="#683b1e"/>
+      <stop offset="100%" stop-color="#32180e"/>
+    </linearGradient>
+    <linearGradient id="mapmine-crimson" x1="0.15" y1="0.05" x2="0.85" y2="0.95">
+      <stop offset="0%" stop-color="#ff8a73"/>
+      <stop offset="35%" stop-color="#d43d32"/>
+      <stop offset="82%" stop-color="#7c1c1e"/>
+      <stop offset="100%" stop-color="#481016"/>
+    </linearGradient>
+    <linearGradient id="mapmine-turq" x1="0.15" y1="0.05" x2="0.85" y2="0.95">
+      <stop offset="0%" stop-color="#ccfff6"/>
+      <stop offset="38%" stop-color="#4dc9bc"/>
+      <stop offset="85%" stop-color="#1c6466"/>
+      <stop offset="100%" stop-color="#10363e"/>
+    </linearGradient>
+    <linearGradient id="mapmine-parch" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#f5e6c4"/>
+      <stop offset="55%" stop-color="#d6b989"/>
+      <stop offset="100%" stop-color="#947144"/>
+    </linearGradient>
+    <linearGradient id="mapmine-wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#b87e48"/>
+      <stop offset="55%" stop-color="#784923"/>
+      <stop offset="100%" stop-color="#422411"/>
+    </linearGradient>
+    
+  </defs>
+  <g id="icon-map_mine" stroke="#160e0b" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+
+    <path d="M8,39 L8,24 C8,14 15,8 24,8 C33,8 40,14 40,24 L40,39 Z" fill="url(#mapmine-wood)"/>
+    <path d="M14,39 L14,25 C14,18 18,14 24,14 C30,14 34,18 34,25 L34,39 Z" fill="#130b0a"/>
+    <line x1="17" y1="36" x2="21" y2="22" stroke="url(#mapmine-iron)" stroke-width="1.8"/>
+    <line x1="31" y1="36" x2="27" y2="22" stroke="url(#mapmine-iron)" stroke-width="1.8"/>
+
+  </g>
+</svg>

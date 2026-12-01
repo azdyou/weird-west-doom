@@ -253,14 +253,18 @@ class UnifiedWeirdWestGame {
 
   async init() {
     const statusEl = document.getElementById('menu-load-status');
-    const setStatus = (t) => { if (statusEl) statusEl.textContent = t; };
-    setStatus('Loading real Western textures, 143 animated sprites, HND weapon frames & frontier audio...');
+    const setStatus = (t, pct = 45) => {
+      if (statusEl) statusEl.textContent = t;
+      this.hud.setLoadingOverlay(true, pct, t);
+    };
+    setStatus('Loading frontier textures, animated sprites, firearms & western audio...', 28);
 
     await Promise.all([
       this.renderer.loadAssets('/openworld/assets'),
       this.weapons.load('/openworld/assets/hnd'),
       this.audio.loadManifest('/openworld/assets/sfx'),
     ]);
+    setStatus('Streaming Dustwater Crossing & sixteen frontier regions...', 74);
 
     // Stream initial frontier chunks right behind the live main-menu vista!
     this.streamer.initAtWorld(this.player.pos.x, this.player.pos.z);
@@ -274,7 +278,8 @@ class UnifiedWeirdWestGame {
     const hasSave = !!localStorage.getItem(SAVE_KEY);
     const contBtn = document.getElementById('btn-continue-game');
     if (contBtn) contBtn.classList.toggle('hidden', !hasSave);
-    setStatus('Frontier ready — 16 unified regions, 12 real HND/Survivalism weapons & 20 animated foe classes loaded.');
+    setStatus('Frontier ready — 16 unified regions, 12 weapons & 20 animated foe classes loaded.', 100);
+    this.hud.setLoadingOverlay(false, 100);
 
     this.lastTime = performance.now();
     requestAnimationFrame((t) => this._loop(t));
@@ -287,6 +292,7 @@ class UnifiedWeirdWestGame {
       this.musicDirector.unlock();
       if (loadSaved) this.loadGame();
       this.running = true;
+      this.hud.setPauseOpen(false);
       if (menuEl) menuEl.classList.add('hidden');
       document.getElementById('hud-root')?.classList.remove('hidden');
       this.canvas.requestPointerLock?.();
@@ -307,6 +313,39 @@ class UnifiedWeirdWestGame {
         this._renderMainMenuOptions(card);
       }
     });
+
+    // Wire Illustrated Pause Menu Buttons
+    document.getElementById('btn-pause-resume')?.addEventListener('click', () => {
+      this.hud.setPauseOpen(false);
+      this.canvas.requestPointerLock?.();
+    });
+    document.getElementById('btn-pause-satchel')?.addEventListener('click', () => {
+      this.hud.setPauseOpen(false);
+      this.hud.openTab('inventory');
+    });
+    document.getElementById('btn-pause-atlas')?.addEventListener('click', () => {
+      this.hud.setPauseOpen(false);
+      this.hud.openTab('map');
+    });
+    document.getElementById('btn-pause-options')?.addEventListener('click', () => {
+      this.hud.setPauseOpen(false);
+      this.hud.openTab('options');
+    });
+    document.getElementById('btn-pause-save')?.addEventListener('click', () => {
+      this.saveGame();
+      this.hud.setPauseOpen(false);
+    });
+    document.getElementById('btn-pause-load')?.addEventListener('click', () => {
+      this.loadGame();
+      this.hud.setPauseOpen(false);
+    });
+    document.getElementById('btn-pause-title')?.addEventListener('click', () => {
+      this.hud.setPauseOpen(false);
+      this.hud.closeLedger();
+      this.running = false;
+      document.getElementById('hud-root')?.classList.add('hidden');
+      if (menuEl) menuEl.classList.remove('hidden');
+    });
   }
 
   _toggleHndOption(key) {
@@ -321,8 +360,8 @@ class UnifiedWeirdWestGame {
 
   _renderMainMenuOptions(card) {
     const items = [
-      ['hatOverlay',    "Corzo's Hat Brim HUD (HATONHUD)"],
-      ['reloadMarquee', 'Saloon ★ RELOAD ★ Marquee'],
+      ['hatOverlay',    "Drifter's Hat Brim Silhouette"],
+      ['reloadMarquee', 'Stamped Brass RELOAD [R] Alert'],
       ['autoReload',    'Auto-Reload on Dry Click'],
       ['cameraRecoil',  'Firearm Camera Recoil'],
       ['sparks',        'Muzzle Flash Sparks'],
@@ -347,11 +386,19 @@ class UnifiedWeirdWestGame {
   _bindInputs() {
     window.addEventListener('keydown', (e) => {
       const code = e.code;
-      if (code === 'Tab') { e.preventDefault(); if (this.running) this.hud.openTab('inventory'); return; }
+      if (code === 'Tab') { e.preventDefault(); if (this.running) { this.hud.setPauseOpen(false); this.hud.openTab('inventory'); } return; }
       if (!this.running) return;
       if (code === 'Escape') {
         if (this.buildMode.active) { this._exitBuildMode(); return; }
-        if (this.hud.isModalOpen()) { this.hud.closeLedger(); return; }
+        if (this.hud.activeTab !== null) { this.hud.closeLedger(); return; }
+        if (this.hud.pauseOpen) { this.hud.setPauseOpen(false); return; }
+        this.hud.setPauseOpen(true, `${this._getCurrentRegionName?.() || 'Dustwater Crossing'} · Lv.${this.director.level}`);
+        return;
+      }
+      if (code === 'KeyP') {
+        if (this.hud.activeTab !== null) this.hud.closeLedger();
+        this.hud.setPauseOpen(!this.hud.pauseOpen, `${this._getCurrentRegionName?.() || 'Dustwater Crossing'} · Lv.${this.director.level}`);
+        return;
       }
       if (code === 'KeyI') { this._exitBuildMode(); this.hud.openTab('inventory'); return; }
       if (code === 'KeyM') { this._exitBuildMode(); this.hud.openTab('map'); return; }

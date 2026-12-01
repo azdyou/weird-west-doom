@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <defs>
+    <linearGradient id="weprevol-brass" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#fff0c0"/>
+      <stop offset="32%" stop-color="#e0aa48"/>
+      <stop offset="76%" stop-color="#96631c"/>
+      <stop offset="100%" stop-color="#5a3810"/>
+    </linearGradient>
+    <linearGradient id="weprevol-iron" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#9ca5b0"/>
+      <stop offset="38%" stop-color="#545b66"/>
+      <stop offset="82%" stop-color="#2a2d36"/>
+      <stop offset="100%" stop-color="#181922"/>
+    </linearGradient>
+    <linearGradient id="weprevol-leather" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#9c6238"/>
+      <stop offset="45%" stop-color="#683b1e"/>
+      <stop offset="100%" stop-color="#32180e"/>
+    </linearGradient>
+    <linearGradient id="weprevol-crimson" x1="0.15" y1="0.05" x2="0.85" y2="0.95">
+      <stop offset="0%" stop-color="#ff8a73"/>
+      <stop offset="35%" stop-color="#d43d32"/>
+      <stop offset="82%" stop-color="#7c1c1e"/>
+      <stop offset="100%" stop-color="#481016"/>
+    </linearGradient>
+    <linearGradient id="weprevol-turq" x1="0.15" y1="0.05" x2="0.85" y2="0.95">
+      <stop offset="0%" stop-color="#ccfff6"/>
+      <stop offset="38%" stop-color="#4dc9bc"/>
+      <stop offset="85%" stop-color="#1c6466"/>
+      <stop offset="100%" stop-color="#10363e"/>
+    </linearGradient>
+    <linearGradient id="weprevol-parch" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#f5e6c4"/>
+      <stop offset="55%" stop-color="#d6b989"/>
+      <stop offset="100%" stop-color="#947144"/>
+    </linearGradient>
+    <linearGradient id="weprevol-wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#b87e48"/>
+      <stop offset="55%" stop-color="#784923"/>
+      <stop offset="100%" stop-color="#422411"/>
+    </linearGradient>
+    
+  </defs>
+  <g id="icon-wep_revolver" stroke="#160e0b" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+
+    <!-- Classic Peacemaker six-shooter profile -->
+    <path d="M16,15 L43,15 L43,20 L27,20 L25,25 L16,25 Z" fill="url(#weprevol-iron)"/>
+    <rect x="17" y="15" width="11" height="9" rx="1.5" fill="url(#weprevol-brass)"/>
+    <path d="M16,22 C13,22 10,27 7,37 C9,39 14,39 16,37 L19,27 L23,27 C24,25 23,22 20,22 Z" fill="url(#weprevol-wood)"/>
+    <path d="M19,26 C21,30 25,30 26,25" fill="none" stroke="url(#weprevol-brass)" stroke-width="1.6"/>
+    <path d="M15,15 L12,12" stroke="url(#weprevol-brass)" stroke-width="2"/>
+    <line x1="40" y1="13" x2="40" y2="15" stroke="url(#weprevol-brass)" stroke-width="1.8"/>
+
+  </g>
+</svg>

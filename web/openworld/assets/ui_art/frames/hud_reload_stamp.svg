@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 46" width="240" height="46">
+  <defs>
+    <linearGradient id="rl-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8c231c"/>
+      <stop offset="50%" stop-color="#5a1412"/>
+      <stop offset="100%" stop-color="#300a0b"/>
+    </linearGradient>
+    <linearGradient id="rl-brass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff2c4"/>
+      <stop offset="40%" stop-color="#e0a844"/>
+      <stop offset="100%" stop-color="#7c5016"/>
+    </linearGradient>
+  </defs>
+  <g id="reload-stamp">
+    <path d="M18,5 L222,5 L234,23 L222,41 L18,41 L6,23 Z" fill="url(#rl-bg)" stroke="url(#rl-brass)" stroke-width="2.4"/>
+    <path d="M23,10 L217,10 L226,23 L217,36 L23,36 L14,23 Z" fill="none" stroke="#f0c46c" stroke-width="0.9" stroke-dasharray="4 3" opacity="0.72"/>
+    <!-- Left & right brass stars -->
+    <polygon points="34,15 36,20 41,20.5 37,24 38.5,29 34,26 29.5,29 31,24 27,20.5 32,20" fill="url(#rl-brass)" stroke="#180b08" stroke-width="0.9"/>
+    <polygon points="206,15 208,20 213,20.5 209,24 210.5,29 206,26 201.5,29 203,24 199,20.5 204,20" fill="url(#rl-brass)" stroke="#180b08" stroke-width="0.9"/>
+    <text x="120" y="29" text-anchor="middle" font-family="Georgia, serif" font-size="18" font-weight="bold" letter-spacing="3.5" fill="#fff0c6" stroke="#180a08" stroke-width="2.4" paint-order="stroke">RELOAD [R]</text>
+  </g>
+</svg>

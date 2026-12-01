@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <defs>
+    <linearGradient id="statusco-brass" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#fff0c0"/>
+      <stop offset="32%" stop-color="#e0aa48"/>
+      <stop offset="76%" stop-color="#96631c"/>
+      <stop offset="100%" stop-color="#5a3810"/>
+    </linearGradient>
+    <linearGradient id="statusco-iron" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#9ca5b0"/>
+      <stop offset="38%" stop-color="#545b66"/>
+      <stop offset="82%" stop-color="#2a2d36"/>
+      <stop offset="100%" stop-color="#181922"/>
+    </linearGradient>
+    <linearGradient id="statusco-leather" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#9c6238"/>
+      <stop offset="45%" stop-color="#683b1e"/>
+      <stop offset="100%" stop-color="#32180e"/>
+    </linearGradient>
+    <linearGradient id="statusco-crimson" x1="0.15" y1="0.05" x2="0.85" y2="0.95">
+      <stop offset="0%" stop-color="#ff8a73"/>
+      <stop offset="35%" stop-color="#d43d32"/>
+      <stop offset="82%" stop-color="#7c1c1e"/>
+      <stop offset="100%" stop-color="#481016"/>
+    </linearGradient>
+    <linearGradient id="statusco-turq" x1="0.15" y1="0.05" x2="0.85" y2="0.95">
+      <stop offset="0%" stop-color="#ccfff6"/>
+      <stop offset="38%" stop-color="#4dc9bc"/>
+      <stop offset="85%" stop-color="#1c6466"/>
+      <stop offset="100%" stop-color="#10363e"/>
+    </linearGradient>
+    <linearGradient id="statusco-parch" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#f5e6c4"/>
+      <stop offset="55%" stop-color="#d6b989"/>
+      <stop offset="100%" stop-color="#947144"/>
+    </linearGradient>
+    <linearGradient id="statusco-wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#b87e48"/>
+      <stop offset="55%" stop-color="#784923"/>
+      <stop offset="100%" stop-color="#422411"/>
+    </linearGradient>
+    
+  </defs>
+  <g id="icon-status_corrosive" stroke="#160e0b" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+
+    <path d="M19,7 L29,7 L28,16 L38,34 C40,38 37,42 33,42 L15,42 C11,42 8,38 10,34 L20,16 Z" fill="#2c4422"/>
+    <path d="M13,31 L35,31 L37.5,36 C38.5,38.5 36.5,41 33,41 L15,41 C11.5,41 9.5,38.5 10.5,36 Z" fill="#82d64f" stroke-width="1.3"/>
+    <rect x="17" y="5" width="14" height="4" rx="1.5" fill="url(#statusco-brass)"/>
+    <circle cx="21" cy="35" r="2" fill="#dcffb8" stroke="none"/>
+    <circle cx="28" cy="37" r="1.5" fill="#dcffb8" stroke="none"/>
+    <circle cx="25" cy="24" r="2.2" fill="#9ee868" stroke="#160e0b" stroke-width="1.2"/>
+
+  </g>
+</svg>

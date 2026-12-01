@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -4 392 56" width="392" height="56">
+  <defs>
+    <!-- Saddle leather: warm upper-left key light -> deep plum-umber shadow -->
+    <linearGradient id="hb-leather" x1="0.12" y1="0.05" x2="0.88" y2="0.95">
+      <stop offset="0%" stop-color="#613920"/>
+      <stop offset="28%" stop-color="#452715"/>
+      <stop offset="70%" stop-color="#2c170e"/>
+      <stop offset="100%" stop-color="#1c0e0c"/>
+    </linearGradient>
+    <linearGradient id="hb-leather-dark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#180d0b"/>
+      <stop offset="50%" stop-color="#25140e"/>
+      <stop offset="100%" stop-color="#150b0a"/>
+    </linearGradient>
+    <!-- Engraved Brass: 6-stop metallic specular gradient (draw-better-svg effects.md) -->
+    <linearGradient id="hb-brass" x1="0.08" y1="0.0" x2="0.92" y2="1.0">
+      <stop offset="0%" stop-color="#fff0c2"/>
+      <stop offset="18%" stop-color="#e4b456"/>
+      <stop offset="44%" stop-color="#b47f2a"/>
+      <stop offset="68%" stop-color="#7c5218"/>
+      <stop offset="86%" stop-color="#c9953c"/>
+      <stop offset="100%" stop-color="#5a3912"/>
+    </linearGradient>
+    <linearGradient id="hb-brass-v" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fce8b0"/>
+      <stop offset="24%" stop-color="#d6a244"/>
+      <stop offset="62%" stop-color="#875a1c"/>
+      <stop offset="100%" stop-color="#523310"/>
+    </linearGradient>
+    <!-- Forged Dark Iron -->
+    <linearGradient id="hb-iron" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0%" stop-color="#59606c"/>
+      <stop offset="35%" stop-color="#31353e"/>
+      <stop offset="82%" stop-color="#1d2028"/>
+      <stop offset="100%" stop-color="#14141c"/>
+    </linearGradient>
+    <!-- Aged Parchment -->
+    <linearGradient id="hb-parch" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#ebd8b3"/>
+      <stop offset="48%" stop-color="#d7bc8e"/>
+      <stop offset="88%" stop-color="#b99664"/>
+      <stop offset="100%" stop-color="#9c7848"/>
+    </linearGradient>
+    <!-- Spectral Turquoise Gem (upper-left lit radial, r=78%) -->
+    <radialGradient id="hb-gem" cx="35%" cy="30%" r="76%" fx="28%" fy="24%">
+      <stop offset="0%" stop-color="#c9fff7"/>
+      <stop offset="32%" stop-color="#54cfc2"/>
+      <stop offset="72%" stop-color="#1f6d6c"/>
+      <stop offset="100%" stop-color="#11363c"/>
+    </radialGradient>
+    <!-- Brass Rivet (upper-left lit 5-value sphere) -->
+    <radialGradient id="hb-rivet" cx="34%" cy="30%" r="75%" fx="28%" fy="24%">
+      <stop offset="0%" stop-color="#fff4ce"/>
+      <stop offset="34%" stop-color="#d8a244"/>
+      <stop offset="74%" stop-color="#6e4815"/>
+      <stop offset="100%" stop-color="#3d240b"/>
+    </radialGradient>
+    <!-- Clipped subtle leather grain texture -->
+    <filter id="hb-grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="3" seed="17" stitchTiles="stitch" result="n"/>
+      <feColorMatrix in="n" type="saturate" values="0" result="m"/>
+      <feComponentTransfer in="m" result="s">
+        <feFuncR type="linear" slope="0.28" intercept="0.78"/>
+        <feFuncG type="linear" slope="0.28" intercept="0.78"/>
+        <feFuncB type="linear" slope="0.28" intercept="0.78"/>
+      </feComponentTransfer>
+      <feBlend in="SourceGraphic" in2="s" mode="multiply" result="b"/>
+      <feComposite in="b" in2="SourceAlpha" operator="in"/>
+    </filter>
+    <!-- Tight drop shadow with cool plum tint -->
+    <filter id="hb-shadow" x="-8%" y="-10%" width="116%" height="126%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="2.6" result="bl"/>
+      <feOffset in="bl" dx="1.5" dy="3" result="of"/>
+      <feFlood flood-color="#130912" flood-opacity="0.55"/>
+      <feComposite in2="of" operator="in" result="sh"/>
+      <feMerge><feMergeNode in="sh"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g id="gunbelt-rail" filter="url(#hb-shadow)">
+    <!-- Tapered leather belt strap -->
+    <path d="M24,6 L354,6 C362,6 372,14 374,23 C372,32 362,40 354,40 L24,40 C16,40 12,35 12,28 L12,18 C12,11 16,6 24,6 Z" fill="url(#hb-leather)" filter="url(#hb-grain)" stroke="#150b09" stroke-width="1.8"/>
+    <!-- Saddle stitching -->
+    <path d="M28,11 L352,11 M28,35 L352,35" stroke="#c89f6d" stroke-width="1" stroke-dasharray="5 3.8" opacity="0.58"/>
+    <!-- Engraved brass gunbelt buckle on left end -->
+    <rect x="4" y="8" width="22" height="30" rx="4" fill="none" stroke="url(#hb-brass)" stroke-width="3.6"/>
+    <line x1="16" y1="8" x2="16" y2="38" stroke="url(#hb-brass)" stroke-width="2.2"/>
+    <line x1="16" y1="23" x2="26" y2="23" stroke="#fff0c0" stroke-width="2" stroke-linecap="round"/>
+    <!-- Brass belt-tip chape on right end -->
+    <path d="M352,7 L366,14 C371,17 374,20 374,23 C374,26 371,29 366,32 L352,39 L358,23 Z" fill="url(#hb-brass)" stroke="#160d09" stroke-width="1.2"/>
+  </g>
+</svg>

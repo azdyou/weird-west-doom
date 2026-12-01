@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="hb-felt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#140c09"/>
+      <stop offset="55%" stop-color="#281811"/>
+      <stop offset="88%" stop-color="#3b2418"/>
+      <stop offset="100%" stop-color="#1a0f0a"/>
+    </linearGradient>
+    <linearGradient id="hb-sh" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0d0706" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#0d0706" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- Soft brim shadow cast just beneath top rim -->
+  <path d="M0,0 L1280,0 L1280,108 C1040,62 840,46 640,44 C440,46 240,62 0,108 Z" fill="url(#hb-sh)"/>
+  <!-- Curved weathered felt hat brim hugging ONLY top outer corners so center viewport stays wide open! -->
+  <path d="M0,0 L1280,0 L1280,74 C1060,34 860,20 640,18 C420,20 220,34 0,74 Z" fill="url(#hb-felt)" stroke="#120906" stroke-width="2.5"/>
+  <!-- Subtle warm saddle-stitched leather brim edge binding -->
+  <path d="M0,69 C220,29 420,16 640,14 C860,16 1060,29 1280,69" fill="none" stroke="#8c5f34" stroke-width="2" stroke-dasharray="9 6" opacity="0.58"/>
+</svg>
